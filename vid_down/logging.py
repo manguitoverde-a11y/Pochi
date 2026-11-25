@@ -22,6 +22,14 @@ class RedactingFilter(logging.Filter):
                 vals.add(quote(s, safe=""))
         self._secrets = sorted(vals, key=len, reverse=True)
 
+    def add(self, secrets: Iterable[str]) -> None:
+        vals = set(self._secrets)
+        for s in secrets:
+            if s and len(s) >= 6:
+                vals.add(s)
+                vals.add(quote(s, safe=""))
+        self._secrets = sorted(vals, key=len, reverse=True)
+
     def _clean(self, text: str) -> str:
         for s in self._secrets:
             text = text.replace(s, "[REDACTED]")
@@ -47,12 +55,14 @@ def make_formatter() -> logging.Formatter:
     return logging.Formatter(FORMAT)
 
 
-def setup_logging(secrets: Iterable[str], level: str = "INFO") -> None:
+def setup_logging(secrets: Iterable[str], level: str = "INFO") -> RedactingFilter:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(make_formatter())
-    handler.addFilter(RedactingFilter(secrets))
+    redactor = RedactingFilter(secrets)
+    handler.addFilter(redactor)
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
     for noisy in ("aiogram.event", "aiohttp.access"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    return redactor

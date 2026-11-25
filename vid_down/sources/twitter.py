@@ -44,14 +44,14 @@ class Twitter(BaseSource):
         async def primary(outdir: Path) -> EngineOutput:
             res = await gallerydl.run_raw(ctx.runner, url, outdir, cookies=cookies,
                                           timeout=ctx.settings.timeout_engine_s)
-            await self._check(ctx, res.text)
+            await self._check(ctx, res.stderr)
             return gallerydl.result_to_output(res, outdir)
 
         async def fallback(outdir: Path) -> EngineOutput:
             outdir.mkdir(parents=True, exist_ok=True)
             res = await ctx.runner.run(ytdlp.build_command(url, outdir, cookies=cookies),
                                        timeout=ctx.settings.timeout_engine_s, stage="download")
-            await self._check(ctx, res.text)
+            await self._check(ctx, res.stderr)
             return finish("yt-dlp", res, outdir)
 
         out = await run_with_fallback(ctx, primary, fallback)

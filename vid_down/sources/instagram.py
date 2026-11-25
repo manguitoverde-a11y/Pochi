@@ -54,7 +54,7 @@ class Instagram(BaseSource):
             res = await gallerydl.run_raw(ctx.runner, url, outdir, cookies=existing(ctx.settings.ig_cookies),
                                           user_agent=ctx.settings.ig_user_agent, sleep_request="1.2-2.5",
                                           timeout=ctx.settings.timeout_engine_s)
-            await ctx.ig_guard.inspect(res.text)
+            await ctx.ig_guard.inspect(res.stderr)  # stdout lists file paths
             out = gallerydl.result_to_output(res, outdir)
         finally:
             await ctx.ig_guard.end_request()

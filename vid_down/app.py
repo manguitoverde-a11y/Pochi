@@ -26,7 +26,7 @@ from .core.scratch import Scratch
 from .delivery.aiogram_api import AiogramApi
 from .engines.http import HttpClient
 from .engines.runner import SubprocessRunner
-from .guards.cookies import expiring_soon
+from .guards.cookies import expiring_soon, session_cookie_values
 from .guards.instagram import InstagramGuard
 from .guards.session import SessionState
 from .logging import setup_logging
@@ -76,7 +76,9 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
 
 async def amain() -> None:
     settings = load_settings(load_env())
-    setup_logging([settings.bot_token, settings.api_hash], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"))
+    redactor = setup_logging([settings.bot_token, settings.api_hash], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"))
+    for path in (settings.ig_cookies, settings.x_cookies):
+        redactor.add(session_cookie_values(path))
     log.info("vid-down v2 starting")
     session = AiohttpSession(api=TelegramAPIServer.from_base(settings.api_base_url, is_local=True),
                              timeout=settings.timeout_send_s)
@@ -111,7 +113,7 @@ async def amain() -> None:
     dp.message.outer_middleware(AccessMiddleware(settings))
     dp.include_routers(routes_basic.router, routes_admin.router, routes_media.router, routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
-                   sessions=sessions, api=api, versions=versions())
+                   sessions=sessions, api=api, versions=versions(), redactor=redactor)
 
     stop = asyncio.Event()
     worker = asyncio.create_task(pipeline.worker_loop(stop), name="worker")

@@ -265,3 +265,21 @@ def test_scratch_overflow_when_expected_too_big_or_ram_missing(tmp_path):
     (tmp_path / "ram").mkdir()
     assert "ram" in str(s.job_dir("B", expected_size=1))
     assert "ov" in str(s.job_dir("C", expected_size=10**18))
+
+
+async def test_shutdown_mid_job_leaves_it_for_recovery(env):
+    deps, src, tmp = env
+    deps.settings.__dict__  # frozen dataclass; timeout already 0.5 so use a short sleep-free cancel
+    src.behaviour = ["sleep"]
+    job = link()
+    await deps.queue.enqueue(job)
+    claimed = await deps.queue.claim_next(lambda j: asyncio.sleep(0, True))
+    task = asyncio.create_task(Pipeline(deps).run(claimed))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert await deps.queue.counts() == (0, 1)      # still "running", not failed
+    assert await deps.queue.recover() == []
+    assert await deps.queue.counts() == (1, 0)      # back in the queue for one more try
+    assert job_dirs(tmp) == []

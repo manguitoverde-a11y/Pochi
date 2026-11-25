@@ -58,6 +58,7 @@ class Pipeline:
         token = job_id_var.set(job.id)
         stage = {"name": "start"}
         ok, err_text = False, None
+        cancelled = False
         try:
             try:
                 async with asyncio.timeout(self.d.settings.timeout_job_s):
@@ -85,6 +86,8 @@ class Pipeline:
                     f"(as a document)."))
             await self._safe(self.d.status.failed(job, e.user_message))
         except asyncio.CancelledError:
+            cancelled = True  # shutdown: leave the job "running" so recover() requeues it once
+            log.info("job interrupted by shutdown")
             raise
         except Exception as e:  # a bug
             err_text = bug_message(job.id)
@@ -92,8 +95,9 @@ class Pipeline:
             await self._record_error(job, stage["name"], e, "")
             await self._safe(self.d.status.failed(job, err_text))
         finally:
-            await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
-            await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
+            if not cancelled:
+                await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
+                await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
             job_id_var.reset(token)
 
     async def _safe(self, aw) -> None:

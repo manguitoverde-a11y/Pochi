@@ -104,6 +104,8 @@ class InstagramGuard:
                                          cookie_file=self.settings.ig_cookies, timeout=20)
         finally:
             await self.end_request()
-        await self.inspect(final)  # a redirect to the login page means the session is dead
+        if detect_session_death(SITE, final):  # redirected to the login page: session is dead
+            changed = await self.sessions.mark_needs_cookies(SITE)
+            raise SessionExpired(SITE, first_detection=changed)
         p = urlsplit(final)
         return urlunsplit((p.scheme, p.netloc, p.path, "", ""))

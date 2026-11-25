@@ -11,7 +11,8 @@ _IG_DEAD = ("login_required", "challenge_required", "checkpoint", "/accounts/log
             "login page", "please log in")
 _X_DEAD = ("login required", "could not authenticate", "authorization required", "requires authentication",
            "bad guest token")
-_RATE = ("429", "too many requests", "please wait a few minutes", "rate limit", "ratelimit")
+_RATE = ("too many requests", "please wait a few minutes", "rate limit", "ratelimit", "rate-limit")
+_RATE_CODE = re.compile(r"(?<![\w/.-])429(?![\w/.-])")
 
 
 def detect_session_death(site: str, text: str) -> bool:
@@ -27,7 +28,7 @@ def detect_session_death(site: str, text: str) -> bool:
 
 def detect_rate_limit(text: str) -> bool:
     t = text.lower()
-    return any(s in t for s in _RATE)
+    return any(s in t for s in _RATE) or bool(_RATE_CODE.search(t))
 
 
 class SessionState:

@@ -18,4 +18,5 @@ class AppState:
     sessions: Any
     api: Any
     versions: dict[str, str] = field(default_factory=dict)
+    redactor: Any = None
     started_at: float = field(default_factory=time.time)

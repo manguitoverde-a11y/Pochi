@@ -97,3 +97,11 @@ def expiring_soon(paths: Mapping[str, Path], now: float, within_s: float) -> lis
         if info.session_expires is not None and info.session_expires - now <= within_s:
             out.append((site, info.session_expires))
     return out
+
+
+def session_cookie_values(path: Path) -> list[str]:
+    """Every cookie value in a cookies.txt, for log redaction. Missing/bad files give []."""
+    try:
+        return [r[6] for r in _lines(Path(path).read_bytes()) if r[6]]
+    except (OSError, CookieFileError):
+        return []

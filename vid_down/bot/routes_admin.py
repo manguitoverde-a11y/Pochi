@@ -11,7 +11,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file
+from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
 from .access import is_admin
 from .parsing import parse_media_command
@@ -44,7 +44,9 @@ async def _install(message: Message, app: AppState) -> None:
     except CookieFileError as e:
         await message.answer(e.message)
         return
-    await asyncio.to_thread(install_cookie_file, data, info, app.settings.secrets_dir)
+    path = await asyncio.to_thread(install_cookie_file, data, info, app.settings.secrets_dir)
+    if app.redactor is not None:
+        app.redactor.add(session_cookie_values(path))
     await app.sessions.clear(info.site)
     exp = time.strftime("%Y-%m-%d", time.localtime(info.session_expires)) if info.session_expires else "unknown"
     await message.answer(f"✅ {display(info.site)} cookies updated (session expires {exp}).")
