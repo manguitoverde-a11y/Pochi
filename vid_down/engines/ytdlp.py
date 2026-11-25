@@ -10,7 +10,7 @@ FORMAT_SORT = "vcodec:h264,res:1080,acodec:m4a"
 
 
 def build_command(url: str, outdir: Path, *, cookies: Path | None = None) -> list[str]:
-    cmd = ["yt-dlp", "--no-playlist", "--no-progress", "--newline", "--no-mtime",
+    cmd = ["yt-dlp", "--no-playlist", "--no-progress", "--newline", "--no-mtime", "--playlist-end", "10",
            "-S", FORMAT_SORT, "--merge-output-format", "mp4", "--write-info-json",
            "-o", f"{outdir}/%(id).80s.%(ext)s"]
     if cookies is not None:

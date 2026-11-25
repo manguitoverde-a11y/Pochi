@@ -45,6 +45,7 @@ class FetchResult:
     items: list[MediaItem]
     caption: str
     source: str
+    cache_keys: list[str] = field(default_factory=list)  # extra keys, e.g. a resolved share link
 
 
 @dataclass

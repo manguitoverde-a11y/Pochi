@@ -1,0 +1,204 @@
+import json
+import pathlib
+
+import pytest
+
+from fakes import FakeRunner, tool
+from helpers import make_ctx
+from vid_down.core.errors import SessionExpired, SiteCoolingDown, ToolFailed, Unsupported
+from vid_down.core.router import default_router
+from vid_down.engines.runner import RunResult
+from vid_down.sources import base
+from vid_down.sources.instagram import Instagram
+from vid_down.sources.tiktok import TikTok
+from vid_down.sources.twitch_clips import TwitchClips
+from vid_down.sources.twitter import Twitter
+from vid_down.sources.youtube import YouTube
+from vid_down.storage.db import Database
+
+ROUTES = [
+    ("https://www.instagram.com/reel/ABC123/?igsh=xx", "instagram", "https://www.instagram.com/reel/ABC123/"),
+    ("https://www.instagram.com/reels/ABC123/", "instagram", "https://www.instagram.com/reel/ABC123/"),
+    ("https://www.instagram.com/someone/p/ABC123/", "instagram", "https://www.instagram.com/p/ABC123/"),
+    ("https://instagram.com/stories/user/3333/", "instagram", "https://www.instagram.com/stories/user/3333/"),
+    ("https://twitter.com/u/status/123?s=20", "twitter", "https://x.com/u/status/123"),
+    ("https://vxtwitter.com/u/status/123/photo/1", "twitter", "https://x.com/u/status/123"),
+    ("https://youtu.be/abc?si=zz&t=5", "youtube", "https://youtu.be/abc?t=5"),
+    ("https://www.youtube.com/watch?v=abc&list=PL1&t=3", "youtube", "https://www.youtube.com/watch?v=abc&t=3"),
+    ("https://www.youtube.com/shorts/xyz", "youtube", "https://www.youtube.com/shorts/xyz"),
+    ("https://www.tiktok.com/@u/video/1", "tiktok", None),
+    ("https://v.redd.it/abc", "reddit", None),
+    ("https://www.reddit.com/r/a/comments/b/c/", "reddit", None),
+    ("https://fb.watch/abc/", "facebook", None),
+    ("https://www.erome.com/a/abc", "erome", None),
+    ("https://i.4cdn.org/wsg/1700000000000.webm", "chan", None),
+    ("https://clips.twitch.tv/Slug-abc", "twitch_clips", None),
+    ("https://www.twitch.tv/chan/clip/Slug-abc", "twitch_clips", None),
+    ("https://www.twitch.tv/chan", "twitch_clips", None),
+    ("https://example.org/video", "generic", None),
+]
+
+
+@pytest.mark.parametrize("url,name,norm", ROUTES)
+def test_routes(url, name, norm):
+    src = default_router().route(url)
+    assert src.name == name
+    if norm:
+        assert src.normalize(url) == norm
+
+
+@pytest.fixture
+async def db(tmp_path):
+    d = await Database.open(tmp_path / "s.db")
+    yield d
+    await d.close()
+
+
+def writes(files, rc=0, stderr=""):
+    def run(argv):
+        if argv[0] == "yt-dlp":
+            outdir = pathlib.Path(argv[argv.index("-o") + 1]).parent
+        else:
+            outdir = pathlib.Path(argv[argv.index("-D") + 1])
+        for name, content in files.items():
+            (outdir / name).write_text(content)
+        return RunResult(rc, "", stderr)
+    return run
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("url", ["https://www.twitch.tv/chan", "https://www.twitch.tv/videos/123"])
+async def test_twitch_live_unsupported(tmp_path, db, url):
+    ctx = make_ctx(tmp_path, db, FakeRunner())
+    with pytest.raises(Unsupported):
+        await TwitchClips().fetch(url, ctx.workdir, ctx)
+    assert ctx.runner.calls == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("url", ["https://www.instagram.com/someone/", "https://www.instagram.com/explore/"])
+async def test_instagram_profile_unsupported(tmp_path, db, url):
+    ctx = make_ctx(tmp_path, db, FakeRunner())
+    with pytest.raises(Unsupported):
+        await Instagram().fetch(url, ctx.workdir, ctx)
+    assert ctx.runner.calls == [] and (await ctx.ig_guard.status()).used_today == 0
+
+
+@pytest.mark.anyio
+async def test_x_profile_and_youtube_playlist_unsupported(tmp_path, db):
+    ctx = make_ctx(tmp_path, db, FakeRunner())
+    with pytest.raises(Unsupported):
+        await Twitter().fetch("https://x.com/someone", ctx.workdir, ctx)
+    with pytest.raises(Unsupported):
+        await YouTube().fetch("https://www.youtube.com/playlist?list=PL1", ctx.workdir, ctx)
+
+
+@pytest.mark.anyio
+async def test_instagram_success_caption_and_pacing(tmp_path, db):
+    meta = json.dumps({"username": "cat.lover", "description": "my cat"})
+    runner = FakeRunner().add(tool("gallery-dl"), writes({"instagram_1_01.jpg": "x", "instagram_1_01.jpg.json": meta}))
+    ctx = make_ctx(tmp_path, db, runner)
+    res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert [i.kind for i in res.items] == ["photo"] and "@cat.lover" in res.caption and res.source == "instagram"
+    argv = runner.calls[0]
+    assert "extractor.user-agent=UA/1" in argv and "--sleep-request" in argv
+    assert (await ctx.ig_guard.status()).state == "waiting" and ctx.reports == ["downloading"]
+
+
+@pytest.mark.anyio
+async def test_instagram_no_fallback_and_inspects_first(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "[instagram][error] HTTP 429 Too Many Requests"))
+    ctx = make_ctx(tmp_path, db, runner)
+    with pytest.raises(SiteCoolingDown):
+        await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert len(runner.calls) == 1
+    assert (await ctx.ig_guard.status()).state == "cooling"
+
+
+@pytest.mark.anyio
+async def test_instagram_end_request_called_on_failure(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "weird failure"))
+    ctx = make_ctx(tmp_path, db, runner)
+    with pytest.raises(ToolFailed):
+        await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert (await ctx.ig_guard.status()).state == "waiting" and len(runner.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_instagram_cookies_passed_when_present(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
+    ctx = make_ctx(tmp_path, db, runner)
+    ctx.settings.secrets_dir.mkdir(parents=True)
+    ctx.settings.ig_cookies.write_text("c")
+    await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert str(ctx.settings.ig_cookies) in runner.calls[0]
+
+
+class ShareHttp:
+    async def final_url(self, url, *, headers=None, cookie_file=None, timeout=20):
+        return "https://www.instagram.com/reel/RES/?igsh=1"
+
+
+@pytest.mark.anyio
+async def test_instagram_share_resolved(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
+    ctx = make_ctx(tmp_path, db, runner, http=ShareHttp(), ig_min_gap_s=0, ig_max_gap_s=0)
+    res = await Instagram().fetch("https://www.instagram.com/share/reel/zzz/", ctx.workdir, ctx)
+    assert runner.calls[0][-1] == "https://www.instagram.com/reel/RES/"
+    assert "https://www.instagram.com/reel/RES/" in res.cache_keys
+
+
+@pytest.mark.anyio
+async def test_x_session_death_skips_fallback(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "HTTP Error 401 Unauthorized: login required"))
+    ctx = make_ctx(tmp_path, db, runner)
+    with pytest.raises(SessionExpired) as e:
+        await Twitter().fetch("https://x.com/u/status/1", ctx.workdir, ctx)
+    assert e.value.first_detection and [c[0] for c in runner.calls] == ["gallery-dl"]
+    assert await ctx.sessions.needs_cookies("x")
+
+
+@pytest.mark.anyio
+async def test_x_paused_does_not_run(tmp_path, db):
+    ctx = make_ctx(tmp_path, db, FakeRunner())
+    await ctx.sessions.mark_needs_cookies("x")
+    with pytest.raises(SessionExpired):
+        await Twitter().fetch("https://x.com/u/status/1", ctx.workdir, ctx)
+    assert ctx.runner.calls == []
+
+
+@pytest.mark.anyio
+async def test_x_fallback_to_ytdlp(tmp_path, db):
+    runner = (FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "No results"))
+              .add(tool("yt-dlp"), writes({"1.mp4": "v", "1.info.json": json.dumps({"uploader": "U", "title": "t"})})))
+    ctx = make_ctx(tmp_path, db, runner)
+    res = await Twitter().fetch("https://x.com/u/status/1", ctx.workdir, ctx)
+    assert [c[0] for c in runner.calls] == ["gallery-dl", "yt-dlp"] and res.items[0].kind == "video"
+
+
+@pytest.mark.anyio
+async def test_network_error_retries_once_then_fallback(tmp_path, db, monkeypatch):
+    monkeypatch.setattr(base, "RETRY_DELAY_S", 0)
+    runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "Connection reset by peer"))
+              .add(tool("gallery-dl"), writes({"t_1_01.mp4": "v"})))
+    ctx = make_ctx(tmp_path, db, runner)
+    res = await TikTok().fetch("https://www.tiktok.com/@u/video/1", ctx.workdir, ctx)
+    assert [c[0] for c in runner.calls] == ["yt-dlp", "yt-dlp", "gallery-dl"] and len(res.items) == 1
+
+
+@pytest.mark.anyio
+async def test_unsupported_from_engine_does_not_fallback(tmp_path, db):
+    runner = FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: Unsupported URL"))
+    ctx = make_ctx(tmp_path, db, runner)
+    with pytest.raises(Unsupported):
+        await TikTok().fetch("https://www.tiktok.com/@u/video/1", ctx.workdir, ctx)
+    assert len(runner.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_youtube_caption(tmp_path, db):
+    runner = FakeRunner().add(tool("yt-dlp"), writes(
+        {"abc.mp4": "v", "abc.info.json": json.dumps({"uploader": "Chan", "title": "Hello"})}))
+    ctx = make_ctx(tmp_path, db, runner)
+    res = await YouTube().fetch("https://youtu.be/abc", ctx.workdir, ctx)
+    assert res.caption == "`🔴 YouTube @Chan\n✉: Hello`"
