@@ -1,0 +1,141 @@
+"""SQLite (WAL) storage. One connection, guarded by a lock, used from worker threads."""
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+import threading
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, seq INTEGER NOT NULL, user_id INTEGER, chat_id INTEGER,
+  message_id INTEGER, kind TEXT, payload TEXT, site TEXT, status TEXT, attempts INTEGER DEFAULT 0,
+  status_message_id INTEGER, error TEXT, created_at REAL, updated_at REAL);
+CREATE INDEX IF NOT EXISTS jobs_status_seq ON jobs(status, seq);
+CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, files TEXT, caption TEXT, created_at REAL);
+CREATE TABLE IF NOT EXISTS site_state (site TEXT PRIMARY KEY, next_ok_at REAL, cooldown_until REAL, strikes INTEGER,
+  last_strike_at REAL, needs_cookies INTEGER, last_request_at REAL);
+CREATE TABLE IF NOT EXISTS site_budget (site TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS stats (user_id INTEGER, site TEXT, successes INTEGER DEFAULT 0, failures INTEGER DEFAULT 0,
+  PRIMARY KEY (user_id, site));
+CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message TEXT, stderr_tail TEXT, created_at REAL);
+"""
+
+
+@dataclass
+class SiteState:
+    site: str
+    next_ok_at: float = 0.0
+    cooldown_until: float = 0.0
+    strikes: int = 0
+    last_strike_at: float = 0.0
+    needs_cookies: bool = False
+    last_request_at: float = 0.0
+
+
+class Database:
+    def __init__(self, conn: sqlite3.Connection):
+        self._conn = conn
+        self._lock = threading.Lock()
+
+    @classmethod
+    async def open(cls, path: Path) -> "Database":
+        def _open() -> sqlite3.Connection:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA busy_timeout=5000")
+            conn.executescript(SCHEMA)
+            return conn
+        return cls(await asyncio.to_thread(_open))
+
+    def _call(self, fn):
+        with self._lock:
+            return fn(self._conn)
+
+    async def _run(self, fn):
+        return await asyncio.to_thread(self._call, fn)
+
+    async def execute(self, sql: str, params=()) -> int:
+        return await self._run(lambda c: c.execute(sql, params).rowcount)
+
+    async def fetchone(self, sql: str, params=()):
+        return await self._run(lambda c: c.execute(sql, params).fetchone())
+
+    async def fetchall(self, sql: str, params=()) -> list:
+        return await self._run(lambda c: c.execute(sql, params).fetchall())
+
+    async def transaction(self, fn):
+        """Run fn(conn) inside BEGIN IMMEDIATE ... COMMIT, atomically."""
+        def _tx(c):
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                out = fn(c)
+            except BaseException:
+                c.execute("ROLLBACK")
+                raise
+            c.execute("COMMIT")
+            return out
+        return await self._run(_tx)
+
+    async def close(self) -> None:
+        await self._run(lambda c: c.close())
+
+    # cache
+    async def cache_get(self, key: str):
+        row = await self.fetchone("SELECT files, caption FROM cache WHERE key=?", (key,))
+        return (json.loads(row["files"]), row["caption"]) if row else None
+
+    async def cache_put(self, key: str, files: list[dict], caption: str, now: float) -> None:
+        await self.execute("INSERT OR REPLACE INTO cache(key, files, caption, created_at) VALUES (?,?,?,?)",
+                           (key, json.dumps(files), caption, now))
+
+    # site state
+    async def site_state_get(self, site: str) -> SiteState:
+        row = await self.fetchone("SELECT * FROM site_state WHERE site=?", (site,))
+        if not row:
+            return SiteState(site)
+        vals = {f.name: row[f.name] for f in fields(SiteState)}
+        vals["needs_cookies"] = bool(vals["needs_cookies"])
+        return SiteState(**vals)
+
+    async def site_state_put(self, st: SiteState) -> None:
+        d = asdict(st)
+        d["needs_cookies"] = int(d["needs_cookies"])
+        cols = ",".join(d)
+        await self.execute(f"INSERT OR REPLACE INTO site_state({cols}) VALUES ({','.join('?' * len(d))})",
+                           tuple(d.values()))
+
+    # budget
+    async def budget_add(self, site: str, ts: float) -> None:
+        await self.execute("INSERT INTO site_budget(site, ts) VALUES (?,?)", (site, ts))
+
+    async def budget_since(self, site: str, since: float) -> list[float]:
+        rows = await self.fetchall("SELECT ts FROM site_budget WHERE site=? AND ts>=? ORDER BY ts", (site, since))
+        return [r["ts"] for r in rows]
+
+    async def budget_prune(self, site: str, before: float) -> None:
+        await self.execute("DELETE FROM site_budget WHERE site=? AND ts<?", (site, before))
+
+    # stats
+    async def stats_record(self, user_id: int, site: str, ok: bool) -> None:
+        col = "successes" if ok else "failures"
+        await self.execute(
+            f"INSERT INTO stats(user_id, site, {col}) VALUES (?,?,1) "
+            f"ON CONFLICT(user_id, site) DO UPDATE SET {col}={col}+1", (user_id, site))
+
+    async def stats_for(self, user_id: int) -> dict[str, tuple[int, int]]:
+        rows = await self.fetchall("SELECT site, successes, failures FROM stats WHERE user_id=?", (user_id,))
+        return {r["site"]: (r["successes"], r["failures"]) for r in rows}
+
+    # errors
+    async def error_record(self, job_id: str, stage: str, type_: str, message: str, stderr_tail: str,
+                           now: float) -> None:
+        await self.execute("INSERT INTO errors VALUES (?,?,?,?,?,?)",
+                           (job_id, stage, type_, message, stderr_tail, now))
+
+    async def errors_prune(self, before: float) -> None:
+        await self.execute("DELETE FROM errors WHERE created_at<?", (before,))
