@@ -1,0 +1,19 @@
+# ~/.config/systemd/user/vid-down.service
+[Unit]
+Description=vid-down Telegram bot
+After=telegram-bot-api.service network-online.target
+Requires=telegram-bot-api.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/vid-down
+EnvironmentFile=%h/.config/vid-down/vid-down.env
+ExecStart=%h/vid-down/.venv/bin/python -m vid_down
+Restart=on-failure
+RestartSec=10
+# Kill yt-dlp/ffmpeg children too when stopping.
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target
