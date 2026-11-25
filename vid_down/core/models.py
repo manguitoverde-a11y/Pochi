@@ -1,0 +1,81 @@
+"""Core data types shared by every layer."""
+from __future__ import annotations
+
+import secrets
+import string
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Awaitable, Callable, Literal
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..config import Settings
+    from ..engines.http import HttpClient
+    from ..engines.runner import Runner
+    from ..guards.instagram import InstagramGuard
+    from ..guards.session import SessionState
+
+MediaKind = Literal["video", "photo", "animation", "audio"]
+JobKind = Literal["link", "trim", "convert"]
+JobStatus = Literal["queued", "running", "done", "failed"]
+
+_EXT = {
+    "video": {"mp4", "mov", "webm", "mkv", "m4v", "avi", "flv", "ts"},
+    "photo": {"jpg", "jpeg", "png", "webp", "heic"},
+    "animation": {"gif"},
+    "audio": {"m4a", "mp3", "opus", "ogg", "aac"},
+}
+
+
+def kind_for_path(path: Path) -> MediaKind | None:
+    ext = Path(path).suffix.lower().lstrip(".")
+    for kind, exts in _EXT.items():
+        if ext in exts:
+            return kind  # type: ignore[return-value]
+    return None
+
+
+@dataclass
+class MediaItem:
+    path: Path
+    kind: MediaKind
+
+
+@dataclass
+class FetchResult:
+    items: list[MediaItem]
+    caption: str
+    source: str
+
+
+@dataclass
+class Job:
+    id: str
+    user_id: int
+    chat_id: int
+    message_id: int
+    kind: JobKind
+    payload: dict
+    site: str
+    status: JobStatus = "queued"
+    attempts: int = 0
+    status_message_id: int | None = None
+    created_at: float = 0.0
+
+
+_ALPHABET = string.ascii_uppercase + string.digits
+
+
+def new_job_id() -> str:
+    return "".join(secrets.choice(_ALPHABET) for _ in range(6))
+
+
+@dataclass
+class JobContext:
+    job: Job
+    workdir: Path
+    settings: "Settings"
+    runner: "Runner"
+    ig_guard: "InstagramGuard"
+    sessions: "SessionState"
+    http: "HttpClient"
+    report: Callable[[str], Awaitable[None]] = field(default=None)  # type: ignore[assignment]
