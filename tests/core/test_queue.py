@@ -37,7 +37,7 @@ async def test_skips_not_ready(q):
     async def no_ig(j):
         return j.site != "instagram"
     assert (await q.claim_next(no_ig)).id == "J2"
-    assert await q.position("J1") == 1
+    assert await q.position("J1") == 2   # J2 is running ahead of it
     assert await q.claim_next(no_ig) is None
 
 
