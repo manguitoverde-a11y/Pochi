@@ -1,0 +1,21 @@
+"""Everything handlers need, passed to aiogram as workflow data (`app`)."""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..config import Settings
+
+
+@dataclass
+class AppState:
+    settings: Settings
+    db: Any
+    queue: Any
+    source_router: Any
+    ig_guard: Any
+    sessions: Any
+    api: Any
+    versions: dict[str, str] = field(default_factory=dict)
+    started_at: float = field(default_factory=time.time)

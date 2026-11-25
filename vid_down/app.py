@@ -1,0 +1,133 @@
+"""Wiring and startup only; no logic."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import os
+import time
+from importlib import metadata
+from pathlib import Path
+
+from aiogram import Bot, Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
+
+from .bot import routes_admin, routes_basic, routes_links, routes_media
+from .bot.middleware import AccessMiddleware
+from .bot.state import AppState
+from .bot.status import AdminNotifier, ChatStatusReporter
+from .config import Settings, load_settings, read_env_file
+from .core.errors import display
+from .core.pipeline import Deps, Pipeline
+from .core.queue import JobQueue
+from .core.router import default_router
+from .core.scratch import Scratch
+from .delivery.aiogram_api import AiogramApi
+from .engines.http import HttpClient
+from .engines.runner import SubprocessRunner
+from .guards.cookies import expiring_soon
+from .guards.instagram import InstagramGuard
+from .guards.session import SessionState
+from .logging import setup_logging
+from .storage.db import Database
+
+log = logging.getLogger("vid_down")
+DEFAULT_CONFIG = "~/.config/vid-down/vid-down.env"
+DAY = 24 * 3600
+
+
+def load_env() -> dict[str, str]:
+    path = Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG)).expanduser()
+    env: dict[str, str] = {}
+    if path.exists():
+        env.update(read_env_file(path))
+    env.update(os.environ)
+    return env
+
+
+def versions() -> dict[str, str]:
+    out = {}
+    for pkg in ("yt-dlp", "gallery-dl", "aiogram"):
+        with contextlib.suppress(metadata.PackageNotFoundError):
+            out[pkg] = metadata.version(pkg)
+    return out
+
+
+async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop: asyncio.Event) -> None:
+    await asyncio.sleep(60)
+    while not stop.is_set():
+        now = time.time()
+        try:
+            soon = expiring_soon({"instagram": settings.ig_cookies, "x": settings.x_cookies}, now,
+                                 settings.cookie_warn_days * DAY)
+            for site, exp in soon:
+                days = (exp - now) / DAY
+                when = "has expired" if days <= 0 else f"expires in {max(1, int(days))} day(s)"
+                await notifier.admin(f"🍪 The {display(site)} session cookie {when}. "
+                                     f"Send a fresh cookies.txt with /cookies.")
+            await db.errors_prune(now - 14 * DAY)
+            await db.budget_prune("instagram", now - 2 * DAY)
+        except Exception:
+            log.exception("daily maintenance failed")
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=DAY)
+
+
+async def amain() -> None:
+    settings = load_settings(load_env())
+    setup_logging([settings.bot_token, settings.api_hash], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"))
+    log.info("vid-down v2 starting")
+    session = AiohttpSession(api=TelegramAPIServer.from_base(settings.api_base_url, is_local=True),
+                             timeout=settings.timeout_send_s)
+    bot = Bot(settings.bot_token, session=session)
+    db = await Database.open(settings.db_path)
+    api = AiogramApi(bot)
+    sessions = SessionState(db)
+    ig_guard = InstagramGuard(db, sessions, settings)
+    queue = JobQueue(db)
+    source_router = default_router()
+    scratch = Scratch(settings.ram_scratch, settings.overflow_dir, settings.ram_margin_bytes)
+    status = ChatStatusReporter(api)
+    notifier = AdminNotifier(api, settings.admin_id)
+    deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),
+                ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
+                scratch=scratch, settings=settings)
+    pipeline = Pipeline(deps)
+
+    if not settings.ram_scratch.is_dir():
+        log.warning("RAM scratch %s missing; using %s", settings.ram_scratch, settings.overflow_dir)
+    scratch.wipe_leftovers()
+    for job in await queue.recover():
+        with contextlib.suppress(Exception):
+            await status.failed(job, "This job was interrupted twice and was dropped. Please send it again.")
+    for site, path in (("instagram", settings.ig_cookies), ("x", settings.x_cookies)):
+        if not path.exists():
+            with contextlib.suppress(Exception):
+                await notifier.admin(f"ℹ️ No {display(site)} cookie file found — {display(site)} runs without "
+                                     f"cookies until you send one with /cookies.")
+
+    dp = Dispatcher()
+    dp.message.outer_middleware(AccessMiddleware(settings))
+    dp.include_routers(routes_basic.router, routes_admin.router, routes_media.router, routes_links.router)
+    app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
+                   sessions=sessions, api=api, versions=versions())
+
+    stop = asyncio.Event()
+    worker = asyncio.create_task(pipeline.worker_loop(stop), name="worker")
+    maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
+    try:
+        await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
+    finally:
+        log.info("shutting down")
+        stop.set()
+        queue.wakeup.set()
+        for t in (worker, maint):
+            t.cancel()
+        await asyncio.gather(worker, maint, return_exceptions=True)
+        await db.close()
+        await bot.session.close()
+
+
+def main() -> None:
+    asyncio.run(amain())

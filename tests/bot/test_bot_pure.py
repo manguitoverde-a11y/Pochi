@@ -1,0 +1,85 @@
+import pytest
+
+from helpers import settings
+from vid_down.bot.access import is_admin, is_allowed
+from vid_down.bot.parsing import media_target_error, parse_media_command
+from vid_down.bot.status import ChatStatusReporter, StatusSnapshot, format_status, queued_text, stage_text
+from vid_down.core.models import Job
+from vid_down.guards.instagram import IgStatus
+
+
+def test_parse_media_command():
+    assert parse_media_command("/trim@vid_bot 0:10-0:20") == ("trim", "0:10-0:20")
+    assert parse_media_command("/convert") == ("convert", "")
+    assert parse_media_command("/TRIM exact 1-2") == ("trim", "exact 1-2")
+    assert parse_media_command("hello") is None and parse_media_command(None) is None
+    assert parse_media_command("/trimmer 1-2") is None
+
+
+def test_media_target_error():
+    assert media_target_error(True) is None
+    assert media_target_error(False) == "Reply to a video (or send one) with /trim or /convert."
+
+
+def test_queued_text():
+    assert queued_text(2, None) == "⏳ Queued — #2"
+    assert queued_text(2, 170) == "⏳ Queued — #2 · Instagram in ~3 min"
+
+
+def test_stage_text():
+    assert stage_text("downloading") == "⬇️ Downloading…"
+    assert stage_text("processing") == "⚙️ Processing…" and stage_text("sending") == "📤 Sending…"
+
+
+def snap(ig):
+    return StatusSnapshot(queued=2, running=1, own_jobs=[("ABC123", "queued")], ig=ig, uptime_s=3700,
+                          versions={"yt-dlp": "2026.11.01"}, tz_offset_s=0)
+
+
+def test_format_status_cooling_and_admin_only_fields():
+    import calendar
+    until = calendar.timegm((2026, 11, 25, 14, 5, 0))
+    user = format_status(snap(IgStatus("cooling", until, 3)), is_admin=False)
+    assert "cooling down until 14:05" in user and "ABC123" in user and "Uptime" not in user
+    admin = format_status(snap(IgStatus("ok", None, 3)), is_admin=True)
+    assert "Uptime" in admin and "yt-dlp 2026.11.01" in admin
+
+
+def test_format_status_needs_cookies():
+    assert "needs cookies" in format_status(snap(IgStatus("needs_cookies", None, 0)), is_admin=False)
+
+
+def test_access():
+    s = settings(allowed_user_ids="7")
+    assert is_allowed(7, s) and is_allowed(1, s) and not is_allowed(99, s)
+    assert is_admin(1, s) and not is_admin(7, s)
+
+
+class Api:
+    def __init__(self):
+        self.calls = []
+
+    async def edit_text(self, chat_id, message_id, text):
+        self.calls.append(("edit", message_id, text))
+
+    async def delete(self, chat_id, message_id):
+        self.calls.append(("delete", message_id))
+
+    async def send_text(self, chat_id, text, reply_to=None):
+        self.calls.append(("send", text, reply_to))
+        return 1
+
+
+@pytest.mark.anyio
+async def test_status_reporter_edits_then_deletes_or_replaces():
+    api = Api()
+    r = ChatStatusReporter(api)
+    j = Job(id="A", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=50)
+    await r.stage(j, "downloading")
+    await r.done(j)
+    j2 = Job(id="B", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=51)
+    await r.failed(j2, "nope")
+    j3 = Job(id="C", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y")
+    await r.failed(j3, "nope")
+    assert api.calls == [("edit", 50, "⬇️ Downloading…"), ("delete", 50), ("edit", 51, "❌ nope"),
+                         ("send", "❌ nope", 9)]

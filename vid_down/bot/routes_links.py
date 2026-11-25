@@ -1,0 +1,32 @@
+"""Any message with links → one job per link."""
+from __future__ import annotations
+
+from aiogram import Router
+from aiogram.types import Message
+
+from ..core.models import Job, new_job_id
+from ..text.urls import extract_urls
+from .state import AppState
+from .status import queued_text
+
+router = Router(name="links")
+NO_LINK = "Send me a link to download, or a video with /trim or /convert. /help for more."
+
+
+@router.message()
+async def links(message: Message, app: AppState) -> None:
+    text = message.text if message.text is not None else message.caption
+    entities = (message.entities if message.text is not None else message.caption_entities) or []
+    urls = extract_urls(text, [e.url for e in entities if e.type == "text_link" and e.url])
+    if not urls:
+        await message.reply(NO_LINK)
+        return
+    for url in urls:
+        source = app.source_router.route(url)
+        job = Job(id=new_job_id(), user_id=message.from_user.id, chat_id=message.chat.id,
+                  message_id=message.message_id, kind="link", payload={"url": url}, site=source.name)
+        queued, running = await app.queue.counts()
+        wait = await app.ig_guard.estimated_wait() if source.name == "instagram" else None
+        status = await message.reply(queued_text(queued + running + 1, wait))
+        job.status_message_id = status.message_id
+        await app.queue.enqueue(job)

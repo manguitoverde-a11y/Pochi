@@ -1,0 +1,80 @@
+"""/cookies (admin) and /status."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import tempfile
+import time
+from pathlib import Path
+
+from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file
+from ..core.errors import display
+from .access import is_admin
+from .parsing import parse_media_command
+from .state import AppState
+from .status import StatusSnapshot, format_status
+
+log = logging.getLogger(__name__)
+router = Router(name="admin")
+MAX_COOKIE_BYTES = 1024 * 1024
+COOKIES_HELP = ("Send your cookies.txt (Netscape format, exported while logged in) as a document, "
+                "with /cookies as the caption or on its own.")
+
+
+def _is_cookie_doc(m: Message) -> bool:
+    d = m.document
+    return bool(d) and (d.file_name or "").lower().endswith(".txt") and parse_media_command(m.caption) is None
+
+
+async def _install(message: Message, app: AppState) -> None:
+    doc = message.document
+    if doc.file_size and doc.file_size > MAX_COOKIE_BYTES:
+        await message.answer("That file is too big to be a cookies.txt.")
+        return
+    app.settings.secrets_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=app.settings.secrets_dir) as tmp:
+        path = await app.api.download_file(doc.file_id, Path(tmp) / "upload.txt")
+        data = await asyncio.to_thread(path.read_bytes)
+    try:
+        info = parse_cookie_file(data)
+    except CookieFileError as e:
+        await message.answer(e.message)
+        return
+    await asyncio.to_thread(install_cookie_file, data, info, app.settings.secrets_dir)
+    await app.sessions.clear(info.site)
+    exp = time.strftime("%Y-%m-%d", time.localtime(info.session_expires)) if info.session_expires else "unknown"
+    await message.answer(f"✅ {display(info.site)} cookies updated (session expires {exp}).")
+    await app.api.delete(message.chat.id, message.message_id)
+    log.info("%s cookies replaced by admin", info.site)
+
+
+@router.message(Command("cookies"))
+async def cookies_cmd(message: Message, app: AppState) -> None:
+    if not is_admin(message.from_user.id, app.settings):
+        return
+    if message.document:
+        await _install(message, app)
+    else:
+        await message.answer(COOKIES_HELP)
+
+
+@router.message(F.document, _is_cookie_doc)
+async def cookies_doc(message: Message, app: AppState) -> None:
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer("Send me a link to download, or a video with /trim or /convert.")
+        return
+    await _install(message, app)
+
+
+@router.message(Command("status"))
+async def status_cmd(message: Message, app: AppState) -> None:
+    queued, running = await app.queue.counts()
+    own = [(j.id, j.status) for j in await app.queue.jobs_for_user(message.from_user.id)]
+    snap = StatusSnapshot(queued=queued, running=running, own_jobs=own, ig=await app.ig_guard.status(),
+                          uptime_s=time.time() - app.started_at, versions=app.versions,
+                          ig_budget=app.settings.ig_daily_budget)
+    await message.answer(format_status(snap, is_admin(message.from_user.id, app.settings)))

@@ -1,0 +1,156 @@
+"""TelegramApi implemented with aiogram against the local Bot API server (--local mode)."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import shutil
+from pathlib import Path
+
+from aiogram import Bot
+from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter,
+                                TelegramServerError)
+from aiogram.types import (InputMediaAudio, InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message,
+                           ReplyParameters)
+
+from ..core.models import MediaItem
+from .telegram import PermanentSendError, SentFile, TransientSendError
+
+log = logging.getLogger(__name__)
+MDV2 = "MarkdownV2"
+
+
+def file_uri(path: Path) -> str:
+    """The local Bot API server reads files straight from disk when given a file:// URI."""
+    return Path(path).resolve().as_uri()
+
+
+def plain(caption: str | None) -> str | None:
+    if caption is None:
+        return None
+    text = caption.strip("`")
+    return re.sub(r"\\(.)", r"\1", text)
+
+
+def translate(e: Exception) -> Exception:
+    if isinstance(e, TelegramRetryAfter):
+        return TransientSendError(float(e.retry_after), str(e))
+    if isinstance(e, (TelegramNetworkError, TelegramServerError)):
+        return TransientSendError(None, str(e))
+    return PermanentSendError(str(e))
+
+
+def sent_from(msg: Message, as_document: bool = False) -> SentFile:
+    if msg.video:
+        return SentFile("video", msg.video.file_id)
+    if msg.photo:
+        return SentFile("photo", msg.photo[-1].file_id)
+    if msg.animation:
+        return SentFile("animation", msg.animation.file_id)
+    if msg.audio:
+        return SentFile("audio", msg.audio.file_id)
+    if msg.document:
+        return SentFile("document", msg.document.file_id)
+    raise PermanentSendError("sent message carries no file")
+
+
+def _media(kind: str, ref: str, caption: str | None, parse_mode: str | None):
+    cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio}.get(kind, InputMediaDocument)
+    kwargs = {"media": ref, "caption": caption, "parse_mode": parse_mode if caption else None}
+    if cls is InputMediaVideo:
+        kwargs["supports_streaming"] = True
+    return cls(**kwargs)
+
+
+class AiogramApi:
+    def __init__(self, bot: Bot):
+        self.bot = bot
+
+    async def _with_caption(self, fn, caption: str | None):
+        """Call fn(caption, parse_mode); if Telegram can't parse the caption, resend it as plain text."""
+        try:
+            return await fn(caption, MDV2 if caption else None)
+        except TelegramBadRequest as e:
+            if caption and "parse entities" in str(e).lower():
+                log.warning("caption rejected by Telegram, resending as plain text")
+                try:
+                    return await fn(plain(caption), None)
+                except TelegramAPIError as e2:
+                    raise translate(e2) from None
+            raise translate(e) from None
+        except TelegramAPIError as e:
+            raise translate(e) from None
+
+    async def _send_single(self, chat_id: int, kind: str, ref: str, caption: str | None) -> Message:
+        b = self.bot
+
+        async def fn(cap, pm):
+            if kind == "video":
+                return await b.send_video(chat_id, video=ref, caption=cap, parse_mode=pm, supports_streaming=True)
+            if kind == "photo":
+                return await b.send_photo(chat_id, photo=ref, caption=cap, parse_mode=pm)
+            if kind == "animation":
+                return await b.send_animation(chat_id, animation=ref, caption=cap, parse_mode=pm)
+            if kind == "audio":
+                return await b.send_audio(chat_id, audio=ref, caption=cap, parse_mode=pm)
+            return await b.send_document(chat_id, document=ref, caption=cap, parse_mode=pm)
+        return await self._with_caption(fn, caption)
+
+    async def send_one(self, chat_id: int, item: MediaItem, caption: str | None,
+                       as_document: bool = False) -> SentFile:
+        kind = "document" if as_document else item.kind
+        msg = await self._send_single(chat_id, kind, file_uri(item.path), caption)
+        return sent_from(msg)
+
+    async def send_group(self, chat_id: int, items: list[MediaItem], caption: str | None) -> list[SentFile]:
+        async def fn(cap, pm):
+            media = [_media(it.kind, file_uri(it.path), cap if i == 0 else None, pm) for i, it in enumerate(items)]
+            return await self.bot.send_media_group(chat_id, media=media)
+        msgs = await self._with_caption(fn, caption)
+        return [sent_from(m) for m in msgs]
+
+    async def send_cached_one(self, chat_id: int, file: SentFile, caption: str | None) -> None:
+        await self._send_single(chat_id, file.kind, file.file_id, caption)
+
+    async def send_cached_group(self, chat_id: int, files: list[SentFile], caption: str | None) -> None:
+        async def fn(cap, pm):
+            media = [_media(f.kind, f.file_id, cap if i == 0 else None, pm) for i, f in enumerate(files)]
+            return await self.bot.send_media_group(chat_id, media=media)
+        await self._with_caption(fn, caption)
+
+    async def send_text(self, chat_id: int, text: str, reply_to: int | None = None) -> int:
+        rp = ReplyParameters(message_id=reply_to, allow_sending_without_reply=True) if reply_to else None
+        try:
+            msg = await self.bot.send_message(chat_id, text, reply_parameters=rp)
+        except TelegramAPIError as e:
+            raise translate(e) from None
+        return msg.message_id
+
+    async def edit_text(self, chat_id: int, message_id: int, text: str) -> None:
+        try:
+            await self.bot.edit_message_text(text=text, chat_id=chat_id, message_id=message_id)
+        except TelegramBadRequest as e:
+            if "not modified" in str(e).lower():
+                return
+            raise translate(e) from None
+        except TelegramAPIError as e:
+            raise translate(e) from None
+
+    async def delete(self, chat_id: int, message_id: int) -> None:
+        try:
+            await self.bot.delete_message(chat_id, message_id)
+        except TelegramAPIError:
+            log.debug("could not delete message %s", message_id)
+
+    async def download_file(self, file_id: str, dest: Path) -> Path:
+        try:
+            f = await self.bot.get_file(file_id)
+        except TelegramAPIError as e:
+            raise translate(e) from None
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        src = Path(f.file_path or "")
+        if src.is_absolute() and src.exists():  # local Bot API server: the file is already on this disk
+            await asyncio.to_thread(shutil.copyfile, src, dest)
+        else:
+            await self.bot.download_file(f.file_path, destination=dest)
+        return dest
