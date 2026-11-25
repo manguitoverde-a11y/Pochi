@@ -1,0 +1,76 @@
+"""Plain HTTP with the stdlib, run in a thread so the event loop never blocks."""
+from __future__ import annotations
+
+import asyncio
+import http.cookiejar
+import socket
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Mapping
+
+from ..core.errors import NotFound, TimedOut, ToolFailed, TooLarge
+
+DEFAULT_UA = "Mozilla/5.0 (X11; Linux aarch64) vid-down/2"
+
+
+class HttpClient:
+    def _opener(self, cookie_file: Path | None = None):
+        handlers = []
+        if cookie_file is not None and Path(cookie_file).exists():
+            jar = http.cookiejar.MozillaCookieJar(str(cookie_file))
+            jar.load(ignore_discard=True, ignore_expires=True)
+            handlers.append(urllib.request.HTTPCookieProcessor(jar))
+        return urllib.request.build_opener(*handlers)
+
+    def _request(self, url: str, headers: Mapping[str, str] | None):
+        h = {"User-Agent": DEFAULT_UA}
+        h.update(headers or {})
+        return urllib.request.Request(url, headers=h)
+
+    def _download_sync(self, url, dest: Path, timeout, headers, max_bytes) -> Path:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with self._opener().open(self._request(url, headers), timeout=timeout) as resp, open(dest, "wb") as f:
+                total = 0
+                while chunk := resp.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise TooLarge(total)
+                    f.write(chunk)
+        except urllib.error.HTTPError as e:
+            dest.unlink(missing_ok=True)
+            if e.code in (403, 404, 410):
+                raise NotFound(f"HTTP {e.code}") from None
+            raise ToolFailed("http", f"HTTP {e.code}", network=e.code >= 500) from None
+        except (socket.timeout, TimeoutError):
+            dest.unlink(missing_ok=True)
+            raise TimedOut("download") from None
+        except urllib.error.URLError as e:
+            dest.unlink(missing_ok=True)
+            raise ToolFailed("http", str(e.reason), network=True) from None
+        except TooLarge:
+            dest.unlink(missing_ok=True)
+            raise
+        return dest
+
+    async def download(self, url: str, dest: Path, *, timeout: float,
+                       headers: Mapping[str, str] | None = None, max_bytes: int) -> Path:
+        return await asyncio.to_thread(self._download_sync, url, dest, timeout, headers, max_bytes)
+
+    def _final_url_sync(self, url, headers, cookie_file, timeout) -> str:
+        try:
+            with self._opener(cookie_file).open(self._request(url, headers), timeout=timeout) as resp:
+                return resp.geturl()
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                raise NotFound(f"HTTP {e.code}") from None
+            raise ToolFailed("http", f"HTTP {e.code}", network=e.code >= 500) from None
+        except (socket.timeout, TimeoutError):
+            raise TimedOut("resolve") from None
+        except urllib.error.URLError as e:
+            raise ToolFailed("http", str(e.reason), network=True) from None
+
+    async def final_url(self, url: str, *, headers: Mapping[str, str] | None = None,
+                        cookie_file: Path | None = None, timeout: float = 20) -> str:
+        return await asyncio.to_thread(self._final_url_sync, url, headers, cookie_file, timeout)
