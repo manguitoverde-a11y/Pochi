@@ -1,0 +1,186 @@
+"""Runs one job end-to-end. The ONLY place errors become user messages."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Callable, Protocol
+
+from ..delivery.telegram import TelegramApi, deliver, deliver_cached, SentFile
+from ..engines.common import DiskFull
+from ..logging import job_id_var
+from ..processors.convert import convert
+from ..processors.probe import probe
+from ..processors.telegram_ready import make_telegram_ready
+from ..processors.trim import TrimSpec, trim
+from ..text.captions import CONVERT, TRIM, build_caption
+from .errors import SessionExpired, TimedOut, ToolFailed, UserFacingError, bug_message, display
+from .models import FetchResult, Job, JobContext
+
+log = logging.getLogger(__name__)
+
+
+class StatusReporter(Protocol):
+    async def stage(self, job: Job, stage: str) -> None: ...
+    async def done(self, job: Job) -> None: ...
+    async def failed(self, job: Job, text: str) -> None: ...
+
+
+class Notifier(Protocol):
+    async def admin(self, text: str) -> None: ...
+
+
+@dataclass
+class Deps:
+    db: Any
+    queue: Any
+    router: Any
+    runner: Any
+    http: Any
+    ig_guard: Any
+    sessions: Any
+    api: TelegramApi
+    status: StatusReporter
+    notifier: Notifier
+    scratch: Any
+    settings: Any
+    clock: Callable[[], float] = time.time
+
+
+class Pipeline:
+    def __init__(self, deps: Deps):
+        self.d = deps
+
+    # ---- one job -------------------------------------------------------
+    async def run(self, job: Job) -> None:
+        token = job_id_var.set(job.id)
+        stage = {"name": "start"}
+        ok, err_text = False, None
+        try:
+            try:
+                async with asyncio.timeout(self.d.settings.timeout_job_s):
+                    try:
+                        await self._attempt(job, stage, force_overflow=False)
+                    except DiskFull:
+                        if job.kind == "link" and job.site != "instagram":
+                            log.warning("scratch full; retrying job on overflow storage")
+                            await self._attempt(job, stage, force_overflow=True)
+                        else:
+                            raise
+            except TimeoutError:
+                raise TimedOut("job") from None
+            except DiskFull as e:
+                raise ToolFailed("disk", f"no space: {e}") from None
+            ok = True
+            await self._safe(self.d.status.done(job))
+        except UserFacingError as e:
+            err_text = e.user_message
+            log.warning("job failed at %s: %s %s", stage["name"], type(e).__name__, e.log_detail)
+            await self._record_error(job, stage["name"], e, e.log_detail)
+            if isinstance(e, SessionExpired) and e.first_detection:
+                await self._safe(self.d.notifier.admin(
+                    f"⚠️ {display(e.site)} session expired. Send a new cookies.txt with /cookies "
+                    f"(as a document)."))
+            await self._safe(self.d.status.failed(job, e.user_message))
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # a bug
+            err_text = bug_message(job.id)
+            log.exception("unexpected error at stage %s", stage["name"])
+            await self._record_error(job, stage["name"], e, "")
+            await self._safe(self.d.status.failed(job, err_text))
+        finally:
+            await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
+            await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
+            job_id_var.reset(token)
+
+    async def _safe(self, aw) -> None:
+        try:
+            await aw
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("bookkeeping step failed")
+
+    async def _record_error(self, job: Job, stage: str, e: BaseException, tail: str) -> None:
+        await self._safe(self.d.db.error_record(job.id, stage, type(e).__name__, str(e)[:500], tail[-2000:],
+                                                self.d.clock()))
+
+    async def _attempt(self, job: Job, stage: dict, *, force_overflow: bool) -> None:
+        expected = job.payload.get("file_size") if job.kind != "link" else None
+        workdir = self.d.scratch.job_dir(job.id, expected_size=expected, force_overflow=force_overflow)
+        try:
+            async def report(name: str) -> None:
+                stage["name"] = name
+                await self._safe(self.d.status.stage(job, name))
+
+            ctx = JobContext(job=job, workdir=workdir, settings=self.d.settings, runner=self.d.runner,
+                             ig_guard=self.d.ig_guard, sessions=self.d.sessions, http=self.d.http, report=report)
+            if job.kind == "link":
+                await self._link(job, ctx, report)
+            else:
+                await self._media(job, ctx, report)
+        finally:
+            self.d.scratch.remove(workdir)
+
+    async def _link(self, job: Job, ctx: JobContext, report) -> None:
+        url = job.payload["url"]
+        source = self.d.router.route(url)
+        key = source.normalize(url)
+        if self.d.settings.cache_enabled:
+            hit = await self.d.db.cache_get(key)
+            if hit:
+                files, caption = hit
+                await report("sending")
+                await deliver_cached(self.d.api, job.chat_id, [SentFile(**f) for f in files], caption)
+                return
+        result = await source.fetch(url, ctx.workdir, ctx)
+        await report("processing")
+        result.items = [await make_telegram_ready(ctx, it) for it in result.items]
+        await report("sending")
+        sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), self.d.settings.timeout_send_s)
+        if self.d.settings.cache_enabled and sent:
+            for k in [key, *result.cache_keys]:
+                await self.d.db.cache_put(k, [asdict(f) for f in sent], result.caption, self.d.clock())
+
+    async def _media(self, job: Job, ctx: JobContext, report) -> None:
+        await report("downloading")
+        src = await self.d.api.download_file(job.payload["file_id"], ctx.workdir / "input")
+        await report("processing")
+        if job.kind == "trim":
+            info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
+            p = job.payload
+            item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration)
+            caption = build_caption(TRIM)
+        else:
+            item = await convert(ctx, src)
+            caption = build_caption(CONVERT)
+        await report("sending")
+        await asyncio.wait_for(deliver(self.d.api, job.chat_id, FetchResult([item], caption, "local")),
+                               self.d.settings.timeout_send_s)
+
+    # ---- worker --------------------------------------------------------
+    async def _is_ready(self, job: Job) -> bool:
+        if job.site == "instagram":
+            return await self.d.ig_guard.is_ready()
+        return True
+
+    async def worker_loop(self, stop: asyncio.Event) -> None:
+        log.info("worker started")
+        while not stop.is_set():
+            try:
+                job = await self.d.queue.claim_next(self._is_ready)
+            except Exception:
+                log.exception("queue error")
+                job = None
+            if job is not None:
+                await self.run(job)
+                continue
+            self.d.queue.wakeup.clear()
+            try:
+                await asyncio.wait_for(self.d.queue.wakeup.wait(), timeout=5)
+            except asyncio.TimeoutError:
+                pass
+        log.info("worker stopped")

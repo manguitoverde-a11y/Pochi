@@ -1,0 +1,267 @@
+import asyncio
+import logging
+from pathlib import Path
+
+import pytest
+
+from helpers import Clock, settings
+from vid_down.core.errors import NotFound, SessionExpired
+from vid_down.core.models import FetchResult, Job, MediaItem
+from vid_down.core.pipeline import Deps, Pipeline
+from vid_down.core.queue import JobQueue
+from vid_down.core.router import Router
+from vid_down.core.scratch import Scratch
+from vid_down.delivery.telegram import SentFile
+from vid_down.engines.common import DiskFull
+from vid_down.engines.runner import SubprocessRunner
+from vid_down.guards.instagram import InstagramGuard
+from vid_down.guards.session import SessionState
+from vid_down.storage.db import Database
+
+pytestmark = pytest.mark.anyio
+
+
+class FakeSource:
+    def __init__(self, name="youtube", behaviour=None):
+        self.name = name
+        self.behaviour = behaviour or []
+        self.calls = []
+
+    def matches(self, url):
+        return True
+
+    def normalize(self, url):
+        return url.rstrip("/")
+
+    async def fetch(self, url, workdir, ctx):
+        self.calls.append(workdir)
+        b = self.behaviour.pop(0) if self.behaviour else "ok"
+        if isinstance(b, Exception):
+            raise b
+        if b == "sleep":
+            await asyncio.sleep(5)
+        p = workdir / "a.jpg"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if b == "huge":
+            p = workdir / "a.mp3"
+            with open(p, "wb") as f:
+                f.truncate(2_097_152_001)
+            return FetchResult([MediaItem(p, "audio")], "cap", self.name)
+        p.write_bytes(b"x")
+        return FetchResult([MediaItem(p, "photo")], "cap", self.name)
+
+
+class FakeApi:
+    def __init__(self):
+        self.sent, self.cached = [], []
+
+    async def send_one(self, chat_id, item, caption, as_document=False):
+        self.sent.append(item.path.name)
+        return SentFile(item.kind, "FID")
+
+    async def send_group(self, chat_id, items, caption):
+        return [await self.send_one(chat_id, i, None) for i in items]
+
+    async def send_cached_one(self, chat_id, f, caption):
+        self.cached.append(f.file_id)
+
+    async def send_cached_group(self, chat_id, files, caption):
+        self.cached += [f.file_id for f in files]
+
+
+class FakeStatus:
+    def __init__(self):
+        self.events = []
+
+    async def stage(self, job, stage):
+        self.events.append(("stage", stage))
+
+    async def done(self, job):
+        self.events.append(("done",))
+
+    async def failed(self, job, text):
+        self.events.append(("failed", text))
+
+
+class FakeNotifier:
+    def __init__(self):
+        self.msgs = []
+
+    async def admin(self, text):
+        self.msgs.append(text)
+
+
+@pytest.fixture
+async def env(tmp_path):
+    db = await Database.open(tmp_path / "p.db")
+    clock = Clock()
+    s = settings(tmp_path, timeout_job_s=0.5)
+    (tmp_path / "ram").mkdir()
+    sessions = SessionState(db, clock)
+    src = FakeSource()
+    deps = Deps(db=db, queue=JobQueue(db, clock), router=Router([src]), runner=SubprocessRunner(), http=None,
+                ig_guard=InstagramGuard(db, sessions, s, clock=clock), sessions=sessions, api=FakeApi(),
+                status=FakeStatus(), notifier=FakeNotifier(),
+                scratch=Scratch(s.ram_scratch, s.overflow_dir, 0), settings=s, clock=clock)
+    yield deps, src, tmp_path
+    await db.close()
+
+
+def link(url="https://y/1", site="youtube"):
+    return Job(id="ABC123", user_id=5, chat_id=5, message_id=1, kind="link", payload={"url": url}, site=site)
+
+
+async def run(deps, job):
+    await deps.queue.enqueue(job)
+    claimed = await deps.queue.claim_next(lambda j: asyncio.sleep(0, True))
+    await Pipeline(deps).run(claimed)
+
+
+def job_dirs(tmp_path):
+    return [p for root in (tmp_path / "ram", tmp_path / "data" / "overflow") if root.exists()
+            for p in root.iterdir()]
+
+
+async def test_success_cleans_up_and_caches(env):
+    deps, src, tmp = env
+    await run(deps, link())
+    assert job_dirs(tmp) == [] and deps.status.events[-1] == ("done",)
+    assert ("stage", "sending") in deps.status.events
+    assert await deps.db.cache_get("https://y/1") == ([{"kind": "photo", "file_id": "FID"}], "cap")
+    assert await deps.db.stats_for(5) == {"youtube": (1, 0)}
+    assert await deps.queue.counts() == (0, 0)
+
+
+async def test_failure_cleans_up_and_reports(env):
+    deps, src, tmp = env
+    src.behaviour = [NotFound("gone")]
+    await run(deps, link())
+    assert deps.status.events[-1] == ("failed", NotFound().user_message) and job_dirs(tmp) == []
+    rows = await deps.db.fetchall("SELECT type, message FROM errors")
+    assert rows[0]["type"] == "NotFound"
+    assert await deps.db.stats_for(5) == {"youtube": (0, 1)}
+
+
+async def test_unexpected_exception_is_bug_message(env, caplog):
+    deps, src, tmp = env
+    src.behaviour = [ZeroDivisionError("boom")]
+    with caplog.at_level(logging.ERROR):
+        await run(deps, link())
+    assert deps.status.events[-1] == ("failed", "Something broke on my side (job ABC123).")
+    assert "ZeroDivisionError" in caplog.text and job_dirs(tmp) == []
+
+
+async def test_cache_hit_skips_source(env):
+    deps, src, tmp = env
+    await run(deps, link("https://y/1/"))
+    deps2_job = link("https://y/1")
+    deps2_job.id = "DEF456"
+    await run(deps, deps2_job)
+    assert len(src.calls) == 1 and deps.api.cached == ["FID"]
+
+
+async def test_session_expired_notifies_admin_once(env):
+    deps, src, tmp = env
+    src.behaviour = [SessionExpired("instagram", first_detection=True), SessionExpired("instagram")]
+    await run(deps, link())
+    j = link(); j.id = "JOB002"
+    await run(deps, j)
+    assert len(deps.notifier.msgs) == 1 and "/cookies" in deps.notifier.msgs[0]
+    assert deps.status.events[-1][1].startswith("Instagram is paused")
+
+
+async def test_disk_full_retries_on_overflow(env):
+    deps, src, tmp = env
+    src.behaviour = [DiskFull("full"), "ok"]
+    await run(deps, link())
+    assert deps.status.events[-1] == ("done",)
+    assert "overflow" in str(src.calls[1]) and "ram" in str(src.calls[0])
+
+
+async def test_disk_full_not_retried_for_instagram(env):
+    deps, src, tmp = env
+    src.behaviour = [DiskFull("full"), "ok"]
+    await run(deps, link(site="instagram"))
+    assert len(src.calls) == 1 and deps.status.events[-1][0] == "failed"
+
+
+async def test_too_large(env):
+    deps, src, tmp = env
+    src.behaviour = ["huge"]
+    await run(deps, link())
+    assert "2 GB" in deps.status.events[-1][1] and deps.api.sent == []
+
+
+async def test_job_timeout(env):
+    deps, src, tmp = env
+    src.behaviour = ["sleep"]
+    await run(deps, link())
+    assert deps.status.events[-1] == ("failed", "The site took too long. Try again later.")
+    assert job_dirs(tmp) == []
+
+
+async def test_worker_skips_paced_instagram(env):
+    deps, src, tmp = env
+    await deps.ig_guard.end_request()   # instagram now pacing
+    order = []
+    ig = link("https://i/1", "instagram"); ig.id = "IG0001"
+    yt = link("https://y/2", "youtube"); yt.id = "YT0001"
+    await deps.queue.enqueue(ig); await deps.queue.enqueue(yt)
+    p = Pipeline(deps)
+    orig = p.run
+
+    async def spy(job):
+        order.append(job.id)
+        await orig(job)
+    p.run = spy
+    stop = asyncio.Event()
+    task = asyncio.create_task(p.worker_loop(stop))
+    for _ in range(50):
+        await asyncio.sleep(0.02)
+        if order:
+            break
+    stop.set(); deps.queue.wakeup.set()
+    await asyncio.wait_for(task, 2)
+    assert order == ["YT0001"]
+
+
+async def test_trim_job_uses_downloaded_file(env, monkeypatch):
+    deps, src, tmp = env
+    import vid_down.core.pipeline as pl
+
+    async def fake_download(file_id, dest):
+        dest.write_bytes(b"x")
+        return dest
+    deps.api.download_file = fake_download
+
+    async def fake_probe(runner, path, timeout):
+        from vid_down.processors.probe import ProbeInfo
+        return ProbeInfo("h264", "aac", 5.0, 1, 1, 1, "mp4")
+
+    async def fake_trim(ctx, path, spec, duration):
+        out = path.with_name("t.mp4"); out.write_bytes(b"y")
+        assert (spec.start, spec.end, duration) == (1, 2, 5.0)
+        return MediaItem(out, "video")
+    monkeypatch.setattr(pl, "probe", fake_probe)
+    monkeypatch.setattr(pl, "trim", fake_trim)
+    job = Job(id="TRIM01", user_id=5, chat_id=5, message_id=1, kind="trim",
+              payload={"file_id": "F", "file_size": 10, "start": 1, "end": 2, "exact": False}, site="local")
+    await run(deps, job)
+    assert deps.status.events[-1] == ("done",) and deps.api.sent == ["t.mp4"] and job_dirs(tmp) == []
+
+
+def test_scratch_wipe_leftovers(tmp_path):
+    s = Scratch(tmp_path / "ram", tmp_path / "ov", 0)
+    (tmp_path / "ram").mkdir()
+    s.job_dir("A"); s.job_dir("B", force_overflow=True)
+    (tmp_path / "ram" / "keep.txt").write_text("x")
+    assert s.wipe_leftovers() == 2
+    assert [p.name for p in (tmp_path / "ram").iterdir()] == ["keep.txt"]
+
+
+def test_scratch_overflow_when_expected_too_big_or_ram_missing(tmp_path):
+    s = Scratch(tmp_path / "ram", tmp_path / "ov", 0)
+    assert "ov" in str(s.job_dir("A"))          # ram root missing
+    (tmp_path / "ram").mkdir()
+    assert "ram" in str(s.job_dir("B", expected_size=1))
+    assert "ov" in str(s.job_dir("C", expected_size=10**18))
