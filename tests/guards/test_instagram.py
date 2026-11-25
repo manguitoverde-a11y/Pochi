@@ -1,0 +1,150 @@
+import random
+
+import pytest
+
+from vid_down.config import load_settings
+from vid_down.core.errors import SessionExpired, SiteCoolingDown
+from vid_down.guards.instagram import InstagramGuard
+from vid_down.guards.session import SessionState, detect_rate_limit, detect_session_death
+from vid_down.storage.db import Database
+
+pytestmark = pytest.mark.anyio
+
+
+class Clock:
+    def __init__(self, t=1_000_000.0):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+    def advance(self, s):
+        self.t += s
+
+
+def settings(**over):
+    env = {"BOT_TOKEN": "1:a", "API_ID": "1", "API_HASH": "h", "VID_DOWN_ADMIN_ID": "1",
+           "VID_DOWN_IG_USER_AGENT": "UA/1"}
+    env.update({"VID_DOWN_" + k.upper(): str(v) for k, v in over.items()})
+    return load_settings(env)
+
+
+@pytest.fixture
+async def db(tmp_path):
+    d = await Database.open(tmp_path / "g.db")
+    yield d
+    await d.close()
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+def guard(db, clock, **over):
+    return InstagramGuard(db, SessionState(db, clock), settings(**over), clock=clock, rng=random.Random(0))
+
+
+async def test_pacing_gap_between_jobs(db, clock):
+    g = guard(db, clock)
+    assert await g.is_ready()
+    await g.begin_job(); await g.end_request()
+    st = await g.status()
+    assert st.state == "waiting" and not await g.is_ready() and 60 <= st.until - clock() <= 180
+    clock.advance(181)
+    assert await g.is_ready()
+
+
+async def test_budget_cap(db, clock):
+    g = guard(db, clock, ig_daily_budget=3, ig_min_gap_s=0, ig_max_gap_s=0)
+    for _ in range(3):
+        await g.begin_job(); await g.end_request(); clock.advance(1)
+    assert (await g.status()).state == "budget" and await g.is_ready()
+    with pytest.raises(SiteCoolingDown):
+        await g.begin_job()
+    clock.advance(24 * 3600)
+    await g.begin_job()
+    assert (await g.status()).used_today == 1
+
+
+async def test_cooldown_escalates_and_caps(db, clock):
+    g = guard(db, clock)
+    durations = []
+    for _ in range(6):
+        with pytest.raises(SiteCoolingDown):
+            await g.inspect("HTTP 429 Too Many Requests")
+        st = await db.site_state_get("instagram")
+        durations.append(st.cooldown_until - clock())
+        clock.advance(60)
+    assert 1800 <= durations[0] <= 3600 and 3600 <= durations[1] <= 7200 and 7200 <= durations[2] <= 14400
+    assert max(durations) <= 43200
+    assert (await g.status()).state == "cooling"
+    with pytest.raises(SiteCoolingDown):
+        await g.begin_job()
+
+
+async def test_strikes_reset_after_24h(db, clock):
+    g = guard(db, clock)
+    with pytest.raises(SiteCoolingDown):
+        await g.inspect("please wait a few minutes")
+    clock.advance(25 * 3600)
+    with pytest.raises(SiteCoolingDown):
+        await g.inspect("rate limit")
+    assert (await db.site_state_get("instagram")).strikes == 1
+
+
+async def test_cooldown_survives_restart(db, clock):
+    with pytest.raises(SiteCoolingDown):
+        await guard(db, clock).inspect("429")
+    assert (await guard(db, clock).status()).state == "cooling"
+
+
+async def test_inspect_clean_text_passes(db, clock):
+    await guard(db, clock).inspect("[instagram][info] all good")
+
+
+async def test_session_death_sets_needs_cookies_once(db, clock):
+    g = guard(db, clock)
+    with pytest.raises(SessionExpired) as e1:
+        await g.inspect("... challenge_required ...")
+    with pytest.raises(SessionExpired) as e2:
+        await g.inspect("login_required")
+    assert e1.value.first_detection and not e2.value.first_detection
+    with pytest.raises(SessionExpired):
+        await g.begin_job()
+    assert (await g.status()).state == "needs_cookies"
+    await SessionState(db, clock).clear("instagram")
+    assert (await g.status()).state == "ok"
+
+
+class FakeHttp:
+    def __init__(self):
+        self.calls = []
+
+    async def final_url(self, url, *, headers=None, cookie_file=None, timeout=20):
+        self.calls.append((url, dict(headers or {}), cookie_file))
+        return "https://www.instagram.com/reel/ABC/?igsh=1"
+
+
+async def test_share_resolution_counts_pacing_not_budget(db, clock):
+    g = guard(db, clock)
+    http = FakeHttp()
+    out = await g.resolve_share("https://www.instagram.com/share/xyz", http)
+    assert out == "https://www.instagram.com/reel/ABC/"
+    assert http.calls[0][1]["User-Agent"] == "UA/1"
+    st = await g.status()
+    assert st.state == "waiting" and st.used_today == 0
+
+
+async def test_share_blocked_when_needs_cookies(db, clock):
+    g = guard(db, clock)
+    await SessionState(db, clock).mark_needs_cookies("instagram")
+    with pytest.raises(SessionExpired):
+        await g.resolve_share("https://www.instagram.com/share/xyz", FakeHttp())
+
+
+def test_detectors():
+    assert detect_session_death("x", "HTTP Error 401: Unauthorized ... login")
+    assert not detect_session_death("x", "HTTP Error 404")
+    assert detect_session_death("instagram", "redirect to login page")
+    assert detect_rate_limit("Too Many Requests") and not detect_rate_limit("fine")
