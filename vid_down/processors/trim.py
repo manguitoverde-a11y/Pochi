@@ -1,0 +1,70 @@
+"""/trim: fast keyframe cut by default, frame-accurate with `exact`."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..core.errors import InvalidInput
+from ..core.models import JobContext, MediaItem
+from .telegram_ready import AAC, X264, check_size, reencode_timeout, run_ffmpeg
+
+USAGE = "Use /trim start-end, e.g. /trim 0:10-0:45"
+ORDER = "The end time must be after the start time."
+_TIME = r"\d+(?::\d{1,2}){0,2}(?:\.\d+)?"
+_RE = re.compile(rf"^\s*(exact\s+)?({_TIME})\s*-\s*({_TIME})\s*$", re.IGNORECASE)
+
+
+@dataclass
+class TrimSpec:
+    start: float
+    end: float
+    exact: bool
+
+
+def parse_time(text: str) -> float:
+    parts = text.split(":")
+    nums = [float(p) for p in parts]
+    if any(n >= 60 for n in nums[1:]):
+        raise ValueError(USAGE)
+    total = 0.0
+    for n in nums:
+        total = total * 60 + n
+    return total
+
+
+def parse_trim(args: str) -> TrimSpec:
+    m = _RE.match(args or "")
+    if not m:
+        raise ValueError(USAGE)
+    start, end = parse_time(m.group(2)), parse_time(m.group(3))
+    if end <= start:
+        raise ValueError(ORDER)
+    return TrimSpec(start, end, bool(m.group(1)))
+
+
+def fmt_time(seconds: float) -> str:
+    s = int(seconds)
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+
+
+async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | None) -> MediaItem:
+    end = spec.end
+    if duration is not None:
+        if spec.start >= duration:
+            raise InvalidInput(f"The video is only {fmt_time(duration)} long.")
+        end = min(end, duration)
+    length = end - spec.start
+    out = src.with_name(f"{src.stem}.trim{'x' if spec.exact else ''}.mp4")
+    if spec.exact:
+        args = ["-i", str(src), "-ss", f"{spec.start:.3f}", "-t", f"{length:.3f}", "-map", "0:v:0", "-map",
+                "0:a:0?", *X264, *AAC, "-movflags", "+faststart"]
+        await run_ffmpeg(ctx, args, out, reencode_timeout(ctx, length), "reencode")
+    else:
+        args = ["-ss", f"{spec.start:.3f}", "-i", str(src), "-t", f"{length:.3f}", "-map", "0:v:0", "-map",
+                "0:a:0?", "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"]
+        await run_ffmpeg(ctx, args, out, ctx.settings.timeout_remux_s, "remux")
+    check_size(ctx, out)
+    return MediaItem(out, "video")
