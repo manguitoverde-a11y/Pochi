@@ -1,0 +1,12 @@
+.env
+*.env
+!deploy/vid-down.env.example
+*cookies*.txt
+*.db
+*.db-*
+__pycache__/
+.venv/
+overflow/
+scratch/
+.superpowers/
+.pytest_cache/

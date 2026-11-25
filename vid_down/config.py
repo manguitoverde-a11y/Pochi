@@ -1,0 +1,125 @@
+"""Typed settings loaded from environment variables. No side effects at import."""
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Mapping
+
+
+class ConfigError(Exception):
+    pass
+
+
+def _home() -> Path:
+    return Path.home()
+
+
+@dataclass(frozen=True)
+class Settings:
+    bot_token: str
+    api_id: int
+    api_hash: str
+    admin_id: int
+    ig_user_agent: str
+    allowed_user_ids: frozenset = frozenset()
+    api_base_url: str = "http://127.0.0.1:8081"
+    data_dir: Path = field(default_factory=lambda: _home() / ".local/share/vid-down")
+    ram_scratch: Path = Path("/mnt/vid-down-ram")
+    overflow_dir: Path | None = None
+    ram_margin_bytes: int = 256 * 1024 * 1024
+    max_upload_bytes: int = 2_097_152_000
+    ig_min_gap_s: float = 60.0
+    ig_max_gap_s: float = 180.0
+    ig_daily_budget: int = 40
+    ig_cooldown_min_s: float = 1800.0
+    ig_cooldown_max_s: float = 3600.0
+    ig_cooldown_cap_s: float = 43200.0
+    timeout_engine_s: float = 600.0
+    timeout_probe_s: float = 30.0
+    timeout_remux_s: float = 300.0
+    timeout_reencode_min_s: float = 600.0
+    timeout_send_s: float = 600.0
+    timeout_job_s: float = 1800.0
+    cookie_warn_days: int = 7
+    cache_enabled: bool = True
+
+    def __post_init__(self) -> None:
+        if self.overflow_dir is None:
+            object.__setattr__(self, "overflow_dir", self.data_dir / "overflow")
+
+    @property
+    def secrets_dir(self) -> Path:
+        return self.data_dir / "secrets"
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "vid-down.db"
+
+    @property
+    def ig_cookies(self) -> Path:
+        return self.secrets_dir / "instagram.cookies.txt"
+
+    @property
+    def x_cookies(self) -> Path:
+        return self.secrets_dir / "x.cookies.txt"
+
+    def cookie_path(self, site: str) -> Path:
+        return self.secrets_dir / f"{site}.cookies.txt"
+
+
+_UNPREFIXED = {"bot_token": "BOT_TOKEN", "api_id": "API_ID", "api_hash": "API_HASH"}
+_REQUIRED = ("bot_token", "api_id", "api_hash", "admin_id", "ig_user_agent")
+
+
+def env_key(name: str) -> str:
+    return _UNPREFIXED.get(name, "VID_DOWN_" + name.upper())
+
+
+def env_keys() -> list[str]:
+    return [env_key(f.name) for f in dataclasses.fields(Settings)]
+
+
+def _convert(name: str, typ: str, raw: str):
+    raw = raw.strip()
+    if name == "allowed_user_ids":
+        return frozenset(int(x) for x in raw.replace(" ", "").split(",") if x)
+    if typ in ("int",):
+        return int(raw)
+    if typ in ("float",):
+        return float(raw)
+    if typ in ("bool",):
+        return raw.lower() in ("1", "true", "yes", "on")
+    if "Path" in typ:
+        return Path(raw).expanduser()
+    return raw
+
+
+def load_settings(env: Mapping[str, str]) -> Settings:
+    missing = [env_key(n) for n in _REQUIRED if not env.get(env_key(n), "").strip()]
+    if missing:
+        raise ConfigError("Missing required settings: " + ", ".join(missing))
+    kwargs = {}
+    for f in dataclasses.fields(Settings):
+        key = env_key(f.name)
+        if key in env and env[key].strip() != "":
+            try:
+                kwargs[f.name] = _convert(f.name, str(f.type), env[key])
+            except ValueError as e:
+                raise ConfigError(f"Bad value for {key}: {e}") from None
+    kwargs["allowed_user_ids"] = frozenset(kwargs.get("allowed_user_ids", frozenset())) | {kwargs["admin_id"]}
+    return Settings(**kwargs)
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        out[k.strip()] = v
+    return out
