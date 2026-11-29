@@ -14,6 +14,7 @@ from aiogram.types import Message
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
 from .access import is_admin
+from .info import INFO_TTL_S, format_info
 from .parsing import parse_media_command
 from .state import AppState
 from .status import StatusSnapshot, format_status
@@ -80,3 +81,21 @@ async def status_cmd(message: Message, app: AppState) -> None:
                           uptime_s=time.time() - app.started_at, versions=app.versions,
                           ig_budget=app.settings.ig_daily_budget)
     await message.answer(format_status(snap, is_admin(message.from_user.id, app.settings)))
+
+
+_pending: set[asyncio.Task] = set()   # keep a reference so the delete isn't garbage-collected
+
+
+async def _delete_later(app: AppState, chat_id: int, message_id: int, delay: float) -> None:
+    await asyncio.sleep(delay)
+    await app.api.delete(chat_id, message_id)
+
+
+@router.message(Command("info"))
+async def info_cmd(message: Message, app: AppState) -> None:
+    uid = message.from_user.id
+    text = format_info(await app.db.user_profile(uid), await app.db.stats_for(uid), is_admin(uid, app.settings))
+    reply = await message.answer(text, parse_mode="HTML")
+    task = asyncio.create_task(_delete_later(app, message.chat.id, reply.message_id, INFO_TTL_S))  # like v1
+    _pending.add(task)
+    task.add_done_callback(_pending.discard)

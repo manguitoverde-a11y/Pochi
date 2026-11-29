@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS site_state (site TEXT PRIMARY KEY, next_ok_at REAL, c
 CREATE TABLE IF NOT EXISTS site_budget (site TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS stats (user_id INTEGER, site TEXT, successes INTEGER DEFAULT 0, failures INTEGER DEFAULT 0,
   PRIMARY KEY (user_id, site));
+CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY, first_seen REAL, last_seen REAL,
+  requests INTEGER DEFAULT 0, downloads INTEGER DEFAULT 0, videos INTEGER DEFAULT 0, images INTEGER DEFAULT 0,
+  others INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message TEXT, stderr_tail TEXT, created_at REAL);
 """
 
@@ -130,6 +133,24 @@ class Database:
     async def stats_for(self, user_id: int) -> dict[str, tuple[int, int]]:
         rows = await self.fetchall("SELECT site, successes, failures FROM stats WHERE user_id=?", (user_id,))
         return {r["site"]: (r["successes"], r["failures"]) for r in rows}
+
+    # users (/info)
+    async def user_seen(self, user_id: int, now: float, request: bool = False) -> None:
+        await self.execute(
+            "INSERT INTO users(user_id, first_seen, last_seen, requests) VALUES (?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET last_seen=excluded.last_seen, requests=requests+excluded.requests",
+            (user_id, now, now, int(request)))
+
+    async def user_delivered(self, user_id: int, *, videos: int, images: int, others: int, nbytes: int) -> None:
+        await self.execute(
+            "INSERT INTO users(user_id, downloads, videos, images, others, bytes) VALUES (?,1,?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET downloads=downloads+1, videos=videos+excluded.videos, "
+            "images=images+excluded.images, others=others+excluded.others, bytes=bytes+excluded.bytes",
+            (user_id, videos, images, others, nbytes))
+
+    async def user_profile(self, user_id: int) -> dict | None:
+        row = await self.fetchone("SELECT * FROM users WHERE user_id=?", (user_id,))
+        return dict(row) if row else None
 
     # errors
     async def error_record(self, job_id: str, stage: str, type_: str, message: str, stderr_tail: str,

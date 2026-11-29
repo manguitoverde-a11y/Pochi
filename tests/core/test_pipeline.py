@@ -312,3 +312,14 @@ async def test_pipeline_stops_presence_even_on_shutdown(env):
     with pytest.raises(asyncio.CancelledError):
         await task
     assert stopped == ["ABC123"]
+
+
+async def test_delivery_updates_user_totals(env):
+    deps, src, tmp = env
+    await run(deps, link())
+    p = await deps.db.user_profile(5)
+    assert p["downloads"] == 1 and p["images"] == 1 and p["videos"] == 0 and p["bytes"] > 0
+    again = link(); again.id = "AGAIN1"
+    await run(deps, again)                         # served from cache: counted, nothing downloaded
+    p2 = await deps.db.user_profile(5)
+    assert p2["downloads"] == 2 and p2["images"] == 2 and p2["bytes"] == p["bytes"]

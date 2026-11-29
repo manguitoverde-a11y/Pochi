@@ -18,6 +18,7 @@ HELP = (
     "Put the command in the video's caption, or reply to the video with it (videos up to 20 MB).\n\n"
     "Telegram lets bots send files up to 50 MB. For bigger videos I pick a smaller quality, "
     "or compress them if I have to (that can take a few minutes).\n\n"
+    "/info — your stats\n"
     "/status — queue and Instagram status"
 )
 

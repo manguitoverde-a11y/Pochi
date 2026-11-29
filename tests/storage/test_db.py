@@ -57,3 +57,15 @@ async def test_errors_prune(db):
     await db.errors_prune(before=50)
     rows = await db.fetchall("SELECT job_id FROM errors")
     assert [r["job_id"] for r in rows] == ["J2"]
+
+
+async def test_user_seen_and_delivered(db):
+    await db.user_seen(7, now=100.0)
+    await db.user_seen(7, now=200.0, request=True)
+    await db.user_seen(7, now=300.0, request=True)
+    await db.user_delivered(7, videos=2, images=1, others=0, nbytes=1_500_000)
+    await db.user_delivered(7, videos=1, images=0, others=1, nbytes=500_000)
+    p = await db.user_profile(7)
+    assert (p["first_seen"], p["last_seen"], p["requests"]) == (100.0, 300.0, 2)
+    assert (p["downloads"], p["videos"], p["images"], p["others"], p["bytes"]) == (2, 3, 1, 1, 2_000_000)
+    assert await db.user_profile(8) is None

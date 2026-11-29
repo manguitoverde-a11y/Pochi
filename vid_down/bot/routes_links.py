@@ -1,6 +1,8 @@
 """Any message with links → one job per link."""
 from __future__ import annotations
 
+import time
+
 from aiogram import Router
 from aiogram.types import Message
 
@@ -30,3 +32,4 @@ async def links(message: Message, app: AppState) -> None:
         status = await message.reply(queued_text(queued + running + 1, wait))
         job.status_message_id = status.message_id
         await app.queue.enqueue(job)
+        await app.db.user_seen(job.user_id, time.time(), request=True)

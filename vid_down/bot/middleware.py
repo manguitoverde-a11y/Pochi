@@ -1,11 +1,16 @@
 """Private chats only; allowlisted users only."""
 from __future__ import annotations
 
+import logging
+import time
+
 from aiogram import BaseMiddleware
 from aiogram.types import Message
 
 from ..config import Settings
 from .access import is_allowed
+
+log = logging.getLogger(__name__)
 
 
 class AccessMiddleware(BaseMiddleware):
@@ -22,4 +27,10 @@ class AccessMiddleware(BaseMiddleware):
                 self.warned.add(uid)
                 await event.answer("This is a private bot.")
             return None
+        app = data.get("app")
+        if app is not None:   # "Last Interaction" in /info
+            try:
+                await app.db.user_seen(uid, time.time())
+            except Exception:
+                log.exception("could not record user activity")
         return await handler(event, data)

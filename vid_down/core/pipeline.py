@@ -22,14 +22,18 @@ from .models import FetchResult, Job, JobContext
 log = logging.getLogger(__name__)
 
 
-def _mb(paths) -> str:
+def _bytes(paths) -> int:
     total = 0
     for p in paths:
         try:
             total += Path(p).stat().st_size
         except OSError:
             pass
-    return f"{total / 1e6:.1f} MB"
+    return total
+
+
+def _mb(paths) -> str:
+    return f"{_bytes(paths) / 1e6:.1f} MB"
 
 
 def _plural(n: int, word: str) -> str:
@@ -161,10 +165,13 @@ class Pipeline:
                 files, caption = hit
                 log.info("Cache hit: re-sending %s already on Telegram", _plural(len(files), "file"))
                 await report("sending")
-                await deliver_cached(self.d.api, job.chat_id, [SentFile(**f) for f in files], caption)
+                sent_files = [SentFile(**f) for f in files]
+                await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
+                await self._count(job, [f.kind for f in sent_files], 0)
                 return
         t0 = time.monotonic()
         result = await source.fetch(url, ctx.workdir, ctx)
+        downloaded = _bytes(i.path for i in result.items)
         log.info("Downloaded %s (%s) with %s in %.0f s: %s", _plural(len(result.items), "file"),
                  _mb(i.path for i in result.items), source.name, time.monotonic() - t0,
                  ", ".join(i.path.name for i in result.items))
@@ -176,6 +183,7 @@ class Pipeline:
         if self.d.settings.cache_enabled and sent:
             for k in [key, *result.cache_keys]:
                 await self.d.db.cache_put(k, [asdict(f) for f in sent], result.caption, self.d.clock())
+        await self._count(job, [i.kind for i in result.items], downloaded)
 
     async def _media(self, job: Job, ctx: JobContext, report) -> None:
         await report("downloading")
@@ -191,6 +199,14 @@ class Pipeline:
             item = await convert(ctx, src)
             caption = build_caption(CONVERT)
         await self._send(job, FetchResult([item], caption, "local"), report)
+        await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
+
+    async def _count(self, job: Job, kinds: list[str], nbytes: int) -> None:
+        """Per-user totals for /info (v1's videos/images sent and total downloaded)."""
+        videos = sum(k in ("video", "animation") for k in kinds)
+        images = sum(k == "photo" for k in kinds)
+        await self._safe(self.d.db.user_delivered(job.user_id, videos=videos, images=images,
+                                                  others=len(kinds) - videos - images, nbytes=nbytes))
 
     async def _send(self, job: Job, result: FetchResult, report) -> list:
         await report("sending")

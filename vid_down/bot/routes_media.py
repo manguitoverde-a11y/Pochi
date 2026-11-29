@@ -1,6 +1,8 @@
 """/trim and /convert on videos the user sends (caption) or replies to."""
 from __future__ import annotations
 
+import time
+
 from aiogram import Router
 from aiogram.types import Message
 
@@ -63,3 +65,4 @@ async def media_command(message: Message, app: AppState) -> None:
     status = await message.reply(queued_text(queued + running + 1, None) + note)
     job.status_message_id = status.message_id
     await app.queue.enqueue(job)
+    await app.db.user_seen(job.user_id, time.time(), request=True)
