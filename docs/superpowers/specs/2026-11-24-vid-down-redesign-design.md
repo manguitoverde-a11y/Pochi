@@ -2,6 +2,13 @@
 
 *Design doc · 2026-11-24 · status: draft for approval*
 
+> **Amendment 2026-11-28 (owner decision):** no local Bot API server. The bot uses Telegram's regular
+> cloud Bot API: files up to **50 MB** are sent, anything larger is refused with a clear message (no
+> compress-to-fit), and `/trim` / `/convert` accept videos up to **20 MB**. yt-dlp skips downloads whose
+> size is known to exceed 50 MB. The tmpfs is 1 GB. `api_id`/`api_hash`, the `telegram-bot-api` service
+> and the `logOut` cutover step are gone. Where §3, §5, §6, §10, §11 and §15 say "local Bot API server"
+> or "2 GB", read this amendment instead.
+
 ## 1. Intent
 
 vid-down is a personal Telegram bot that downloads videos and images from social-media links and sends them back into the chat so they're easy to keep and share. The current version works but is clunky, hangs or times out with no explanation, and keeps getting the owner's Instagram account flagged.

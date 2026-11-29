@@ -43,8 +43,10 @@ async def media_command(message: Message, app: AppState) -> None:
         await message.reply(err)
         return
     file_id, size = vid
-    if size and size > app.settings.max_upload_bytes:
-        await message.reply(TooLarge(size).user_message)
+    limit = app.settings.max_download_bytes
+    if size and size > limit:
+        await message.reply(TooLarge(size, limit_mb=limit // (1024 * 1024)).user_message
+                            + " I can only /trim or /convert videos up to that size.")
         return
     payload: dict = {"file_id": file_id, "file_size": size}
     if cmd == "trim":

@@ -28,7 +28,8 @@ def test_session_expired_site_name():
 def test_static_messages():
     assert Unsupported().user_message == "I can't download from this link."
     assert NotFound().user_message == "That post looks deleted, private, or region-locked."
-    assert "2 GB" in TooLarge(5).user_message
+    assert TooLarge(5).user_message == "That file is over 50 MB, which is Telegram's limit for bots."
+    assert "20 MB" in TooLarge(5, limit_mb=20).user_message
     assert bug_message("ABC123") == "Something broke on my side (job ABC123)."
 
 

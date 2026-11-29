@@ -15,7 +15,8 @@ HELP = (
     "• /trim 0:10-0:45 — cut a part (fast; may start up to ~2 s early)\n"
     "• /trim exact 0:10-0:45 — frame-accurate cut (slower)\n"
     "• /convert — turn any video into a normal MP4\n"
-    "Put the command in the video's caption, or reply to the video with it.\n\n"
+    "Put the command in the video's caption, or reply to the video with it (videos up to 20 MB).\n\n"
+    "Telegram lets bots send files up to 50 MB, so bigger videos can't be sent.\n\n"
     "/status — queue and Instagram status"
 )
 

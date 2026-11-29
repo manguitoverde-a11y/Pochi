@@ -1,28 +1,26 @@
-"""TelegramApi implemented with aiogram against the local Bot API server (--local mode)."""
+"""TelegramApi implemented with aiogram on Telegram's regular cloud Bot API (50 MB up / 20 MB down)."""
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
-import shutil
 from pathlib import Path
 
 from aiogram import Bot
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter,
                                 TelegramServerError)
-from aiogram.types import (InputMediaAudio, InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message,
-                           ReplyParameters)
+from aiogram.types import (FSInputFile, InputMediaAudio, InputMediaDocument, InputMediaPhoto, InputMediaVideo,
+                           Message, ReplyParameters)
 
 from ..core.models import MediaItem
+from .download_errors import map_download_error
 from .telegram import PermanentSendError, SentFile, TransientSendError
 
 log = logging.getLogger(__name__)
 MDV2 = "MarkdownV2"
 
 
-def file_uri(path: Path) -> str:
-    """The local Bot API server reads files straight from disk when given a file:// URI."""
-    return Path(path).resolve().as_uri()
+def upload(path: Path) -> FSInputFile:
+    return FSInputFile(Path(path), filename=Path(path).name)
 
 
 def plain(caption: str | None) -> str | None:
@@ -54,7 +52,7 @@ def sent_from(msg: Message, as_document: bool = False) -> SentFile:
     raise PermanentSendError("sent message carries no file")
 
 
-def _media(kind: str, ref: str, caption: str | None, parse_mode: str | None):
+def _media(kind: str, ref, caption: str | None, parse_mode: str | None):
     cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio}.get(kind, InputMediaDocument)
     kwargs = {"media": ref, "caption": caption, "parse_mode": parse_mode if caption else None}
     if cls is InputMediaVideo:
@@ -81,7 +79,7 @@ class AiogramApi:
         except TelegramAPIError as e:
             raise translate(e) from None
 
-    async def _send_single(self, chat_id: int, kind: str, ref: str, caption: str | None) -> Message:
+    async def _send_single(self, chat_id: int, kind: str, ref, caption: str | None) -> Message:
         b = self.bot
 
         async def fn(cap, pm):
@@ -99,12 +97,12 @@ class AiogramApi:
     async def send_one(self, chat_id: int, item: MediaItem, caption: str | None,
                        as_document: bool = False) -> SentFile:
         kind = "document" if as_document else item.kind
-        msg = await self._send_single(chat_id, kind, file_uri(item.path), caption)
+        msg = await self._send_single(chat_id, kind, upload(item.path), caption)
         return sent_from(msg)
 
     async def send_group(self, chat_id: int, items: list[MediaItem], caption: str | None) -> list[SentFile]:
         async def fn(cap, pm):
-            media = [_media(it.kind, file_uri(it.path), cap if i == 0 else None, pm) for i, it in enumerate(items)]
+            media = [_media(it.kind, upload(it.path), cap if i == 0 else None, pm) for i, it in enumerate(items)]
             return await self.bot.send_media_group(chat_id, media=media)
         msgs = await self._with_caption(fn, caption)
         return [sent_from(m) for m in msgs]
@@ -143,14 +141,13 @@ class AiogramApi:
             log.debug("could not delete message %s", message_id)
 
     async def download_file(self, file_id: str, dest: Path) -> Path:
+        dest.parent.mkdir(parents=True, exist_ok=True)
         try:
             f = await self.bot.get_file(file_id)
-        except TelegramAPIError as e:
-            raise translate(e) from None
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        src = Path(f.file_path or "")
-        if src.is_absolute() and src.exists():  # local Bot API server: the file is already on this disk
-            await asyncio.to_thread(shutil.copyfile, src, dest)
-        else:
             await self.bot.download_file(f.file_path, destination=dest)
+        except TelegramAPIError as e:
+            mapped = map_download_error(str(e))
+            if mapped is not None:
+                raise mapped from None
+            raise translate(e) from None
         return dest

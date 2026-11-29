@@ -45,7 +45,7 @@ class FakeSource:
         if b == "huge":
             p = workdir / "a.mp3"
             with open(p, "wb") as f:
-                f.truncate(2_097_152_001)
+                f.truncate(50 * 1024 * 1024 + 1)
             return FetchResult([MediaItem(p, "audio")], "cap", self.name)
         p.write_bytes(b"x")
         return FetchResult([MediaItem(p, "photo")], "cap", self.name)
@@ -189,7 +189,7 @@ async def test_too_large(env):
     deps, src, tmp = env
     src.behaviour = ["huge"]
     await run(deps, link())
-    assert "2 GB" in deps.status.events[-1][1] and deps.api.sent == []
+    assert "50 MB" in deps.status.events[-1][1] and deps.api.sent == []
 
 
 async def test_job_timeout(env):

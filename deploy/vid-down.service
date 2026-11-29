@@ -1,8 +1,8 @@
 # ~/.config/systemd/user/vid-down.service
 [Unit]
 Description=vid-down Telegram bot
-After=telegram-bot-api.service network-online.target
-Requires=telegram-bot-api.service
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple

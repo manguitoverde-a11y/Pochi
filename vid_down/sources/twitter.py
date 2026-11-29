@@ -49,9 +49,11 @@ class Twitter(BaseSource):
 
         async def fallback(outdir: Path) -> EngineOutput:
             outdir.mkdir(parents=True, exist_ok=True)
-            res = await ctx.runner.run(ytdlp.build_command(url, outdir, cookies=cookies),
+            limit = ctx.settings.max_upload_bytes
+            res = await ctx.runner.run(ytdlp.build_command(url, outdir, cookies=cookies, max_bytes=limit),
                                        timeout=ctx.settings.timeout_engine_s, stage="download")
             await self._check(ctx, res.stderr)
+            ytdlp.check_skipped_for_size(res, limit)
             return finish("yt-dlp", res, outdir)
 
         out = await run_with_fallback(ctx, primary, fallback)

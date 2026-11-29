@@ -10,7 +10,7 @@ from vid_down.guards.session import SessionState
 
 
 def settings(tmp_path=None, **over):
-    env = {"BOT_TOKEN": "1:a", "API_ID": "1", "API_HASH": "h", "VID_DOWN_ADMIN_ID": "1",
+    env = {"BOT_TOKEN": "1:a", "VID_DOWN_ADMIN_ID": "1",
            "VID_DOWN_IG_USER_AGENT": "UA/1"}
     if tmp_path is not None:
         env["VID_DOWN_DATA_DIR"] = str(tmp_path / "data")

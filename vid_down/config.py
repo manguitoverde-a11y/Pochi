@@ -18,17 +18,15 @@ def _home() -> Path:
 @dataclass(frozen=True)
 class Settings:
     bot_token: str
-    api_id: int
-    api_hash: str
     admin_id: int
     ig_user_agent: str
     allowed_user_ids: frozenset = frozenset()
-    api_base_url: str = "http://127.0.0.1:8081"
     data_dir: Path = field(default_factory=lambda: _home() / ".local/share/vid-down")
     ram_scratch: Path = Path("/mnt/vid-down-ram")
     overflow_dir: Path | None = None
     ram_margin_bytes: int = 256 * 1024 * 1024
-    max_upload_bytes: int = 2_097_152_000
+    max_upload_bytes: int = 50 * 1024 * 1024     # Telegram cloud Bot API: bots send files up to 50 MB
+    max_download_bytes: int = 20 * 1024 * 1024   # ...and download (for /trim, /convert) up to 20 MB
     ig_min_gap_s: float = 60.0
     ig_max_gap_s: float = 180.0
     ig_daily_budget: int = 40
@@ -68,8 +66,8 @@ class Settings:
         return self.secrets_dir / f"{site}.cookies.txt"
 
 
-_UNPREFIXED = {"bot_token": "BOT_TOKEN", "api_id": "API_ID", "api_hash": "API_HASH"}
-_REQUIRED = ("bot_token", "api_id", "api_hash", "admin_id", "ig_user_agent")
+_UNPREFIXED = {"bot_token": "BOT_TOKEN"}
+_REQUIRED = ("bot_token", "admin_id", "ig_user_agent")
 
 
 def env_key(name: str) -> str:

@@ -23,7 +23,7 @@ class Clock:
 
 
 def settings(**over):
-    env = {"BOT_TOKEN": "1:a", "API_ID": "1", "API_HASH": "h", "VID_DOWN_ADMIN_ID": "1",
+    env = {"BOT_TOKEN": "1:a", "VID_DOWN_ADMIN_ID": "1",
            "VID_DOWN_IG_USER_AGENT": "UA/1"}
     env.update({"VID_DOWN_" + k.upper(): str(v) for k, v in over.items()})
     return load_settings(env)

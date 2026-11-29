@@ -10,21 +10,23 @@ def test_env_example_keys_all_known_and_loadable():
     known = set(env_keys()) | {"VID_DOWN_LOG_LEVEL"}
     assert set(env) <= known, set(env) - known
     dummy = {k: v for k, v in env.items()}
-    dummy.update(BOT_TOKEN="1:a", API_ID="1", API_HASH="h", VID_DOWN_ADMIN_ID="1",
+    assert "API_ID" not in env and "API_HASH" not in env
+    dummy.update(BOT_TOKEN="1:a", VID_DOWN_ADMIN_ID="1",
                  VID_DOWN_ALLOWED_USER_IDS="2,3", VID_DOWN_IG_USER_AGENT="UA")
     s = load_settings(dummy)
     assert s.ig_daily_budget == 40
 
 
 def test_units():
-    assert "Restart=on-failure" in (DEPLOY / "vid-down.service").read_text()
-    api = (DEPLOY / "telegram-bot-api.service").read_text()
-    assert "--local" in api and "127.0.0.1" in api
+    unit = (DEPLOY / "vid-down.service").read_text()
+    assert "Restart=on-failure" in unit and "telegram-bot-api" not in unit
+    assert not (DEPLOY / "telegram-bot-api.service").exists()
     assert "OnCalendar=" in (DEPLOY / "vid-down-update.timer").read_text()
-    assert "size=3G" in (DEPLOY / "fstab.line").read_text()
+    assert "size=1G" in (DEPLOY / "fstab.line").read_text()
 
 
 def test_readme_covers_cutover_and_smoke():
     text = (DEPLOY / "README.md").read_text()
-    for needle in ("logOut", "/cookies", "Smoke checklist", "/trim exact", "loginctl enable-linger"):
+    for needle in ("/cookies", "Smoke checklist", "/trim exact", "loginctl enable-linger", "50 MB", "20 MB"):
         assert needle in text, needle
+    assert "logOut" not in text and "telegram-bot-api" not in text

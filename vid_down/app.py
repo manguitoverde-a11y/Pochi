@@ -11,7 +11,6 @@ from pathlib import Path
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.client.telegram import TelegramAPIServer
 
 from .bot import routes_admin, routes_basic, routes_links, routes_media
 from .bot.middleware import AccessMiddleware
@@ -76,12 +75,11 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
 
 async def amain() -> None:
     settings = load_settings(load_env())
-    redactor = setup_logging([settings.bot_token, settings.api_hash], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"))
+    redactor = setup_logging([settings.bot_token], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"))
     for path in (settings.ig_cookies, settings.x_cookies):
         redactor.add(session_cookie_values(path))
     log.info("vid-down v2 starting")
-    session = AiohttpSession(api=TelegramAPIServer.from_base(settings.api_base_url, is_local=True),
-                             timeout=settings.timeout_send_s)
+    session = AiohttpSession(timeout=settings.timeout_send_s)  # regular cloud Bot API
     bot = Bot(settings.bot_token, session=session)
     db = await Database.open(settings.db_path)
     api = AiogramApi(bot)

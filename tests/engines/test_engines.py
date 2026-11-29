@@ -110,3 +110,16 @@ async def test_http_download_404_and_size(server, tmp_path):
 async def test_http_final_url(server):
     assert await HttpClient().final_url(server + "/redir", headers={"User-Agent": "UA"},
                                         cookie_file=None, timeout=5) == server + "/final?x=1"
+
+
+def test_ytdlp_max_filesize(tmp_path):
+    cmd = ytdlp.build_command("https://youtu.be/a", tmp_path, max_bytes=52428800)
+    assert cmd[cmd.index("--max-filesize") + 1] == "52428800"
+
+
+@pytest.mark.anyio
+async def test_ytdlp_skipped_for_size_is_too_large(tmp_path):
+    fake = FakeRunner().add(tool("yt-dlp"), RunResult(
+        0, "[download] File is larger than max-filesize (90000000 bytes > 52428800 bytes). Aborting.", ""))
+    with pytest.raises(TooLarge):
+        await ytdlp.download(fake, "u", tmp_path, cookies=None, timeout=5, max_bytes=52428800)

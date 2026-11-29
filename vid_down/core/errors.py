@@ -39,9 +39,10 @@ class NotFound(UserFacingError):
 
 
 class TooLarge(UserFacingError):
-    def __init__(self, size: int):
+    def __init__(self, size: int, limit_mb: int = 50):
         self.size = size
-        super().__init__("That file is over 2 GB, which is Telegram's limit.", f"size={size}")
+        super().__init__(f"That file is over {limit_mb} MB, which is Telegram's limit for bots.",
+                         f"size={size}")
 
 
 class TimedOut(UserFacingError):
