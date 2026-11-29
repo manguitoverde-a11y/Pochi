@@ -19,6 +19,7 @@ class TikTok(BaseSource):
 class Reddit(BaseSource):
     name, label, engine, fallback = "reddit", REDDIT, "yt-dlp", "gallery-dl"
     cookie_site = "reddit"
+    impersonate = True   # Reddit's "blocked by network security" check rejects non-browser clients
 
     def matches(self, url):
         return host_in(url, "reddit.com", "redd.it")

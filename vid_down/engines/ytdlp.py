@@ -1,7 +1,9 @@
 """yt-dlp: command building and running."""
 from __future__ import annotations
 
+import importlib.util
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from ..core.errors import TooLarge, human_size
@@ -19,8 +21,14 @@ def fit_selector(fit_bytes: int) -> str:
     return f"bv*{lim(fit_bytes * 0.85)}+ba{lim(fit_bytes * 0.12)}/b{lim(fit_bytes * 0.97)}/bv*+ba/b"
 
 
-def build_command(url: str, outdir: Path, *, cookies: Path | None = None,
-                  max_bytes: int | None = None, fit_bytes: int | None = None) -> list[str]:
+@lru_cache(maxsize=1)
+def impersonation_available() -> bool:
+    """yt-dlp can only look like a real browser (--impersonate) when curl_cffi is installed."""
+    return importlib.util.find_spec("curl_cffi") is not None
+
+
+def build_command(url: str, outdir: Path, *, cookies: Path | None = None, max_bytes: int | None = None,
+                  fit_bytes: int | None = None, impersonate: str | None = None) -> list[str]:
     cmd = ["yt-dlp", "--no-playlist", "--no-progress", "--newline", "--no-mtime", "--playlist-end", "10",
            "-S", FORMAT_SORT, "--merge-output-format", "mp4", "--write-info-json",
            "-o", f"{outdir}/%(id).80s.%(ext)s"]
@@ -30,6 +38,8 @@ def build_command(url: str, outdir: Path, *, cookies: Path | None = None,
         cmd += ["--max-filesize", str(max_bytes)]  # skip the download when the size is known to be too big
     if cookies is not None:
         cmd += ["--cookies", str(cookies)]
+    if impersonate:
+        cmd += ["--impersonate", impersonate]
     cmd += ["--", url]
     return cmd
 
@@ -43,9 +53,10 @@ def check_skipped_for_size(result: RunResult, max_bytes: int | None) -> None:
 
 async def download(runner: Runner, url: str, outdir: Path, *, cookies: Path | None = None,
                    timeout: float = 600, max_bytes: int | None = None,
-                   fit_bytes: int | None = None) -> EngineOutput:
+                   fit_bytes: int | None = None, impersonate: str | None = None) -> EngineOutput:
     outdir.mkdir(parents=True, exist_ok=True)
-    cmd = build_command(url, outdir, cookies=cookies, max_bytes=max_bytes, fit_bytes=fit_bytes)
+    cmd = build_command(url, outdir, cookies=cookies, max_bytes=max_bytes, fit_bytes=fit_bytes,
+                        impersonate=impersonate)
     result = await runner.run(cmd, timeout=timeout, stage="download")
     check_skipped_for_size(result, max_bytes)
     return finish("yt-dlp", result, outdir)

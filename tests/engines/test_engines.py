@@ -131,3 +131,14 @@ async def test_ytdlp_skipped_for_size_is_too_large(tmp_path):
         0, "[download] File is larger than max-filesize (90000000 bytes > 52428800 bytes). Aborting.", ""))
     with pytest.raises(TooLarge):
         await ytdlp.download(fake, "u", tmp_path, cookies=None, timeout=5, max_bytes=52428800)
+
+
+def test_ytdlp_impersonate_flag(tmp_path):
+    cmd = ytdlp.build_command("https://r/x", tmp_path, impersonate="chrome")
+    assert cmd[cmd.index("--impersonate") + 1] == "chrome" and cmd[-1] == "https://r/x"
+    assert "--impersonate" not in ytdlp.build_command("https://r/x", tmp_path)
+
+
+def test_gallerydl_extra_options(tmp_path):
+    cmd = gallerydl.build_command("u", tmp_path, extra=["--range", "1-10"])
+    assert cmd[-1] == "u" and cmd.index("--range") < cmd.index("--")

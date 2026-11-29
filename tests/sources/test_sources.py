@@ -230,3 +230,51 @@ async def test_reddit_runs_without_cookies_when_missing(tmp_path, db):
 def test_cookie_sites_listing():
     from vid_down.guards.cookies import COOKIE_SITES
     assert COOKIE_SITES == ("instagram", "x", "reddit")
+
+
+@pytest.mark.anyio
+async def test_fallback_log_shows_primary_error(tmp_path, db, caplog):
+    import logging
+    runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "WARNING: x\nERROR: [Reddit] abc: HTTP Error 403: Blocked"))
+              .add(tool("gallery-dl"), writes({"t_1_01.mp4": "v"})))
+    ctx = make_ctx(tmp_path, db, runner)
+    with caplog.at_level(logging.INFO):
+        await TikTok().fetch("https://www.tiktok.com/@u/video/1", ctx.workdir, ctx)
+    assert "HTTP Error 403: Blocked" in caplog.text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("available", [True, False])
+async def test_reddit_impersonates_browser_when_possible(tmp_path, db, monkeypatch, available):
+    from vid_down.engines import ytdlp as y
+    from vid_down.sources.reddit import Reddit
+    monkeypatch.setattr(y, "impersonation_available", lambda: available)
+    runner = FakeRunner().add(tool("yt-dlp"), writes({"a.mp4": "v"}))
+    ctx = make_ctx(tmp_path, db, runner)
+    await Reddit().fetch("https://www.reddit.com/r/a/comments/b/c/", ctx.workdir, ctx)
+    argv = runner.calls[0]
+    assert ("--impersonate" in argv) == available
+    if available:
+        assert argv[argv.index("--impersonate") + 1] == "chrome"
+
+
+@pytest.mark.anyio
+async def test_generic_falls_back_to_gallerydl_with_caps(tmp_path, db):
+    from vid_down.sources.generic import Generic
+    runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: Unsupported URL: https://bunkr.cr/a/x"))
+              .add(tool("gallery-dl"), writes({"bunkr_1_01.mp4": "v"})))
+    ctx = make_ctx(tmp_path, db, runner)
+    res = await Generic().fetch("https://bunkr.cr/a/x", ctx.workdir, ctx)
+    gdl = runner.calls[1]
+    assert gdl[0] == "gallery-dl" and gdl[gdl.index("--range") + 1] == "1-10" and "--filesize-max" in gdl
+    assert len(res.items) == 1
+
+
+@pytest.mark.anyio
+async def test_generic_unsupported_by_both(tmp_path, db):
+    from vid_down.sources.generic import Generic
+    runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: Unsupported URL: https://x.example/"))
+              .add(tool("gallery-dl"), RunResult(1, "", "[error] No suitable extractor found for 'https://x.example/'")))
+    ctx = make_ctx(tmp_path, db, runner)
+    with pytest.raises(Unsupported):
+        await Generic().fetch("https://x.example/", ctx.workdir, ctx)

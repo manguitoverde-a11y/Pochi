@@ -36,6 +36,15 @@ def path_parts(url: str) -> list[str]:
     return [p for p in urlsplit(url).path.split("/") if p]
 
 
+def why(err: Exception, n: int = 200) -> str:
+    """The most useful line of a tool error, for the log (never shown to users)."""
+    detail = getattr(err, "log_detail", "") or str(err)
+    lines = [ln.strip() for ln in detail.splitlines() if ln.strip()]
+    errors = [ln for ln in lines if "error" in ln.lower()]
+    line = (errors or lines or [type(err).__name__])[-1]
+    return line[:n]
+
+
 def items_from(output: EngineOutput) -> list[MediaItem]:
     return [MediaItem(p, kind_for_path(p)) for p in output.files]  # type: ignore[arg-type]
 
@@ -51,7 +60,7 @@ async def run_with_fallback(ctx: JobContext, primary: EngineCall, fallback: Engi
     except ToolFailed as e:
         err: Exception = e
         if e.network:
-            log.info("network-looking failure, retrying once in %ss", RETRY_DELAY_S)
+            log.info("Network-looking failure (%s), retrying once in %ss", why(e), RETRY_DELAY_S)
             await asyncio.sleep(RETRY_DELAY_S)
             try:
                 return await primary(ctx.workdir / "a2")
@@ -61,14 +70,16 @@ async def run_with_fallback(ctx: JobContext, primary: EngineCall, fallback: Engi
         err = e
     if fallback is None:
         raise err
-    log.info("primary engine failed (%s); trying fallback", type(err).__name__)
+    log.info("Primary engine failed (%s: %s); trying fallback", type(err).__name__, why(err))
     return await fallback(ctx.workdir / "b")
 
 
-def ytdlp_call(ctx: JobContext, url: str, cookies: Path | None = None) -> EngineCall:
+def ytdlp_call(ctx: JobContext, url: str, cookies: Path | None = None,
+               impersonate: str | None = None) -> EngineCall:
     async def call(outdir: Path) -> EngineOutput:
         return await ytdlp.download(ctx.runner, url, outdir, cookies=cookies, timeout=ctx.settings.timeout_engine_s,
-                                    max_bytes=ctx.settings.max_fetch_bytes, fit_bytes=ctx.settings.max_upload_bytes)
+                                    max_bytes=ctx.settings.max_fetch_bytes, fit_bytes=ctx.settings.max_upload_bytes,
+                                    impersonate=impersonate)
     return call
 
 
@@ -89,6 +100,7 @@ class BaseSource:
     engine = "yt-dlp"          # "yt-dlp" | "gallery-dl"
     fallback: str | None = None
     cookie_site: str | None = None   # use <secrets>/<site>.cookies.txt for both engines when it exists
+    impersonate = False              # yt-dlp: look like Chrome (needs curl_cffi) for sites that block bots
 
     def matches(self, url: str) -> bool:  # pragma: no cover - overridden
         return False
@@ -104,7 +116,10 @@ class BaseSource:
 
     def _call(self, engine: str, ctx: JobContext, url: str) -> EngineCall:
         cookies = existing(ctx.settings.cookie_path(self.cookie_site)) if self.cookie_site else None
-        return ytdlp_call(ctx, url, cookies) if engine == "yt-dlp" else gallerydl_call(ctx, url, cookies)
+        if engine == "yt-dlp":
+            imp = "chrome" if self.impersonate and ytdlp.impersonation_available() else None
+            return ytdlp_call(ctx, url, cookies, imp)
+        return gallerydl_call(ctx, url, cookies)
 
     async def fetch(self, url: str, workdir: Path, ctx: JobContext) -> FetchResult:
         url = self.normalize(url)

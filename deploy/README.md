@@ -69,6 +69,7 @@ The weekly timer updates yt-dlp and gallery-dl (Monday 04:30) and restarts the b
 - Log in on a desktop browser and export cookies in **Netscape cookies.txt** format (e.g. the "Get cookies.txt LOCALLY" extension). Do one export each for instagram.com, x.com and reddit.com.
 - Put that browser's exact user agent in `VID_DOWN_IG_USER_AGENT`.
 - In Telegram, send the file to the bot **as a document**. A caption of `/cookies` is optional. The bot checks for `sessionid` / `auth_token` / `reddit_session` (or `token_v2`), keeps 3 backups, replies with the expiry date, and deletes your message.
+- Reddit also needs `curl_cffi` (installed by `requirements.txt`), which lets yt-dlp look like a real browser. Without it, Reddit often answers "You've been blocked by network security".
 - The bot warns you 7 days before a session cookie expires. If Instagram or X logs the session out, that site pauses and you get a message. Send fresh cookies with `/cookies` and it resumes.
 
 ## 6. Smoke checklist
@@ -77,7 +78,7 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 
 - [ ] `/start`, `/help`, `/status` reply. A non-allowlisted account gets "This is a private bot." once.
 - [ ] Adding the bot to a group makes it leave.
-- [ ] One link per site: YouTube video, YouTube Short, Instagram post, reel, carousel (>1 photo), story, `/share/` link, X post with video, X post with 4 photos, TikTok, Reddit video, Reddit gallery, Facebook / `fb.watch`, Erome album, `i.4cdn.org` webm, Twitch clip. A Twitch channel link → "I can't download from this link."
+- [ ] One link per site: YouTube video, YouTube Short, Instagram post, reel, carousel (>1 photo), story, `/share/` link, X post with video, X post with 4 photos, TikTok, Reddit video, Reddit gallery, Facebook / `fb.watch`, Erome album, `i.4cdn.org` webm, Twitch clip. A Twitch channel link → "I can't download from this link." A Bunkr album or file link (not the homepage) arrives via gallery-dl, up to 10 files.
 - [ ] One message with two links → two "Queued" messages, both delivered.
 - [ ] The same link again → arrives instantly (cache) with no new download in the logs.
 - [ ] A 10–20 minute YouTube video (over 50 MB at 1080p) arrives at a lower quality, with no "Compressing" step.
