@@ -96,6 +96,22 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 | Database, cookies | `~/.local/share/vid-down/` (`secrets/` is mode 700) |
 | Scratch | `/mnt/vid-down-ram` (tmpfs), overflow `~/.local/share/vid-down/overflow` |
 
-## 8. Development
+## 8. Testing on a Windows PC
+
+```powershell
+winget install Python.Python.3.12      # or python.org; tick "Add python.exe to PATH"
+winget install Gyan.FFmpeg             # then open a NEW terminal; check: ffmpeg -version
+cd C:\vid-down                         # wherever you unzipped it
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+mkdir $HOME\.config\vid-down
+copy deploy\vid-down.env.example $HOME\.config\vid-down\vid-down.env
+notepad $HOME\.config\vid-down\vid-down.env
+.venv\Scripts\python -m vid_down       # Ctrl+C to stop
+```
+
+There's no RAM disk on Windows, so downloads go to `%USERPROFILE%\.local\share\vid-down\overflow`. Data and cookies live under `%USERPROFILE%\.local\share\vid-down`. For more detailed logs, run `$env:VID_DOWN_LOG_LEVEL="DEBUG"` before starting.
+
+## 9. Development
 
 `pip install pytest anyio` (in a dev venv), then `pytest -q`. The ffmpeg tests run when ffmpeg is on PATH. Nothing outside `vid_down/bot/`, `vid_down/app.py` and `vid_down/delivery/aiogram_api.py` needs aiogram, so the core can be tested anywhere.

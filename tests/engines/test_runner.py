@@ -59,3 +59,54 @@ async def test_event_loop_not_blocked():
 
 def test_tail():
     assert RunResult(1, "", "x" * 10 + "END").tail(3) == "END"
+
+
+def test_tools_found_next_to_python_even_off_path(tmp_path, monkeypatch):
+    from vid_down.engines import runner as r
+    bindir = tmp_path / "venv-bin"
+    bindir.mkdir()
+    tool = bindir / "yt-dlp"
+    tool.write_text("#!/bin/sh\necho ok\n")
+    tool.chmod(0o755)
+    monkeypatch.setattr(r.sys, "executable", str(bindir / "python"))
+    monkeypatch.setenv("PATH", "/nonexistent")
+    assert r.resolve_binary("yt-dlp") == str(tool)
+    assert r.resolve_binary("no-such-tool-xyz") == "no-such-tool-xyz"
+
+
+@pytest.mark.anyio
+async def test_venv_tool_runs_without_path(tmp_path, monkeypatch):
+    from vid_down.engines import runner as r
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    tool = bindir / "fake-tool"
+    tool.write_text("#!/bin/sh\necho from-venv\n")
+    tool.chmod(0o755)
+    monkeypatch.setattr(r.sys, "executable", str(bindir / "python"))
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    res = await SubprocessRunner().run(["fake-tool"], timeout=5, stage="t")
+    assert res.stdout.strip() == "from-venv"
+
+
+def test_windows_kills_whole_tree_with_taskkill(monkeypatch):
+    from vid_down.engines import runner as r
+    calls = []
+    monkeypatch.setattr(r, "IS_WINDOWS", True)
+    monkeypatch.setattr(r.subprocess, "run", lambda argv, **kw: calls.append(argv))
+
+    class P:
+        pid = 4321
+
+        def kill(self):
+            calls.append("kill")
+    r._kill_group(P())
+    assert calls[0] == ["taskkill", "/F", "/T", "/PID", "4321"]
+
+
+def test_windows_spawn_kwargs(monkeypatch):
+    from vid_down.engines import runner as r
+    monkeypatch.setattr(r, "IS_WINDOWS", True)
+    kw = r._spawn_kwargs()
+    assert "start_new_session" not in kw and "creationflags" in kw
+    monkeypatch.setattr(r, "IS_WINDOWS", False)
+    assert r._spawn_kwargs() == {"start_new_session": True}

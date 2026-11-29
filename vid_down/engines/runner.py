@@ -4,7 +4,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import shutil
 import signal
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -33,7 +36,34 @@ class Runner(Protocol):
                   cwd: Path | None = None) -> RunResult: ...
 
 
-def _kill_group(proc: asyncio.subprocess.Process) -> None:
+IS_WINDOWS = os.name == "nt"
+
+
+def resolve_binary(name: str) -> str:
+    """Prefer tools installed next to this Python (the venv), so PATH needn't include the venv."""
+    here = os.path.dirname(sys.executable)
+    return shutil.which(name, path=here) or shutil.which(name) or name
+
+
+def _spawn_kwargs() -> dict:
+    if IS_WINDOWS:  # own process group so the whole tree can be killed with taskkill /T
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)}
+    return {"start_new_session": True}
+
+
+def _kill_group(proc) -> None:
+    """Kill the process and everything it started (e.g. ffmpeg spawned by yt-dlp)."""
+    if IS_WINDOWS:
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        try:
+            proc.kill()
+        except (ProcessLookupError, OSError):
+            pass
+        return
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
@@ -43,12 +73,13 @@ def _kill_group(proc: asyncio.subprocess.Process) -> None:
 class SubprocessRunner:
     async def run(self, argv: list[str], *, timeout: float, stage: str,
                   cwd: Path | None = None) -> RunResult:
-        log.debug("run [%s] %s", stage, " ".join(map(str, argv)))
+        argv = [resolve_binary(str(argv[0])), *map(str, argv[1:])]
+        log.debug("run [%s] %s", stage, " ".join(argv))
         try:
             proc = await asyncio.create_subprocess_exec(
-                *map(str, argv), cwd=cwd, stdin=asyncio.subprocess.DEVNULL,
+                *argv, cwd=cwd, stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                start_new_session=True)
+                **_spawn_kwargs())
         except FileNotFoundError:
             raise ToolFailed(str(argv[0]), "binary not found") from None
         try:
