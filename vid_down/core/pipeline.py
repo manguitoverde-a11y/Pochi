@@ -185,7 +185,7 @@ class Pipeline:
         await report("processing")
         t0 = time.monotonic()
         result.items = [await make_telegram_ready(ctx, it) for it in result.items]
-        log.info("Processed in %.0f s → %s", time.monotonic() - t0, _mb(i.path for i in result.items))
+        log.info("Processed in %.0f s -> %s", time.monotonic() - t0, _mb(i.path for i in result.items))
         sent = await self._send(job, result, report)
         if self.d.settings.cache_enabled and sent:
             for k in [key, *result.cache_keys]:
@@ -216,7 +216,7 @@ class Pipeline:
 
     async def _send(self, job: Job, result: FetchResult, report) -> list:
         await report("sending")
-        log.info("Uploading %s (%s) to Telegram…", _plural(len(result.items), "file"),
+        log.info("Uploading %s (%s) to Telegram...", _plural(len(result.items), "file"),
                  _mb(i.path for i in result.items))
         t0 = time.monotonic()
         sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), self.d.settings.timeout_send_s)

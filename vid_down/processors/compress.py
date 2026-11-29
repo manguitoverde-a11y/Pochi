@@ -62,7 +62,7 @@ async def compress_to_fit(ctx: JobContext, src: Path, info: ProbeInfo) -> MediaI
                          "compress")
         size = out.stat().st_size
         if size <= limit:
-            log.info("Compressed %s → %.1f MB", src.name, size / 1e6)
+            log.info("Compressed %s -> %.1f MB", src.name, size / 1e6)
             src.unlink(missing_ok=True)
             return MediaItem(out, "video")
         plan = CompressPlan(int(plan.video_kbps * limit / size * 0.85), plan.audio_kbps, plan.height)

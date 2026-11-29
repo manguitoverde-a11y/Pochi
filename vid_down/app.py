@@ -97,6 +97,9 @@ async def amain() -> None:
 
     if not settings.ram_scratch.is_dir():
         log.warning("RAM scratch %s missing; using %s", settings.ram_scratch, settings.overflow_dir)
+    elif not os.access(settings.ram_scratch, os.W_OK):
+        log.warning("RAM scratch %s exists but is not writable by this user; using %s. "
+                    "Fix the uid/gid in the fstab line and remount.", settings.ram_scratch, settings.overflow_dir)
     scratch.wipe_leftovers()
     for job in await queue.recover():
         with contextlib.suppress(Exception):
@@ -104,7 +107,7 @@ async def amain() -> None:
     for site in COOKIE_SITES:
         if not settings.cookie_path(site).exists():
             with contextlib.suppress(Exception):
-                await notifier.admin(f"ℹ️ No {display(site)} cookie file found — {display(site)} runs without "
+                await notifier.admin(f"ℹ️ No {display(site)} cookie file found - {display(site)} runs without "
                                      f"cookies until you send one with /cookies.")
 
     dp = Dispatcher()
@@ -115,7 +118,7 @@ async def amain() -> None:
 
     try:
         me = await bot.get_me()
-        log.info("Bot online as @%s — %d allowed users, admin %s", me.username,
+        log.info("Bot online as @%s - %d allowed users, admin %s", me.username,
                  len(settings.allowed_user_ids), settings.admin_id)
     except Exception:
         log.exception("Could not reach Telegram at startup (will keep retrying)")
@@ -125,7 +128,7 @@ async def amain() -> None:
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
     finally:
-        log.info("Shutting down…")
+        log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
         for t in (worker, maint):

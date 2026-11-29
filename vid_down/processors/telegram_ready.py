@@ -39,7 +39,7 @@ async def remux_for_telegram(ctx: JobContext, src: Path, out: Path, info: ProbeI
     """The v1 'ultimate remux': MP4 + faststart, H.264 video, AAC stereo ≤128 kbps audio."""
     vp = video_plan(info)
     ap = await plan_audio(ctx, src, info)
-    vdesc = f"video {info.vcodec} {info.pix_fmt or ''}".rstrip() + (" → copy" if vp == "copy" else " → H.264")
+    vdesc = f"video {info.vcodec} {info.pix_fmt or ''}".rstrip() + (" -> copy" if vp == "copy" else " -> H.264")
     log.info("Remux check %s: %s, %s", src.name, vdesc, ap.describe(info))
     vargs = ["-c:v", "copy"] if vp == "copy" else X264
     args = ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?", *vargs, *ap.args(), "-movflags", "+faststart"]

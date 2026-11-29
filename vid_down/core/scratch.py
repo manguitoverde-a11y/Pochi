@@ -22,7 +22,16 @@ class Scratch:
         use_ram = not force_overflow and self.ram_root.is_dir()
         if use_ram and expected_size is not None and expected_size > self.ram_free() - self.margin:
             use_ram = False
-        root = self.ram_root if use_ram else self.overflow_root
+        if use_ram:
+            try:
+                return self._make(self.ram_root, job_id)
+            except OSError as e:
+                log.warning("RAM scratch %s is not writable (%s); using %s. Check the uid/gid in the fstab line.",
+                            self.ram_root, e.strerror or e, self.overflow_root)
+        return self._make(self.overflow_root, job_id)
+
+    @staticmethod
+    def _make(root: Path, job_id: str) -> Path:
         d = root / f"job-{job_id}"
         if d.exists():
             shutil.rmtree(d, ignore_errors=True)

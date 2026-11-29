@@ -362,3 +362,21 @@ async def test_stale_cached_file_is_downloaded_again(env):
     await run(deps, again)
     assert len(src.calls) == 2 and deps.status.events[-1] == ("done",)
     assert await deps.db.cache_get("https://y/1") is not None   # re-cached with the fresh upload
+
+
+def test_scratch_falls_back_when_ram_is_not_writable(tmp_path, monkeypatch, caplog):
+    import logging
+    ram = tmp_path / "ram"
+    ram.mkdir()
+    s = Scratch(ram, tmp_path / "ov", 0)
+    real_mkdir = Path.mkdir
+
+    def mkdir(self, *a, **kw):
+        if self.parent == ram:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_mkdir(self, *a, **kw)
+    monkeypatch.setattr(Path, "mkdir", mkdir)
+    with caplog.at_level(logging.WARNING):
+        d = s.job_dir("X")
+    assert d.parent == tmp_path / "ov" and d.is_dir()
+    assert "not writable" in caplog.text

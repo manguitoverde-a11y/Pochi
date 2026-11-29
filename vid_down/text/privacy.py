@@ -11,8 +11,8 @@ _LINK = re.compile(r"(https?://[^/\s'\"<>]+)/[^\s'\"<>]*", re.IGNORECASE)
 
 
 def scrub_links(text: str) -> str:
-    """'https://www.reddit.com/r/x/comments/1' → 'https://www.reddit.com/…'"""
-    return _LINK.sub(r"\1/…", text) if text else text
+    """'https://www.reddit.com/r/x/comments/1' -> 'https://www.reddit.com/...'"""
+    return _LINK.sub(r"\1/...", text) if text else text
 
 
 def cache_key(normalized_url: str) -> str:

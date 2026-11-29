@@ -26,7 +26,7 @@ MAX_THREADS = 15
 
 
 def upload_seconds(tim: int) -> float:
-    """1788619288635123 (µs) or 1788619288635 (ms) → 1788619288.6 (unix seconds)."""
+    """1788619288635123 (µs) or 1788619288635 (ms) -> 1788619288.6 (unix seconds)."""
     s = float(tim)
     while s > 1e11:   # no real unix time in seconds is this big until the year 5138
         s /= 1000
@@ -63,7 +63,7 @@ def thread_title(thread: dict) -> str | None:
 
 
 async def lookup(ctx: JobContext, board: str, tim: int) -> tuple[str | None, str | None]:
-    """→ (original file name, thread title), or (None, None) if not found in time."""
+    """-> (original file name, thread title), or (None, None) if not found in time."""
     deadline = time.monotonic() + LOOKUP_BUDGET_S
     try:
         catalog = await ctx.http.get_json(f"{API}/{board}/catalog.json", timeout=10, headers=HEADERS)

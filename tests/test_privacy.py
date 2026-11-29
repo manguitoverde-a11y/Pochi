@@ -12,7 +12,7 @@ URL = "https://www.reddit.com/r/WeirdThings/comments/1y2tx18/the_father_saw/"
 
 
 def test_scrub_links_keeps_only_the_site():
-    assert scrub_links(f"ERROR: Unsupported URL: {URL} (x)") == "ERROR: Unsupported URL: https://www.reddit.com/… (x)"
+    assert scrub_links(f"ERROR: Unsupported URL: {URL} (x)") == "ERROR: Unsupported URL: https://www.reddit.com/... (x)"
     assert scrub_links("no links here") == "no links here"
 
 
@@ -66,7 +66,7 @@ def test_logs_never_contain_full_links():
     rec = logging.LogRecord("t", logging.INFO, __file__, 1, "Job started %s", (URL,), None)
     RedactingFilter([]).filter(rec)
     out = make_formatter().format(rec)
-    assert "comments" not in out and "https://www.reddit.com/…" in out
+    assert "comments" not in out and "https://www.reddit.com/..." in out
 
 
 def test_cache_key_changes_with_caption_version(monkeypatch):

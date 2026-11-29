@@ -39,10 +39,10 @@ class AudioPlan:
             return "no audio"
         src = f"{info.acodec} {info.channels or '?'}ch {(info.abitrate or 0) // 1000 or '?'} kbps"
         if self.copy:
-            return f"audio {src} → copy"
+            return f"audio {src} -> copy"
         side = {DUP_LEFT: ", left copied to both sides", DUP_RIGHT: ", right copied to both sides"}.get(
             self.filter or "", "")
-        return f"audio {src} → AAC {MAX_KBPS}k stereo{side} ({self.reason})"
+        return f"audio {src} -> AAC {MAX_KBPS}k stereo{side} ({self.reason})"
 
 
 def parse_astats(text: str) -> list[float]:
@@ -83,7 +83,7 @@ def decide_audio(info: ProbeInfo, filt: str | None) -> AudioPlan:
 
 
 async def check_balance(ctx: JobContext, path: Path, info: ProbeInfo) -> str | None:
-    """Mono → filter; stereo → measure each side's loudness; anything else → None."""
+    """Mono -> filter; stereo -> measure each side's loudness; anything else -> None."""
     if info.channels == 1:
         return DUP_LEFT
     if info.channels != 2:
