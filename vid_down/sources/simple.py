@@ -18,6 +18,7 @@ class TikTok(BaseSource):
 
 class Reddit(BaseSource):
     name, label, engine, fallback = "reddit", REDDIT, "yt-dlp", "gallery-dl"
+    cookie_site = "reddit"
 
     def matches(self, url):
         return host_in(url, "reddit.com", "redd.it")

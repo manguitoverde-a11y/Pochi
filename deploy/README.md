@@ -63,12 +63,12 @@ systemctl --user status vid-down
 
 The weekly timer updates yt-dlp and gallery-dl (Monday 04:30) and restarts the bot. Run it by hand with `systemctl --user start vid-down-update.service`.
 
-## 5. Cookies (Instagram and X)
+## 5. Cookies (Instagram, X and Reddit)
 
 - **Use a secondary Instagram account** for the bot's session, not your main one.
-- Log in on a desktop browser and export cookies in **Netscape cookies.txt** format (e.g. the "Get cookies.txt LOCALLY" extension). Do one export for instagram.com and one for x.com.
+- Log in on a desktop browser and export cookies in **Netscape cookies.txt** format (e.g. the "Get cookies.txt LOCALLY" extension). Do one export each for instagram.com, x.com and reddit.com.
 - Put that browser's exact user agent in `VID_DOWN_IG_USER_AGENT`.
-- In Telegram, send the file to the bot **as a document**. A caption of `/cookies` is optional. The bot checks for `sessionid` / `auth_token`, keeps 3 backups, replies with the expiry date, and deletes your message.
+- In Telegram, send the file to the bot **as a document**. A caption of `/cookies` is optional. The bot checks for `sessionid` / `auth_token` / `reddit_session` (or `token_v2`), keeps 3 backups, replies with the expiry date, and deletes your message.
 - The bot warns you 7 days before a session cookie expires. If Instagram or X logs the session out, that site pauses and you get a message. Send fresh cookies with `/cookies` and it resumes.
 
 ## 6. Smoke checklist
@@ -85,7 +85,7 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 - [ ] A 3-hour video → "That video is too long to fit in 50 MB, even compressed."
 - [ ] `/trim 0:05-0:15` in a video's caption. `/trim exact 0:05-0:15` as a reply to a video. `/trim 0:15-0:05` gives the end-time error. `/trim` replying to a text message gives "Reply to a video…". `/trim` on a video over 20 MB gives "That file is over 20 MB…".
 - [ ] `/convert` on a .webm or .mkv under 20 MB → playable MP4.
-- [ ] `/cookies` with the Instagram file, then with the X file → ✅ replies, and the message is deleted.
+- [ ] `/cookies` with the Instagram, X and Reddit files → ✅ replies, and the message is deleted.
 - [ ] Forced Instagram cooldown: set `VID_DOWN_IG_DAILY_BUDGET=1`, restart, send two Instagram links → the second says "Instagram is cooling down…". `/status` shows the limit. Set it back to 40.
 - [ ] `systemctl --user restart vid-down` while a download runs → the job reruns after restart and arrives.
 - [ ] The bot keeps replying to `/status` while a download runs.

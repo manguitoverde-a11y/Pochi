@@ -64,6 +64,10 @@ class Settings:
     def x_cookies(self) -> Path:
         return self.secrets_dir / "x.cookies.txt"
 
+    @property
+    def reddit_cookies(self) -> Path:
+        return self.secrets_dir / "reddit.cookies.txt"
+
     def cookie_path(self, site: str) -> Path:
         return self.secrets_dir / f"{site}.cookies.txt"
 

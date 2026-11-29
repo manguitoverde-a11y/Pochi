@@ -65,3 +65,29 @@ def test_expiring_soon(tmp_path):
     b = tmp_path / "b.txt"; b.write_bytes(x())
     out = expiring_soon({"instagram": a, "x": b, "missing": tmp_path / "none"}, NOW, 7 * 86400)
     assert [s for s, _ in out] == ["instagram"]
+
+
+def reddit(name="reddit_session"):
+    return (f".reddit.com\tTRUE\t/\tTRUE\t{int(NOW + 30 * 86400)}\t{name}\tR\n"
+            f".reddit.com\tTRUE\t/\tTRUE\t{int(NOW + 30 * 86400)}\tcsv\t2\n").encode()
+
+
+def test_parse_reddit():
+    info = parse_cookie_file(reddit())
+    assert info.site == "reddit" and info.session_expires is not None
+
+
+def test_reddit_token_v2_also_counts_as_logged_in():
+    assert parse_cookie_file(reddit("token_v2")).site == "reddit"
+
+
+def test_reddit_without_login_cookie_is_rejected():
+    with pytest.raises(CookieFileError) as e:
+        parse_cookie_file(reddit("csrf_token"))
+    assert "reddit_session" in e.value.message
+
+
+def test_install_reddit(tmp_path):
+    data = reddit()
+    p = install_cookie_file(data, parse_cookie_file(data), tmp_path / "s")
+    assert p.name == "reddit.cookies.txt"

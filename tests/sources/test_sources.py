@@ -202,3 +202,31 @@ async def test_youtube_caption(tmp_path, db):
     ctx = make_ctx(tmp_path, db, runner)
     res = await YouTube().fetch("https://youtu.be/abc", ctx.workdir, ctx)
     assert res.caption == "`🔴 YouTube @Chan\n✉: Hello`"
+
+
+@pytest.mark.anyio
+async def test_reddit_uses_cookies_for_both_engines(tmp_path, db, monkeypatch):
+    monkeypatch.setattr(base, "RETRY_DELAY_S", 0)
+    from vid_down.sources.reddit import Reddit
+    runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: [Reddit] abc: No video formats found"))
+              .add(tool("gallery-dl"), writes({"reddit_1_01.jpg": "x"})))
+    ctx = make_ctx(tmp_path, db, runner)
+    ctx.settings.secrets_dir.mkdir(parents=True)
+    ctx.settings.reddit_cookies.write_text("c")
+    await Reddit().fetch("https://www.reddit.com/r/a/comments/b/c/", ctx.workdir, ctx)
+    assert [c[0] for c in runner.calls] == ["yt-dlp", "gallery-dl"]
+    assert all(str(ctx.settings.reddit_cookies) in c for c in runner.calls)
+
+
+@pytest.mark.anyio
+async def test_reddit_runs_without_cookies_when_missing(tmp_path, db):
+    from vid_down.sources.reddit import Reddit
+    runner = FakeRunner().add(tool("yt-dlp"), writes({"a.mp4": "v"}))
+    ctx = make_ctx(tmp_path, db, runner)
+    await Reddit().fetch("https://www.reddit.com/r/a/comments/b/c/", ctx.workdir, ctx)
+    assert "--cookies" not in runner.calls[0]
+
+
+def test_cookie_sites_listing():
+    from vid_down.guards.cookies import COOKIE_SITES
+    assert COOKIE_SITES == ("instagram", "x", "reddit")

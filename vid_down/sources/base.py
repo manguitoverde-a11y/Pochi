@@ -88,6 +88,7 @@ class BaseSource:
     label = GENERIC
     engine = "yt-dlp"          # "yt-dlp" | "gallery-dl"
     fallback: str | None = None
+    cookie_site: str | None = None   # use <secrets>/<site>.cookies.txt for both engines when it exists
 
     def matches(self, url: str) -> bool:  # pragma: no cover - overridden
         return False
@@ -102,7 +103,8 @@ class BaseSource:
         return build_caption(self.label, f"@{who}" if who else None, title)
 
     def _call(self, engine: str, ctx: JobContext, url: str) -> EngineCall:
-        return ytdlp_call(ctx, url) if engine == "yt-dlp" else gallerydl_call(ctx, url)
+        cookies = existing(ctx.settings.cookie_path(self.cookie_site)) if self.cookie_site else None
+        return ytdlp_call(ctx, url, cookies) if engine == "yt-dlp" else gallerydl_call(ctx, url, cookies)
 
     async def fetch(self, url: str, workdir: Path, ctx: JobContext) -> FetchResult:
         url = self.normalize(url)

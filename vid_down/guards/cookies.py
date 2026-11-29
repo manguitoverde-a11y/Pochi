@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Mapping
 
-SESSION_COOKIE = {"instagram": "sessionid", "x": "auth_token"}
+COOKIE_SITES = ("instagram", "x", "reddit")
+# Cookies that prove the export was made while logged in (any one of them is enough).
+SESSION_COOKIE = {"instagram": ("sessionid",), "x": ("auth_token",), "reddit": ("reddit_session", "token_v2")}
 
 
 class CookieFileError(Exception):
@@ -17,7 +19,7 @@ class CookieFileError(Exception):
 
 @dataclass
 class CookieFileInfo:
-    site: Literal["instagram", "x"]
+    site: Literal["instagram", "x", "reddit"]
     session_expires: float | None
 
 
@@ -47,6 +49,8 @@ def _site_of(domain: str) -> str | None:
     for root in ("x.com", "twitter.com"):
         if d == root or d.endswith("." + root):
             return "x"
+    if d == "reddit.com" or d.endswith(".reddit.com"):
+        return "reddit"
     return None
 
 
@@ -56,10 +60,10 @@ def parse_cookie_file(data: bytes) -> CookieFileInfo:
     if len(sites) != 1:
         raise CookieFileError("I couldn't tell which site these cookies are for.")
     site = sites.pop()
-    name = SESSION_COOKIE[site]
-    match = [r for r in rows if _site_of(r[0]) == site and r[5] == name]
+    names = SESSION_COOKIE[site]
+    match = [r for r in rows if _site_of(r[0]) == site and r[5] in names]
     if not match:
-        raise CookieFileError(f"That file has no {name} cookie — export it while logged in.")
+        raise CookieFileError(f"That file has no {names[0]} cookie — export it while logged in.")
     try:
         exp = float(match[0][4])
     except ValueError:

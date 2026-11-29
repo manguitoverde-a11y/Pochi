@@ -25,7 +25,7 @@ from .core.scratch import Scratch
 from .delivery.aiogram_api import AiogramApi
 from .engines.http import HttpClient
 from .engines.runner import SubprocessRunner
-from .guards.cookies import expiring_soon, session_cookie_values
+from .guards.cookies import COOKIE_SITES, expiring_soon, session_cookie_values
 from .guards.instagram import InstagramGuard
 from .guards.session import SessionState
 from .logging import setup_logging
@@ -58,7 +58,7 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
     while not stop.is_set():
         now = time.time()
         try:
-            soon = expiring_soon({"instagram": settings.ig_cookies, "x": settings.x_cookies}, now,
+            soon = expiring_soon({s: settings.cookie_path(s) for s in COOKIE_SITES}, now,
                                  settings.cookie_warn_days * DAY)
             for site, exp in soon:
                 days = (exp - now) / DAY
@@ -76,8 +76,8 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
 async def amain() -> None:
     settings = load_settings(load_env())
     redactor = setup_logging([settings.bot_token], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"))
-    for path in (settings.ig_cookies, settings.x_cookies):
-        redactor.add(session_cookie_values(path))
+    for site in COOKIE_SITES:
+        redactor.add(session_cookie_values(settings.cookie_path(site)))
     log.info("vid-down v2 starting")
     session = AiohttpSession(timeout=settings.timeout_send_s)  # regular cloud Bot API
     bot = Bot(settings.bot_token, session=session)
@@ -101,8 +101,8 @@ async def amain() -> None:
     for job in await queue.recover():
         with contextlib.suppress(Exception):
             await status.failed(job, "This job was interrupted twice and was dropped. Please send it again.")
-    for site, path in (("instagram", settings.ig_cookies), ("x", settings.x_cookies)):
-        if not path.exists():
+    for site in COOKIE_SITES:
+        if not settings.cookie_path(site).exists():
             with contextlib.suppress(Exception):
                 await notifier.admin(f"ℹ️ No {display(site)} cookie file found — {display(site)} runs without "
                                      f"cookies until you send one with /cookies.")
