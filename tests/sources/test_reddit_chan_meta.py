@@ -100,3 +100,21 @@ async def test_chan_falls_back_to_board_when_thread_not_found(tmp_path, db, monk
     ctx = make_ctx(tmp_path, db, FakeRunner(), http=Api({}))          # API unreachable
     res = await Chan().fetch("https://i.4cdn.org/wsg/1700001000000.webm", ctx.workdir, ctx)
     assert res.caption == "`1700001000000.webm \n✉:From wsg`" and res.items
+
+
+def test_microsecond_file_names_like_4chan_uses_now():
+    tim = 1788619288635123                                     # the 16-digit name from the real log
+    catalog = [{"threads": [{"no": 7, "time": 1788610000, "last_modified": 1788700000, "sub": "Webm"},
+                            {"no": 8, "time": 1788700001, "last_modified": 1788800000}]}]
+    assert [t["no"] for t in candidate_threads(catalog, tim)] == [7]
+
+
+@pytest.mark.anyio
+async def test_not_found_says_why_in_the_log(tmp_path, db, monkeypatch, caplog):
+    import logging
+    monkeypatch.setattr(chan_mod, "API_DELAY_S", 0)
+    api = Api({"https://a.4cdn.org/wsg/catalog.json": [{"threads": []}]})
+    ctx = make_ctx(tmp_path, db, FakeRunner(), http=api)
+    with caplog.at_level(logging.INFO):
+        await Chan().fetch("https://i.4cdn.org/wsg/1788619288635123.webm", ctx.workdir, ctx)
+    assert "no live thread was active then" in caplog.text

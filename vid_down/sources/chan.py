@@ -1,6 +1,7 @@
 """4chan media files (i.4cdn.org) via plain HTTP, captioned like v1 with the original file name and the
 thread title. A file link doesn't say which thread it's from, so we ask 4chan's public API: the number
-in the file name is its upload time (ms), so only threads alive at that moment are checked."""
+in the file name is its upload time (milliseconds in older names, microseconds in current 16-digit
+ones), so only threads alive at that moment are checked."""
 from __future__ import annotations
 
 import asyncio
@@ -24,14 +25,23 @@ LOOKUP_BUDGET_S = 20.0  # give up on the thread title after this long
 MAX_THREADS = 15
 
 
+def upload_seconds(tim: int) -> float:
+    """1788619288635123 (µs) or 1788619288635 (ms) → 1788619288.6 (unix seconds)."""
+    s = float(tim)
+    while s > 1e11:   # no real unix time in seconds is this big until the year 5138
+        s /= 1000
+    return s
+
+
 def candidate_threads(catalog: list, tim: int) -> list[dict]:
     """Threads that existed when the file was posted; ones whose catalog entry already has it come first."""
+    posted = upload_seconds(tim)
     hits, alive = [], []
     for page in catalog or []:
         for t in page.get("threads", []):
             if any(p.get("tim") == tim for p in [t, *t.get("last_replies", [])]):
                 hits.append(t)
-            elif t.get("time", 0) * 1000 <= tim <= (t.get("last_modified", 0) + 1) * 1000:
+            elif t.get("time", 0) <= posted <= t.get("last_modified", 0) + 1:
                 alive.append(t)
     return hits + alive
 
@@ -57,7 +67,14 @@ async def lookup(ctx: JobContext, board: str, tim: int) -> tuple[str | None, str
     deadline = time.monotonic() + LOOKUP_BUDGET_S
     try:
         catalog = await ctx.http.get_json(f"{API}/{board}/catalog.json", timeout=10, headers=HEADERS)
-        for t in candidate_threads(catalog, tim)[:MAX_THREADS]:
+        candidates = candidate_threads(catalog, tim)
+        if not candidates:
+            log.info("4chan: no live thread was active then on /%s/ (it was probably archived or deleted); "
+                     "captioning with the board only", board)
+            return None, None
+        log.info("4chan: checking %d thread(s) on /%s/ for the original name and title",
+                 min(len(candidates), MAX_THREADS), board)
+        for t in candidates[:MAX_THREADS]:
             preview = {"posts": [t, *t.get("last_replies", [])]}
             post = find_post(preview, tim)
             if post is None:
@@ -69,6 +86,7 @@ async def lookup(ctx: JobContext, board: str, tim: int) -> tuple[str | None, str
             if post is not None:
                 name = f"{html.unescape(post.get('filename', ''))}{post.get('ext', '')}" or None
                 return name, thread_title(preview)
+        log.info("4chan: the file wasn't in the threads checked; captioning with the board only")
     except asyncio.CancelledError:
         raise
     except Exception as e:
