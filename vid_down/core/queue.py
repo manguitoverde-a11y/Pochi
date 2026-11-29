@@ -59,8 +59,8 @@ class JobQueue:
         return None
 
     async def finish(self, job_id: str, ok: bool, error: str | None = None) -> None:
-        await self.db.execute("UPDATE jobs SET status=?, error=?, updated_at=? WHERE id=?",
-                              ("done" if ok else "failed", error, self.clock(), job_id))
+        # Finished jobs are deleted: the bot keeps no record of which links anyone sent.
+        await self.db.execute("DELETE FROM jobs WHERE id=?", (job_id,))
 
     async def set_status_message(self, job_id: str, message_id: int) -> None:
         await self.db.execute("UPDATE jobs SET status_message_id=? WHERE id=?", (message_id, job_id))

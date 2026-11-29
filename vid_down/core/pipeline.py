@@ -75,8 +75,7 @@ class Pipeline:
     async def run(self, job: Job) -> None:
         token = job_id_var.set(job.id)
         started = time.monotonic()
-        what = job.payload.get("url", "") if job.kind == "link" else f"{job.payload.get('file_size') or '?'} bytes"
-        log.info("Job started: %s from user %s (%s) %s", job.kind, job.user_id, job.site, what)
+        log.info("Job started: %s from user %s (%s)", job.kind, job.user_id, job.site)   # never the link itself
         stage = {"name": "start"}
         ok, err_text = False, None
         cancelled = False

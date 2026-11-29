@@ -8,6 +8,10 @@ import threading
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+from ..text.privacy import cache_key, scrub_links
+
+__all__ = ["Database", "SiteState", "cache_key", "scrub_links"]
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, seq INTEGER NOT NULL, user_id INTEGER, chat_id INTEGER,
   message_id INTEGER, kind TEXT, payload TEXT, site TEXT, status TEXT, attempts INTEGER DEFAULT 0,
@@ -24,6 +28,20 @@ CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY, first_seen REAL, 
   others INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message TEXT, stderr_tail TEXT, created_at REAL);
 """
+
+
+def _forget_links(conn: sqlite3.Connection) -> None:
+    """Clean databases from older versions: no finished jobs, no readable links anywhere."""
+    conn.execute("DELETE FROM jobs WHERE status IN ('done', 'failed')")
+    for (key,) in conn.execute("SELECT key FROM cache").fetchall():
+        if len(key) != 64 or "/" in key:
+            conn.execute("INSERT OR REPLACE INTO cache(key, files, caption, created_at) "
+                         "SELECT ?, files, caption, created_at FROM cache WHERE key=?", (cache_key(key), key))
+            conn.execute("DELETE FROM cache WHERE key=?", (key,))
+    for rowid, msg, tail in conn.execute("SELECT rowid, message, stderr_tail FROM errors").fetchall():
+        clean = (scrub_links(msg or ""), scrub_links(tail or ""))
+        if clean != (msg or "", tail or ""):
+            conn.execute("UPDATE errors SET message=?, stderr_tail=? WHERE rowid=?", (*clean, rowid))
 
 
 @dataclass
@@ -52,6 +70,7 @@ class Database:
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("PRAGMA busy_timeout=5000")
             conn.executescript(SCHEMA)
+            _forget_links(conn)
             return conn
         return cls(await asyncio.to_thread(_open))
 
@@ -89,12 +108,12 @@ class Database:
 
     # cache
     async def cache_get(self, key: str):
-        row = await self.fetchone("SELECT files, caption FROM cache WHERE key=?", (key,))
+        row = await self.fetchone("SELECT files, caption FROM cache WHERE key=?", (cache_key(key),))
         return (json.loads(row["files"]), row["caption"]) if row else None
 
     async def cache_put(self, key: str, files: list[dict], caption: str, now: float) -> None:
         await self.execute("INSERT OR REPLACE INTO cache(key, files, caption, created_at) VALUES (?,?,?,?)",
-                           (key, json.dumps(files), caption, now))
+                           (cache_key(key), json.dumps(files), caption, now))
 
     # site state
     async def site_state_get(self, site: str) -> SiteState:
@@ -156,7 +175,7 @@ class Database:
     async def error_record(self, job_id: str, stage: str, type_: str, message: str, stderr_tail: str,
                            now: float) -> None:
         await self.execute("INSERT INTO errors VALUES (?,?,?,?,?,?)",
-                           (job_id, stage, type_, message, stderr_tail, now))
+                           (job_id, stage, type_, scrub_links(message), scrub_links(stderr_tail), now))
 
     async def errors_prune(self, before: float) -> None:
         await self.execute("DELETE FROM errors WHERE created_at<?", (before,))

@@ -8,6 +8,8 @@ from contextvars import ContextVar
 from typing import Iterable
 from urllib.parse import quote
 
+from .text.privacy import scrub_links
+
 job_id_var: ContextVar[str] = ContextVar("job_id", default="-")
 
 FORMAT = "%(levelname)-8s| %(asctime)s | %(filename)-30s| %(lineno)-3s | %(message)s"
@@ -35,6 +37,7 @@ class RedactingFilter(logging.Filter):
         self._secrets = sorted(vals, key=len, reverse=True)
 
     def _clean(self, text: str) -> str:
+        text = scrub_links(text)   # sites only, never the links people send
         for s in self._secrets:
             text = text.replace(s, "[REDACTED]")
         return text

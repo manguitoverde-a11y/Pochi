@@ -22,6 +22,11 @@
 > under -60 dB while the other is 30 dB louder, measured over the first 5 minutes) has the loud side
 > copied to both. Real stereo is kept (unlike v1, which mixed all stereo down). H.264 that isn't 8-bit
 > 4:2:0 is re-encoded. This applies to downloads, /trim, /convert and compression.
+>
+> **Amendment 2026-11-29 (owner decision): no links are kept.** Finished jobs are deleted from `jobs`
+> (a link lives only while its job is queued or running). The cache key is the SHA-256 of the
+> normalized link. Links in error records and in every log line are cut to the site
+> (`https://host/…`). Older databases are cleaned the same way on open.
 
 ## 1. Intent
 

@@ -290,7 +290,8 @@ async def test_each_step_is_logged_with_sizes(env, caplog):
     with caplog.at_level(logging.INFO):
         await run(deps, link())
     text = caplog.text
-    for needle in ("Job started: link from user 5 (youtube) https://y/1", "Downloaded 1 file",
+    assert "https://y/1" not in text                      # links are never logged by the pipeline
+    for needle in ("Job started: link from user 5 (youtube)", "Downloaded 1 file",
                    "Uploading 1 file", "Uploaded in", "Job done in"):
         assert needle in text, needle
 
@@ -323,3 +324,13 @@ async def test_delivery_updates_user_totals(env):
     await run(deps, again)                         # served from cache: counted, nothing downloaded
     p2 = await deps.db.user_profile(5)
     assert p2["downloads"] == 2 and p2["images"] == 2 and p2["bytes"] == p["bytes"]
+
+
+
+async def test_finished_jobs_leave_no_trace(env):
+    deps, src, tmp = env
+    await run(deps, link())
+    j = link(); j.id = "FAIL01"
+    src.behaviour = [NotFound("gone")]
+    await run(deps, j)
+    assert await deps.db.fetchall("SELECT id FROM jobs") == []
