@@ -24,6 +24,18 @@ def test_short_video_keeps_1080p():
     assert (p.video_kbps + p.audio_kbps) * 1000 / 8 * 60 < 50 * MB
 
 
+def test_short_clip_bitrate_is_capped():
+    # a 38 s clip doesn't need 10 Mbps: a smaller file uploads much faster
+    p = plan_compress(duration=38, limit_bytes=50_000_000)
+    assert p.video_kbps == 5000 and p.height == 1080
+
+
+def test_size_messages_say_50_mb():
+    with pytest.raises(TooLarge) as e:
+        plan_compress(duration=3 * 3600, limit_bytes=50_000_000)
+    assert "50 MB" in e.value.user_message
+
+
 def test_longer_video_scales_down():
     assert plan_compress(duration=10 * 60, limit_bytes=50 * MB).height in (480, 360)
     assert plan_compress(duration=4 * 60, limit_bytes=50 * MB).height == 720

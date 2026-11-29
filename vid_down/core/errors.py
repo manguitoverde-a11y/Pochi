@@ -14,6 +14,11 @@ def display(site: str) -> str:
     return SITE_DISPLAY.get(site, site.capitalize())
 
 
+def human_size(n: int) -> str:
+    """50_000_000 -> '50 MB', 1 GiB -> '1 GB' (decimal, like Telegram's limits)."""
+    return f"{round(n / 1e9)} GB" if n >= 1e9 else f"{round(n / 1e6)} MB"
+
+
 def bug_message(job_id: str) -> str:
     return f"Something broke on my side (job {job_id})."
 

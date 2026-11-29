@@ -22,6 +22,20 @@ from .models import FetchResult, Job, JobContext
 log = logging.getLogger(__name__)
 
 
+def _mb(paths) -> str:
+    total = 0
+    for p in paths:
+        try:
+            total += Path(p).stat().st_size
+        except OSError:
+            pass
+    return f"{total / 1e6:.1f} MB"
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
 class StatusReporter(Protocol):
     async def stage(self, job: Job, stage: str) -> None: ...
     async def done(self, job: Job) -> None: ...
@@ -56,6 +70,9 @@ class Pipeline:
     # ---- one job -------------------------------------------------------
     async def run(self, job: Job) -> None:
         token = job_id_var.set(job.id)
+        started = time.monotonic()
+        what = job.payload.get("url", "") if job.kind == "link" else f"{job.payload.get('file_size') or '?'} bytes"
+        log.info("Job started: %s from user %s (%s) %s", job.kind, job.user_id, job.site, what)
         stage = {"name": "start"}
         ok, err_text = False, None
         cancelled = False
@@ -75,10 +92,12 @@ class Pipeline:
             except DiskFull as e:
                 raise ToolFailed("disk", f"no space: {e}") from None
             ok = True
+            log.info("Job done in %.0f s", time.monotonic() - started)
             await self._safe(self.d.status.done(job))
         except UserFacingError as e:
             err_text = e.user_message
-            log.warning("job failed at %s: %s %s", stage["name"], type(e).__name__, e.log_detail)
+            log.warning("Job failed at %s after %.0f s: %s %s", stage["name"], time.monotonic() - started,
+                        type(e).__name__, e.log_detail)
             await self._record_error(job, stage["name"], e, e.log_detail)
             if isinstance(e, SessionExpired) and e.first_detection:
                 await self._safe(self.d.notifier.admin(
@@ -91,7 +110,7 @@ class Pipeline:
             raise
         except Exception as e:  # a bug
             err_text = bug_message(job.id)
-            log.exception("unexpected error at stage %s", stage["name"])
+            log.exception("Unexpected error at stage %s", stage["name"])
             await self._record_error(job, stage["name"], e, "")
             await self._safe(self.d.status.failed(job, err_text))
         finally:
@@ -137,14 +156,20 @@ class Pipeline:
             hit = await self.d.db.cache_get(key)
             if hit:
                 files, caption = hit
+                log.info("Cache hit: re-sending %s already on Telegram", _plural(len(files), "file"))
                 await report("sending")
                 await deliver_cached(self.d.api, job.chat_id, [SentFile(**f) for f in files], caption)
                 return
+        t0 = time.monotonic()
         result = await source.fetch(url, ctx.workdir, ctx)
+        log.info("Downloaded %s (%s) with %s in %.0f s: %s", _plural(len(result.items), "file"),
+                 _mb(i.path for i in result.items), source.name, time.monotonic() - t0,
+                 ", ".join(i.path.name for i in result.items))
         await report("processing")
+        t0 = time.monotonic()
         result.items = [await make_telegram_ready(ctx, it) for it in result.items]
-        await report("sending")
-        sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), self.d.settings.timeout_send_s)
+        log.info("Processed in %.0f s → %s", time.monotonic() - t0, _mb(i.path for i in result.items))
+        sent = await self._send(job, result, report)
         if self.d.settings.cache_enabled and sent:
             for k in [key, *result.cache_keys]:
                 await self.d.db.cache_put(k, [asdict(f) for f in sent], result.caption, self.d.clock())
@@ -152,6 +177,7 @@ class Pipeline:
     async def _media(self, job: Job, ctx: JobContext, report) -> None:
         await report("downloading")
         src = await self.d.api.download_file(job.payload["file_id"], ctx.workdir / "input")
+        log.info("Downloaded input video from Telegram (%s)", _mb([src]))
         await report("processing")
         if job.kind == "trim":
             info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
@@ -161,9 +187,16 @@ class Pipeline:
         else:
             item = await convert(ctx, src)
             caption = build_caption(CONVERT)
+        await self._send(job, FetchResult([item], caption, "local"), report)
+
+    async def _send(self, job: Job, result: FetchResult, report) -> list:
         await report("sending")
-        await asyncio.wait_for(deliver(self.d.api, job.chat_id, FetchResult([item], caption, "local")),
-                               self.d.settings.timeout_send_s)
+        log.info("Uploading %s (%s) to Telegram…", _plural(len(result.items), "file"),
+                 _mb(i.path for i in result.items))
+        t0 = time.monotonic()
+        sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), self.d.settings.timeout_send_s)
+        log.info("Uploaded in %.0f s", time.monotonic() - t0)
+        return sent
 
     # ---- worker --------------------------------------------------------
     async def _is_ready(self, job: Job) -> bool:

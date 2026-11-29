@@ -1,4 +1,5 @@
-"""journald-friendly logging with secret redaction and a per-job ID."""
+"""v1-style logging (LEVEL | time | file | line | message), colored on a terminal, with secret redaction
+and the job ID in front of every job message."""
 from __future__ import annotations
 
 import logging
@@ -9,7 +10,10 @@ from urllib.parse import quote
 
 job_id_var: ContextVar[str] = ContextVar("job_id", default="-")
 
-FORMAT = "%(levelname)s %(name)s [job=%(job_id)s] %(message)s"
+FORMAT = "%(levelname)-8s| %(asctime)s | %(filename)-30s| %(lineno)-3s | %(message)s"
+COLOR_FORMAT = "%(log_color)s%(levelname)-8s%(reset)s| %(asctime)s | %(filename)-30s| %(lineno)-3s | %(message)s"
+DATEFMT = "%H:%M:%S"
+LOG_COLORS = {"DEBUG": "cyan", "INFO": "green", "WARNING": "yellow", "ERROR": "red", "CRITICAL": "bold_red"}
 
 
 class RedactingFilter(logging.Filter):
@@ -36,11 +40,15 @@ class RedactingFilter(logging.Filter):
         return text
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.job_id = job_id_var.get()
+        job = job_id_var.get()
+        record.job_id = job
         try:
             msg = record.getMessage()
         except Exception:
             msg = str(record.msg)
+        if job != "-" and not getattr(record, "_job_tagged", False):
+            msg = f"[{job}] {msg}"
+            record._job_tagged = True
         record.msg = self._clean(msg)
         record.args = None
         if record.exc_info:
@@ -51,18 +59,24 @@ class RedactingFilter(logging.Filter):
         return True
 
 
-def make_formatter() -> logging.Formatter:
-    return logging.Formatter(FORMAT)
+def make_formatter(color: bool = False) -> logging.Formatter:
+    if color:
+        try:
+            import colorlog
+            return colorlog.ColoredFormatter(COLOR_FORMAT, datefmt=DATEFMT, log_colors=LOG_COLORS)
+        except ImportError:
+            pass
+    return logging.Formatter(FORMAT, datefmt=DATEFMT)
 
 
 def setup_logging(secrets: Iterable[str], level: str = "INFO") -> RedactingFilter:
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(make_formatter())
+    handler.setFormatter(make_formatter(color=sys.stdout.isatty()))
     redactor = RedactingFilter(secrets)
     handler.addFilter(redactor)
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
-    for noisy in ("aiogram.event", "aiohttp.access"):
+    for noisy in ("aiogram", "aiohttp", "urllib3", "asyncio"):   # same quieting as v1
         logging.getLogger(noisy).setLevel(logging.WARNING)
     return redactor

@@ -13,8 +13,8 @@ def test_load_settings_minimal():
     assert s.ig_daily_budget == 40 and s.timeout_job_s == 1800
     assert s.ig_cookies.name == "instagram.cookies.txt"
     assert s.x_cookies.name == "x.cookies.txt"
-    assert s.max_upload_bytes == 50 * 1024 * 1024
-    assert s.max_download_bytes == 20 * 1024 * 1024
+    assert s.max_upload_bytes == 50_000_000      # stay under Telegram's 50 MB even if it counts decimal MB
+    assert s.max_download_bytes == 20_000_000
     assert s.max_fetch_bytes == 1024 * 1024 * 1024
     assert not hasattr(s, "api_hash") and not hasattr(s, "api_base_url")
 

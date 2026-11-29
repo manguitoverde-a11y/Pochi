@@ -5,13 +5,14 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..core.errors import TooLarge
+from ..core.errors import TooLarge, human_size
 from ..core.models import JobContext, MediaItem
 from .probe import ProbeInfo
 
 log = logging.getLogger(__name__)
 MB = 1024 * 1024
 OVERHEAD = 0.92          # leave room for MP4 container overhead and bitrate overshoot
+MAX_VIDEO_KBPS = 5000    # plenty for 1080p; higher only makes a bigger, slower upload
 
 
 @dataclass
@@ -22,15 +23,15 @@ class CompressPlan:
 
 
 def plan_compress(duration: float | None, limit_bytes: int, min_video_kbps: int = 150) -> CompressPlan:
-    limit_mb = limit_bytes // MB
+    limit_mb = human_size(limit_bytes)
     if not duration or duration <= 0:
-        raise TooLarge(0, message=f"That video is over {limit_mb} MB and I can't tell how long it is, "
+        raise TooLarge(0, message=f"That video is over {limit_mb} and I can't tell how long it is, "
                                   f"so I can't compress it.")
     total = limit_bytes * 8 / 1000 / duration * OVERHEAD
     audio = 128 if total >= 1500 else 96 if total >= 600 else 64
-    video = int(total - audio)
+    video = min(int(total - audio), MAX_VIDEO_KBPS)
     if video < min_video_kbps:
-        raise TooLarge(0, message=f"That video is too long to fit in {limit_mb} MB, even compressed.")
+        raise TooLarge(0, message=f"That video is too long to fit in {limit_mb}, even compressed.")
     height = 1080 if video >= 2500 else 720 if video >= 1200 else 480 if video >= 600 else 360
     return CompressPlan(video, audio, height)
 
@@ -52,15 +53,16 @@ async def compress_to_fit(ctx: JobContext, src: Path, info: ProbeInfo) -> MediaI
     await ctx.report("compressing")
     out = src.with_name(src.stem + ".small.mp4")
     for attempt in (1, 2):
-        log.info("compressing %s (%.0f s) to %d kbps video / %dp, attempt %d",
+        log.info("Compressing %s (%.0f s) to %d kbps video / %dp, attempt %d",
                  src.name, info.duration or 0, plan.video_kbps, plan.height, attempt)
         await run_ffmpeg(ctx, compress_args(src, plan), out, reencode_timeout(ctx, info.duration), "compress")
         size = out.stat().st_size
         if size <= limit:
+            log.info("Compressed %s → %.1f MB", src.name, size / 1e6)
             src.unlink(missing_ok=True)
             return MediaItem(out, "video")
         plan = CompressPlan(int(plan.video_kbps * limit / size * 0.85), plan.audio_kbps, plan.height)
         if plan.video_kbps < ctx.settings.compress_min_video_kbps:
             break
     out.unlink(missing_ok=True)
-    raise TooLarge(size, message=f"I couldn't get that video under {limit // MB} MB, even compressed.")
+    raise TooLarge(size, message=f"I couldn't get that video under {human_size(limit)}, even compressed.")

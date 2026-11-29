@@ -283,3 +283,13 @@ async def test_shutdown_mid_job_leaves_it_for_recovery(env):
     assert await deps.queue.recover() == []
     assert await deps.queue.counts() == (1, 0)      # back in the queue for one more try
     assert job_dirs(tmp) == []
+
+
+async def test_each_step_is_logged_with_sizes(env, caplog):
+    deps, src, tmp = env
+    with caplog.at_level(logging.INFO):
+        await run(deps, link())
+    text = caplog.text
+    for needle in ("Job started: link from user 5 (youtube) https://y/1", "Downloaded 1 file",
+                   "Uploading 1 file", "Uploaded in", "Job done in"):
+        assert needle in text, needle
