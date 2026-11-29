@@ -5,12 +5,12 @@ from pathlib import Path
 
 from ..core.errors import Unsupported
 from ..core.models import FetchResult, JobContext, MediaItem, kind_for_path
-from ..text.captions import CHAN, build_caption
+from ..text.captions import chan_caption
 from .base import BaseSource, host_in, path_parts
 
 
 class Chan(BaseSource):
-    name, label = "chan", CHAN
+    name = "chan"
 
     def matches(self, url: str) -> bool:
         return host_in(url, "i.4cdn.org", "is2.4chan.org")
@@ -28,5 +28,5 @@ class Chan(BaseSource):
         await ctx.report("downloading")
         path = await ctx.http.download(url, workdir / "a" / name, timeout=ctx.settings.timeout_engine_s,
                                        max_bytes=ctx.settings.max_upload_bytes)
-        board = f"/{parts[0]}/" if len(parts) > 1 else None
-        return FetchResult([MediaItem(path, kind)], build_caption(CHAN, board), self.name)
+        board = parts[0] if len(parts) > 1 else None
+        return FetchResult([MediaItem(path, kind)], chan_caption(name, board), self.name)

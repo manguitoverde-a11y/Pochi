@@ -15,7 +15,6 @@ from ..processors.convert import convert
 from ..processors.probe import probe
 from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
-from ..text.captions import CONVERT, TRIM, build_caption
 from .errors import SessionExpired, TimedOut, ToolFailed, UserFacingError, bug_message, display
 from .models import FetchResult, Job, JobContext
 from .netguard import ensure_public, system_resolve
@@ -202,10 +201,9 @@ class Pipeline:
             info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
             p = job.payload
             item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration, info=info)
-            caption = build_caption(TRIM)
         else:
             item = await convert(ctx, src)
-            caption = build_caption(CONVERT)
+        caption = ""   # like v1: edited videos come back without a caption
         await self._send(job, FetchResult([item], caption, "local"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
 

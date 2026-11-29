@@ -1,9 +1,8 @@
 """Sources that are just engine choice + URL patterns."""
 from __future__ import annotations
 
-from ..text.captions import EROME, FACEBOOK, REDDIT, TIKTOK
+from ..text.captions import EROME, FACEBOOK, REDDIT, TIKTOK, build_caption, reddit_caption
 from .base import BaseSource, first_info, host_in
-from ..text.captions import build_caption
 
 
 class TikTok(BaseSource):
@@ -29,9 +28,7 @@ class Reddit(BaseSource):
 
     def caption(self, output):
         info = first_info(output)
-        sub = info.get("subreddit")
-        who = f"r/{sub}" if sub else None
-        return build_caption(self.label, who, info.get("title"))
+        return reddit_caption(info.get("subreddit"), info.get("title"))
 
 
 class Facebook(BaseSource):
@@ -39,6 +36,11 @@ class Facebook(BaseSource):
 
     def matches(self, url):
         return host_in(url, "facebook.com", "fb.watch", "fb.com")
+
+    def caption(self, output):
+        info = first_info(output)   # v1: "post by <name>" (no @) and the description
+        return build_caption(self.label, info.get("uploader") or info.get("channel"),
+                             info.get("description") or info.get("title"))
 
 
 class Erome(BaseSource):
@@ -49,4 +51,6 @@ class Erome(BaseSource):
 
     def caption(self, output):
         info = first_info(output)
-        return build_caption(self.label, info.get("user") and f"@{info['user']}", info.get("title"))
+        user = info.get("user") or info.get("uploader")
+        return build_caption(self.label, f"@{user}" if user else None,
+                             info.get("description") or info.get("title"))

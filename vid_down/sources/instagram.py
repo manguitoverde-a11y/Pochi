@@ -6,10 +6,17 @@ from pathlib import Path
 from ..core.errors import Unsupported
 from ..core.models import FetchResult, JobContext
 from ..engines import gallerydl
-from ..text.captions import INSTAGRAM, build_caption
+from ..text.captions import INSTAGRAM, INSTAGRAM_STORY, build_caption
 from .base import BaseSource, existing, first_info, host_in, items_from, path_parts
 
 _KINDS = {"p": "p", "reel": "reel", "reels": "reel", "tv": "tv"}
+
+
+def instagram_caption(user: str | None, description: str | None, story: bool) -> str:
+    """v1: posts show @user and the description; stories show only the @user."""
+    if story:
+        return build_caption(INSTAGRAM_STORY, f"@{user}" if user else None)
+    return build_caption(INSTAGRAM, f"@{user}" if user else None, description)
 
 
 class Instagram(BaseSource):
@@ -60,7 +67,5 @@ class Instagram(BaseSource):
             await ctx.ig_guard.end_request()
         info = first_info(out)
         who = info.get("username") or info.get("owner_username")
-        story = "/stories/" in url
-        label = INSTAGRAM + (" Story" if story else "")
-        caption = build_caption(label, f"@{who}" if who else None, None if story else info.get("description"))
+        caption = instagram_caption(who, info.get("description"), story="/stories/" in url)
         return FetchResult(items_from(out), caption, self.name, keys)

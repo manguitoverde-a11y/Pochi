@@ -8,7 +8,8 @@ from ..core.errors import NotFound, ToolFailed, Unsupported
 from ..core.models import FetchResult, JobContext
 from ..engines import gallerydl
 from ..text.captions import GENERIC
-from .base import BaseSource, items_from, run_with_fallback, why
+from ..text.captions import build_caption
+from .base import BaseSource, first_info, items_from, run_with_fallback, why
 
 log = logging.getLogger(__name__)
 # Unknown galleries can be huge: take at most 10 files and skip any single file over 1 GB.
@@ -20,6 +21,10 @@ class Generic(BaseSource):
 
     def matches(self, url: str) -> bool:
         return url.lower().startswith(("http://", "https://"))
+
+    def caption(self, output) -> str:
+        info = first_info(output)   # v1: "❔ <title>" and the description
+        return build_caption(self.label, info.get("title"), info.get("description"))
 
     async def fetch(self, url: str, workdir: Path, ctx: JobContext) -> FetchResult:
         await ctx.report("downloading")

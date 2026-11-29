@@ -1,20 +1,20 @@
-"""Captions in the v1 look, safe for Telegram MarkdownV2 (inline-code span)."""
+"""Captions with v1's exact labels and emojis, safe for Telegram MarkdownV2 (inline-code spans).
+Every dynamic field is cut to 43 characters so a caption never spills onto a third or fourth line."""
 from __future__ import annotations
 
 import re
 
+# v1 labels, verbatim
 YOUTUBE = "🔴 YouTube"
 INSTAGRAM = "📸 Instagram"
-X = "🐦 X"
-TIKTOK = "🎵 TikTok"
-REDDIT = "👽 Reddit"
-FACEBOOK = "📘 Facebook"
-EROME = "🔞 Erome"
-CHAN = "🍀 4chan"
-TWITCH = "🟣 Twitch clip"
-GENERIC = "🔗 Link"
-TRIM = "✂️ Trimmed"
-CONVERT = "🎞 Converted"
+INSTAGRAM_STORY = "📸 Instagram Story"
+X = "✖ Post from"
+TIKTOK = "📲 TikTok"
+REDDIT = "🟧 Reddit"
+FACEBOOK = "🟦 Facebook post by"
+EROME = "💗 Erome"
+TWITCH = "Twitch Clip by"
+GENERIC = "❔"
 
 MAX_CAPTION = 1024
 
@@ -41,3 +41,22 @@ def build_caption(icon_label: str, who: str | None = None, title: str | None = N
     if t:
         body += "\n✉: " + escape_code(t)
     return ("`" + body + "`")[:MAX_CAPTION]
+
+
+def code_span(text: str) -> str:
+    return ("`" + escape_code(text) + "`")[:MAX_CAPTION]
+
+
+def reddit_caption(subreddit: str | None, title: str | None) -> str:
+    """v1: `🟧 Reddit | sub` and `✉ title` as two separate spans."""
+    first = REDDIT + (f" | {clip(subreddit)}" if clip(subreddit) else "")
+    t = clip(title)
+    return code_span(first) + (f"\n{code_span('✉ ' + t)}" if t else "")
+
+
+def chan_caption(filename: str, board: str | None) -> str:
+    """v1: `<file name, 35 chars> \n✉:From /board/`."""
+    text = f"{filename[:35]} "
+    if board:
+        text += f"\n✉:From /{board}/"
+    return code_span(text)

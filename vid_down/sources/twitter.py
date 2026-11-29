@@ -59,8 +59,11 @@ class Twitter(BaseSource):
             return finish("yt-dlp", res, outdir)
 
         out = await run_with_fallback(ctx, primary, fallback)
-        info = first_info(out)
+        return FetchResult(items_from(out), self.caption(out), self.name)
+
+    def caption(self, output: EngineOutput) -> str:
+        info = first_info(output)
         author = info.get("author") if isinstance(info.get("author"), dict) else {}
         who = author.get("name") or info.get("uploader_id") or info.get("uploader")
         title = info.get("content") or info.get("description") or info.get("title")
-        return FetchResult(items_from(out), build_caption(X, f"@{who}" if who else None, title), self.name)
+        return build_caption(X, f"@{who}" if who else None, title)
