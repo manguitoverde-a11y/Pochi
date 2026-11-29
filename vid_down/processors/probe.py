@@ -18,6 +18,9 @@ class ProbeInfo:
     height: int | None
     size: int
     format_name: str
+    channels: int | None = None      # audio channels
+    abitrate: int | None = None      # audio bits per second, when the container reports it
+    pix_fmt: str | None = None       # e.g. yuv420p; WhatsApp only plays 8-bit 4:2:0
 
 
 async def probe(runner: Runner, path: Path, *, timeout: float) -> ProbeInfo:
@@ -42,4 +45,12 @@ async def probe(runner: Runner, path: Path, *, timeout: float) -> ProbeInfo:
     size = int(fmt.get("size") or (Path(path).stat().st_size if Path(path).exists() else 0))
     return ProbeInfo(vcodec=(v or {}).get("codec_name"), acodec=(a or {}).get("codec_name"), duration=duration,
                      width=(v or {}).get("width"), height=(v or {}).get("height"), size=size,
-                     format_name=fmt.get("format_name", ""))
+                     format_name=fmt.get("format_name", ""), channels=(a or {}).get("channels"),
+                     abitrate=_int((a or {}).get("bit_rate")), pix_fmt=(v or {}).get("pix_fmt"))
+
+
+def _int(value) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None

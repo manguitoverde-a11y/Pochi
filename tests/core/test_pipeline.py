@@ -238,7 +238,7 @@ async def test_trim_job_uses_downloaded_file(env, monkeypatch):
         from vid_down.processors.probe import ProbeInfo
         return ProbeInfo("h264", "aac", 5.0, 1, 1, 1, "mp4")
 
-    async def fake_trim(ctx, path, spec, duration):
+    async def fake_trim(ctx, path, spec, duration, info=None):
         out = path.with_name("t.mp4"); out.write_bytes(b"y")
         assert (spec.start, spec.end, duration) == (1, 2, 5.0)
         return MediaItem(out, "video")

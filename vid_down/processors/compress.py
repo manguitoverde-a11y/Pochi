@@ -36,13 +36,14 @@ def plan_compress(duration: float | None, limit_bytes: int, min_video_kbps: int 
     return CompressPlan(video, audio, height)
 
 
-def compress_args(src: Path, plan: CompressPlan) -> list[str]:
+def compress_args(src: Path, plan: CompressPlan, audio_filter: str | None = None) -> list[str]:
     v = plan.video_kbps
     return ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
             "-c:v", "libx264", "-preset", "veryfast", "-b:v", f"{v}k", "-maxrate", f"{int(v * 1.5)}k",
             "-bufsize", f"{v * 2}k", "-pix_fmt", "yuv420p",
             "-vf", f"scale=-2:'trunc(min(ih,{plan.height})/2)*2'",
-            "-c:a", "aac", "-b:a", f"{plan.audio_kbps}k", "-ac", "2", "-movflags", "+faststart"]
+            "-c:a", "aac", "-b:a", f"{plan.audio_kbps}k", "-ac", "2",
+            *(["-af", audio_filter] if audio_filter else []), "-movflags", "+faststart"]
 
 
 async def compress_to_fit(ctx: JobContext, src: Path, info: ProbeInfo) -> MediaItem:
@@ -50,12 +51,15 @@ async def compress_to_fit(ctx: JobContext, src: Path, info: ProbeInfo) -> MediaI
 
     limit = ctx.settings.max_upload_bytes
     plan = plan_compress(info.duration, limit, ctx.settings.compress_min_video_kbps)
+    from .audio import check_balance
+    audio_filter = await check_balance(ctx, src, info) if info.acodec else None
     await ctx.report("compressing")
     out = src.with_name(src.stem + ".small.mp4")
     for attempt in (1, 2):
         log.info("Compressing %s (%.0f s) to %d kbps video / %dp, attempt %d",
                  src.name, info.duration or 0, plan.video_kbps, plan.height, attempt)
-        await run_ffmpeg(ctx, compress_args(src, plan), out, reencode_timeout(ctx, info.duration), "compress")
+        await run_ffmpeg(ctx, compress_args(src, plan, audio_filter), out, reencode_timeout(ctx, info.duration),
+                         "compress")
         size = out.stat().st_size
         if size <= limit:
             log.info("Compressed %s → %.1f MB", src.name, size / 1e6)

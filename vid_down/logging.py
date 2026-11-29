@@ -21,7 +21,7 @@ class RedactingFilter(logging.Filter):
         super().__init__()
         vals = set()
         for s in secrets:
-            if s:
+            if s and len(s) >= 6:   # a tiny "secret" would shred ordinary words in every line
                 vals.add(s)
                 vals.add(quote(s, safe=""))
         self._secrets = sorted(vals, key=len, reverse=True)

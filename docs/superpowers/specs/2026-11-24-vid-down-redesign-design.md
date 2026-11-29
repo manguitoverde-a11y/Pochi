@@ -15,6 +15,13 @@
 > (scaled down to 1080/720/480/360p as needed, one retry if it overshoots). Below 150 kbps of video it
 > is refused as too long. Downloads are capped at 1 GB. The tmpfs grows to 2 GB to hold a 1 GB download
 > plus its output.
+>
+> **Amendment 2026-11-29 (owner decision):** v1's remux rules are restored for WhatsApp compatibility.
+> Audio is re-encoded to AAC 128k stereo when it isn't AAC, isn't 2 channels, is over 128 kbps, or has
+> an unknown bitrate. Mono is copied to both sides. Stereo with sound on only one side (one channel
+> under -60 dB while the other is 30 dB louder, measured over the first 5 minutes) has the loud side
+> copied to both. Real stereo is kept (unlike v1, which mixed all stereo down). H.264 that isn't 8-bit
+> 4:2:0 is re-encoded. This applies to downloads, /trim, /convert and compression.
 
 ## 1. Intent
 

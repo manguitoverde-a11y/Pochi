@@ -36,3 +36,9 @@ def test_job_id_prefixes_message():
 
 def test_color_formatter_falls_back_without_colorlog():
     assert isinstance(make_formatter(color=True), logging.Formatter)
+
+
+def test_tiny_secrets_are_ignored():
+    rec = logging.LogRecord("t", logging.INFO, __file__, 12, "Remux check", (), None)
+    RedactingFilter(["x", ""]).filter(rec)
+    assert rec.getMessage() == "Remux check"

@@ -11,7 +11,7 @@ from vid_down.core.models import MediaItem
 from vid_down.engines.runner import SubprocessRunner
 from vid_down.processors.convert import convert
 from vid_down.processors.probe import ProbeInfo, probe
-from vid_down.processors.telegram_ready import make_telegram_ready, plan_ready
+from vid_down.processors.telegram_ready import make_telegram_ready
 from vid_down.processors.trim import TrimSpec, parse_trim, trim
 from vid_down.storage.db import Database
 
@@ -34,19 +34,6 @@ def test_parse_trim_errors(text, msg):
     with pytest.raises(ValueError) as e:
         parse_trim(text)
     assert str(e.value) == msg
-
-
-def pi(v, a, fmt="mov,mp4,m4a,3gp,3g2,mj2"):
-    return ProbeInfo(vcodec=v, acodec=a, duration=3.0, width=10, height=10, size=1, format_name=fmt)
-
-
-def test_plan_ready():
-    assert plan_ready(pi("h264", "aac"), Path("a.mp4")) == "faststart"
-    assert plan_ready(pi("h264", None), Path("a.mp4")) == "faststart"
-    assert plan_ready(pi("h264", "opus", "matroska,webm"), Path("a.webm")) == "audio_only_reencode"
-    assert plan_ready(pi("vp9", "opus", "matroska,webm"), Path("a.webm")) == "reencode"
-    assert plan_ready(pi("hevc", "aac"), Path("a.mp4")) == "reencode"
-    assert plan_ready(pi(None, "aac"), Path("a.m4a")) == "as_is"
 
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"),

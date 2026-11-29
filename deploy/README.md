@@ -9,6 +9,8 @@ The bot uses Telegram's regular Bot API, so Telegram's bot limits apply:
 - **20 MB**: the largest video you can `/trim` or `/convert`. Bots can't download bigger files from Telegram.
 - **10 MB**: photos over this are sent as files instead of photos.
 
+Every video is remuxed so it plays in Telegram **and WhatsApp**: MP4 with faststart, H.264 in 8-bit 4:2:0 (other codecs and 10-bit/4:4:4 are re-encoded), and AAC stereo at 128 kbps or less. Mono audio is copied to both sides. Stereo whose sound is only on one side gets that side copied to both. Real stereo is kept. The log shows a `Remux check` line with the decision for each file.
+
 ## 1. System packages
 
 ```bash
@@ -86,6 +88,7 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 - [ ] A 3-hour video → "That video is too long to fit in 50 MB, even compressed."
 - [ ] `/trim 0:05-0:15` in a video's caption. `/trim exact 0:05-0:15` as a reply to a video. `/trim 0:15-0:05` gives the end-time error. `/trim` replying to a text message gives "Reply to a video…". `/trim` on a video over 20 MB gives "That file is over 20 MB…".
 - [ ] `/convert` on a .webm or .mkv under 20 MB → playable MP4.
+- [ ] A video with sound on only one side → arrives with sound on both sides (check with headphones), and the log says "left/right copied to both sides". Forward one result to WhatsApp and check it plays.
 - [ ] `/cookies` with the Instagram, X and Reddit files → ✅ replies, and the message is deleted.
 - [ ] Forced Instagram cooldown: set `VID_DOWN_IG_DAILY_BUDGET=1`, restart, send two Instagram links → the second says "Instagram is cooling down…". `/status` shows the limit. Set it back to 40.
 - [ ] `systemctl --user restart vid-down` while a download runs → the job reruns after restart and arrives.

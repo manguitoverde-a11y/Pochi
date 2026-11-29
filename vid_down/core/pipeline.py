@@ -182,7 +182,7 @@ class Pipeline:
         if job.kind == "trim":
             info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
             p = job.payload
-            item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration)
+            item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration, info=info)
             caption = build_caption(TRIM)
         else:
             item = await convert(ctx, src)

@@ -7,8 +7,9 @@ from pathlib import Path
 
 from ..core.errors import InvalidInput
 from ..core.models import JobContext, MediaItem
-from .probe import ProbeInfo
-from .telegram_ready import AAC, X264, fit, reencode_timeout, run_ffmpeg
+from .audio import plan_audio
+from .probe import ProbeInfo, probe
+from .telegram_ready import X264, fit, reencode_timeout, run_ffmpeg, video_plan
 
 USAGE = "Use /trim start-end, e.g. /trim 0:10-0:45"
 ORDER = "The end time must be after the start time."
@@ -51,7 +52,10 @@ def fmt_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
 
 
-async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | None) -> MediaItem:
+async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | None,
+               info: ProbeInfo | None = None) -> MediaItem:
+    if info is None:
+        info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
     end = spec.end
     if duration is not None:
         if spec.start >= duration:
@@ -59,12 +63,13 @@ async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | Non
         end = min(end, duration)
     length = end - spec.start
     out = src.with_name(f"{src.stem}.trim{'x' if spec.exact else ''}.mp4")
-    if spec.exact:
+    audio = (await plan_audio(ctx, src, info)).args()
+    if spec.exact or video_plan(info) == "reencode":
         args = ["-i", str(src), "-ss", f"{spec.start:.3f}", "-t", f"{length:.3f}", "-map", "0:v:0", "-map",
-                "0:a:0?", *X264, *AAC, "-movflags", "+faststart"]
+                "0:a:0?", *X264, *audio, "-movflags", "+faststart"]
         await run_ffmpeg(ctx, args, out, reencode_timeout(ctx, length), "reencode")
     else:
         args = ["-ss", f"{spec.start:.3f}", "-i", str(src), "-t", f"{length:.3f}", "-map", "0:v:0", "-map",
-                "0:a:0?", "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"]
+                "0:a:0?", "-c:v", "copy", *audio, "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"]
         await run_ffmpeg(ctx, args, out, ctx.settings.timeout_remux_s, "remux")
     return await fit(ctx, out, ProbeInfo("h264", "aac", length, None, None, out.stat().st_size, "mp4"))

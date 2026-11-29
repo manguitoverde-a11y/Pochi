@@ -1,34 +1,26 @@
-"""Make videos play inline in Telegram: MP4 + faststart; re-encode only when codecs need it."""
+"""Make videos play in Telegram and WhatsApp: MP4 + faststart, H.264 8-bit, AAC stereo ≤128 kbps."""
 from __future__ import annotations
 
 from pathlib import Path
+import logging
 from typing import Literal
 
 from ..core.errors import ToolFailed, TooLarge
 from ..core.models import JobContext, MediaItem
+from .audio import plan_audio
 from .probe import ProbeInfo, probe
 
-Plan = Literal["as_is", "faststart", "audio_only_reencode", "reencode"]
+log = logging.getLogger(__name__)
 
 X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
         "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
-AAC = ["-c:a", "aac", "-b:a", "160k"]
+AAC = ["-c:a", "aac", "-b:a", "128k", "-ac", "2"]
+PLAYABLE_PIX_FMTS = (None, "yuv420p", "yuvj420p")
 
 
-def plan_ready(info: ProbeInfo, path: Path) -> Plan:
-    if not info.vcodec:
-        return "as_is"
-    if info.vcodec == "h264":
-        return "faststart" if info.acodec in (None, "aac") else "audio_only_reencode"
-    return "reencode"
-
-
-def codec_args(plan: Plan) -> list[str]:
-    if plan == "faststart":
-        return ["-c", "copy"]
-    if plan == "audio_only_reencode":
-        return ["-c:v", "copy", *AAC]
-    return [*X264, *AAC]
+def video_plan(info: ProbeInfo) -> Literal["copy", "reencode"]:
+    """H.264 in 8-bit 4:2:0 plays everywhere (Telegram, WhatsApp); everything else is re-encoded."""
+    return "copy" if info.vcodec == "h264" and info.pix_fmt in PLAYABLE_PIX_FMTS else "reencode"
 
 
 def reencode_timeout(ctx: JobContext, duration: float | None) -> float:
@@ -43,10 +35,16 @@ async def run_ffmpeg(ctx: JobContext, args: list[str], out: Path, timeout: float
     return out
 
 
-async def transcode(ctx: JobContext, src: Path, out: Path, plan: Plan, duration: float | None) -> Path:
-    timeout = ctx.settings.timeout_remux_s if plan == "faststart" else reencode_timeout(ctx, duration)
-    args = ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?", *codec_args(plan), "-movflags", "+faststart"]
-    return await run_ffmpeg(ctx, args, out, timeout, "remux" if plan == "faststart" else "reencode")
+async def remux_for_telegram(ctx: JobContext, src: Path, out: Path, info: ProbeInfo) -> Path:
+    """The v1 'ultimate remux': MP4 + faststart, H.264 video, AAC stereo ≤128 kbps audio."""
+    vp = video_plan(info)
+    ap = await plan_audio(ctx, src, info)
+    vdesc = f"video {info.vcodec} {info.pix_fmt or ''}".rstrip() + (" → copy" if vp == "copy" else " → H.264")
+    log.info("Remux check %s: %s, %s", src.name, vdesc, ap.describe(info))
+    vargs = ["-c:v", "copy"] if vp == "copy" else X264
+    args = ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?", *vargs, *ap.args(), "-movflags", "+faststart"]
+    timeout = ctx.settings.timeout_remux_s if vp == "copy" else reencode_timeout(ctx, info.duration)
+    return await run_ffmpeg(ctx, args, out, timeout, "remux" if vp == "copy" else "reencode")
 
 
 def check_size(ctx: JobContext, path: Path) -> None:
@@ -68,13 +66,12 @@ async def make_telegram_ready(ctx: JobContext, item: MediaItem) -> MediaItem:
         check_size(ctx, item.path)
         return item
     info = await probe(ctx.runner, item.path, timeout=ctx.settings.timeout_probe_s)
-    plan = plan_ready(info, item.path)
-    if plan == "as_is":
+    if not info.vcodec:
         check_size(ctx, item.path)
         return MediaItem(item.path, "audio" if info.acodec else item.kind)
     if item.path.stat().st_size > ctx.settings.max_upload_bytes:
         return await fit(ctx, item.path, info)  # compressing also converts: skip the separate remux
     out = item.path.with_name(item.path.stem + ".tg.mp4")
-    await transcode(ctx, item.path, out, plan, info.duration)
+    await remux_for_telegram(ctx, item.path, out, info)
     item.path.unlink(missing_ok=True)
     return await fit(ctx, out, info)
