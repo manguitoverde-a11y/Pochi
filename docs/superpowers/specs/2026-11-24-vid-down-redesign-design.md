@@ -8,6 +8,13 @@
 > size is known to exceed 50 MB. The tmpfs is 1 GB. `api_id`/`api_hash`, the `telegram-bot-api` service
 > and the `logOut` cutover step are gone. Where §3, §5, §6, §10, §11 and §15 say "local Bot API server"
 > or "2 GB", read this amendment instead.
+>
+> **Amendment 2026-11-28 (later, owner decision):** over-50 MB videos are no longer refused outright.
+> yt-dlp first selects the best format whose (approximate) size fits 50 MB. If none fits, or the source
+> only has one file, the video is compressed with libx264 to a bitrate computed from its duration
+> (scaled down to 1080/720/480/360p as needed, one retry if it overshoots). Below 150 kbps of video it
+> is refused as too long. Downloads are capped at 1 GB. The tmpfs grows to 2 GB to hold a 1 GB download
+> plus its output.
 
 ## 1. Intent
 

@@ -55,6 +55,14 @@ def check_size(ctx: JobContext, path: Path) -> None:
         raise TooLarge(size)
 
 
+async def fit(ctx: JobContext, path: Path, info: ProbeInfo) -> MediaItem:
+    """A finished MP4 video: send it, or compress it first if it's over Telegram's limit."""
+    if path.stat().st_size > ctx.settings.max_upload_bytes:
+        from .compress import compress_to_fit
+        return await compress_to_fit(ctx, path, info)
+    return MediaItem(path, "video")
+
+
 async def make_telegram_ready(ctx: JobContext, item: MediaItem) -> MediaItem:
     if item.kind != "video":
         check_size(ctx, item.path)
@@ -64,8 +72,9 @@ async def make_telegram_ready(ctx: JobContext, item: MediaItem) -> MediaItem:
     if plan == "as_is":
         check_size(ctx, item.path)
         return MediaItem(item.path, "audio" if info.acodec else item.kind)
+    if item.path.stat().st_size > ctx.settings.max_upload_bytes:
+        return await fit(ctx, item.path, info)  # compressing also converts: skip the separate remux
     out = item.path.with_name(item.path.stem + ".tg.mp4")
     await transcode(ctx, item.path, out, plan, info.duration)
     item.path.unlink(missing_ok=True)
-    check_size(ctx, out)
-    return MediaItem(out, "video")
+    return await fit(ctx, out, info)

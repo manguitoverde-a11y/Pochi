@@ -4,7 +4,8 @@ Commands assume the user is `pi` with home `/home/pi`. Swap in your own username
 
 The bot uses Telegram's regular Bot API, so Telegram's bot limits apply:
 
-- **50 MB**: the largest file the bot can send. Anything bigger gets "That file is over 50 MB, which is Telegram's limit for bots." Nothing is compressed to fit.
+- **50 MB**: the largest file the bot can send. For bigger videos, yt-dlp first picks the best quality that fits (e.g. 720p instead of 1080p). If no version fits, or the site only offers one file (Instagram, Erome, 4chan), ffmpeg compresses the video to fit. That can take several minutes on the Pi. Very long videos that would come out unwatchable get "That video is too long to fit in 50 MB, even compressed."
+- **1 GB**: the most the bot will download from a site. Bigger videos are refused.
 - **20 MB**: the largest video you can `/trim` or `/convert`. Bots can't download bigger files from Telegram.
 - **10 MB**: photos over this are sent as files instead of photos.
 
@@ -23,7 +24,7 @@ sudo apt install -y ffmpeg python3-venv git
 cat ~/vid-down/deploy/fstab.line          # fix uid/gid with: id -u; id -g
 sudoedit /etc/fstab                       # paste the tmpfs line
 sudo mkdir -p /mnt/vid-down-ram && sudo mount /mnt/vid-down-ram
-df -h /mnt/vid-down-ram                   # shows 1.0G
+df -h /mnt/vid-down-ram                   # shows 2.0G
 ```
 
 If the tmpfs is missing, the bot still runs and uses the overflow folder on the SD card.
@@ -79,7 +80,9 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 - [ ] One link per site: YouTube video, YouTube Short, Instagram post, reel, carousel (>1 photo), story, `/share/` link, X post with video, X post with 4 photos, TikTok, Reddit video, Reddit gallery, Facebook / `fb.watch`, Erome album, `i.4cdn.org` webm, Twitch clip. A Twitch channel link → "I can't download from this link."
 - [ ] One message with two links → two "Queued" messages, both delivered.
 - [ ] The same link again → arrives instantly (cache) with no new download in the logs.
-- [ ] A long YouTube video (over 50 MB at 1080p) → "That file is over 50 MB…", with no long download first.
+- [ ] A 10–20 minute YouTube video (over 50 MB at 1080p) arrives at a lower quality, with no "Compressing" step.
+- [ ] A long Instagram reel or X video over 50 MB shows "🗜 Compressing…" and arrives under 50 MB.
+- [ ] A 3-hour video → "That video is too long to fit in 50 MB, even compressed."
 - [ ] `/trim 0:05-0:15` in a video's caption. `/trim exact 0:05-0:15` as a reply to a video. `/trim 0:15-0:05` gives the end-time error. `/trim` replying to a text message gives "Reply to a video…". `/trim` on a video over 20 MB gives "That file is over 20 MB…".
 - [ ] `/convert` on a .webm or .mkv under 20 MB → playable MP4.
 - [ ] `/cookies` with the Instagram file, then with the X file → ✅ replies, and the message is deleted.

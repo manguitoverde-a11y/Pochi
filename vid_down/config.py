@@ -27,6 +27,8 @@ class Settings:
     ram_margin_bytes: int = 256 * 1024 * 1024
     max_upload_bytes: int = 50 * 1024 * 1024     # Telegram cloud Bot API: bots send files up to 50 MB
     max_download_bytes: int = 20 * 1024 * 1024   # ...and download (for /trim, /convert) up to 20 MB
+    max_fetch_bytes: int = 1024 * 1024 * 1024    # never download more than 1 GB from a site
+    compress_min_video_kbps: int = 150           # below this a compressed video is unwatchable: refuse instead
     ig_min_gap_s: float = 60.0
     ig_max_gap_s: float = 180.0
     ig_daily_budget: int = 40

@@ -6,7 +6,7 @@ from pathlib import Path
 from ..core.errors import InvalidInput
 from ..core.models import JobContext, MediaItem
 from .probe import probe
-from .telegram_ready import check_size, plan_ready, transcode
+from .telegram_ready import fit, plan_ready, transcode
 
 
 async def convert(ctx: JobContext, src: Path) -> MediaItem:
@@ -16,5 +16,4 @@ async def convert(ctx: JobContext, src: Path) -> MediaItem:
     plan = plan_ready(info, src)
     out = src.with_name(src.stem + ".converted.mp4")
     await transcode(ctx, src, out, plan, info.duration)
-    check_size(ctx, out)
-    return MediaItem(out, "video")
+    return await fit(ctx, out, info)

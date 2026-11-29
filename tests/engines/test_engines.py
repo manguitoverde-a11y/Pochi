@@ -117,6 +117,14 @@ def test_ytdlp_max_filesize(tmp_path):
     assert cmd[cmd.index("--max-filesize") + 1] == "52428800"
 
 
+def test_ytdlp_prefers_a_version_that_fits(tmp_path):
+    cmd = ytdlp.build_command("https://youtu.be/a", tmp_path, fit_bytes=50 * 1024 * 1024)
+    fmt = cmd[cmd.index("-f") + 1]
+    assert fmt.startswith("bv*[filesize<?") and fmt.endswith("/bv*+ba/b")
+    assert "b[filesize<?" in fmt
+    assert "-f" not in ytdlp.build_command("u", tmp_path)
+
+
 @pytest.mark.anyio
 async def test_ytdlp_skipped_for_size_is_too_large(tmp_path):
     fake = FakeRunner().add(tool("yt-dlp"), RunResult(

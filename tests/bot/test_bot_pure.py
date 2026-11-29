@@ -29,6 +29,7 @@ def test_queued_text():
 def test_stage_text():
     assert stage_text("downloading") == "⬇️ Downloading…"
     assert stage_text("processing") == "⚙️ Processing…" and stage_text("sending") == "📤 Sending…"
+    assert stage_text("compressing") == "🗜 Compressing to fit Telegram's 50 MB limit (this can take a while)…"
 
 
 def snap(ig):

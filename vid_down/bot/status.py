@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from ..core.models import Job
 from ..guards.instagram import IgStatus
 
-STAGES = {"downloading": "⬇️ Downloading…", "processing": "⚙️ Processing…", "sending": "📤 Sending…"}
+STAGES = {"downloading": "⬇️ Downloading…", "processing": "⚙️ Processing…", "sending": "📤 Sending…",
+          "compressing": "🗜 Compressing to fit Telegram's 50 MB limit (this can take a while)…"}
 
 
 def _mins(seconds: float) -> int:

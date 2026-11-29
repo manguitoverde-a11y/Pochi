@@ -22,7 +22,7 @@ def test_units():
     assert "Restart=on-failure" in unit and "telegram-bot-api" not in unit
     assert not (DEPLOY / "telegram-bot-api.service").exists()
     assert "OnCalendar=" in (DEPLOY / "vid-down-update.timer").read_text()
-    assert "size=1G" in (DEPLOY / "fstab.line").read_text()
+    assert "size=2G" in (DEPLOY / "fstab.line").read_text()
 
 
 def test_readme_covers_cutover_and_smoke():

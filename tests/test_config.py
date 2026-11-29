@@ -15,6 +15,7 @@ def test_load_settings_minimal():
     assert s.x_cookies.name == "x.cookies.txt"
     assert s.max_upload_bytes == 50 * 1024 * 1024
     assert s.max_download_bytes == 20 * 1024 * 1024
+    assert s.max_fetch_bytes == 1024 * 1024 * 1024
     assert not hasattr(s, "api_hash") and not hasattr(s, "api_base_url")
 
 

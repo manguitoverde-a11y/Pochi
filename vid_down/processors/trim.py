@@ -7,7 +7,8 @@ from pathlib import Path
 
 from ..core.errors import InvalidInput
 from ..core.models import JobContext, MediaItem
-from .telegram_ready import AAC, X264, check_size, reencode_timeout, run_ffmpeg
+from .probe import ProbeInfo
+from .telegram_ready import AAC, X264, fit, reencode_timeout, run_ffmpeg
 
 USAGE = "Use /trim start-end, e.g. /trim 0:10-0:45"
 ORDER = "The end time must be after the start time."
@@ -66,5 +67,4 @@ async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | Non
         args = ["-ss", f"{spec.start:.3f}", "-i", str(src), "-t", f"{length:.3f}", "-map", "0:v:0", "-map",
                 "0:a:0?", "-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"]
         await run_ffmpeg(ctx, args, out, ctx.settings.timeout_remux_s, "remux")
-    check_size(ctx, out)
-    return MediaItem(out, "video")
+    return await fit(ctx, out, ProbeInfo("h264", "aac", length, None, None, out.stat().st_size, "mp4"))

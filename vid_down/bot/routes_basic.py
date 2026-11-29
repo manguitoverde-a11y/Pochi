@@ -16,7 +16,8 @@ HELP = (
     "• /trim exact 0:10-0:45 — frame-accurate cut (slower)\n"
     "• /convert — turn any video into a normal MP4\n"
     "Put the command in the video's caption, or reply to the video with it (videos up to 20 MB).\n\n"
-    "Telegram lets bots send files up to 50 MB, so bigger videos can't be sent.\n\n"
+    "Telegram lets bots send files up to 50 MB. For bigger videos I pick a smaller quality, "
+    "or compress them if I have to (that can take a few minutes).\n\n"
     "/status — queue and Instagram status"
 )
 
