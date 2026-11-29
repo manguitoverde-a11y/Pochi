@@ -114,6 +114,10 @@ class BaseSource:
         title = info.get("title") or info.get("description")
         return build_caption(self.label, f"@{who}" if who else None, title)
 
+    def caption_for(self, output: EngineOutput, url: str) -> str:
+        """Hook for sources that also need the link to build their caption."""
+        return self.caption(output)
+
     def _call(self, engine: str, ctx: JobContext, url: str) -> EngineCall:
         cookies = existing(ctx.settings.cookie_path(self.cookie_site)) if self.cookie_site else None
         if engine == "yt-dlp":
@@ -126,7 +130,7 @@ class BaseSource:
         await ctx.report("downloading")
         fb = self._call(self.fallback, ctx, url) if self.fallback else None
         out = await run_with_fallback(ctx, self._call(self.engine, ctx, url), fb)
-        return FetchResult(items_from(out), self.caption(out), self.name)
+        return FetchResult(items_from(out), self.caption_for(out, url), self.name)
 
 
 __all__ = ["BaseSource", "run_with_fallback", "items_from", "host_in", "path_parts", "finish", "existing"]

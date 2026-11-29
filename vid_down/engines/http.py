@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import http.cookiejar
+import json
 import socket
 import urllib.error
 import urllib.request
@@ -74,3 +75,17 @@ class HttpClient:
     async def final_url(self, url: str, *, headers: Mapping[str, str] | None = None,
                         cookie_file: Path | None = None, timeout: float = 20) -> str:
         return await asyncio.to_thread(self._final_url_sync, url, headers, cookie_file, timeout)
+
+    def _get_json_sync(self, url, headers, timeout):
+        try:
+            with self._opener().open(self._request(url, headers), timeout=timeout) as resp:
+                return json.loads(resp.read(5 * 1024 * 1024).decode("utf-8", errors="replace"))
+        except urllib.error.HTTPError as e:
+            raise ToolFailed("http", f"HTTP {e.code}") from None
+        except (socket.timeout, TimeoutError):
+            raise TimedOut("api") from None
+        except (urllib.error.URLError, ValueError) as e:
+            raise ToolFailed("http", str(e)) from None
+
+    async def get_json(self, url: str, *, timeout: float = 10, headers: Mapping[str, str] | None = None):
+        return await asyncio.to_thread(self._get_json_sync, url, headers, timeout)

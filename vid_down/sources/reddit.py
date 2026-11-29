@@ -1,3 +1,3 @@
-from .simple import Reddit
+from .simple import Reddit, subreddit_of
 
-__all__ = ["Reddit"]
+__all__ = ["Reddit", "subreddit_of"]

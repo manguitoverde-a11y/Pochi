@@ -54,9 +54,11 @@ def reddit_caption(subreddit: str | None, title: str | None) -> str:
     return code_span(first) + (f"\n{code_span('✉ ' + t)}" if t else "")
 
 
-def chan_caption(filename: str, board: str | None) -> str:
-    """v1: `<file name, 35 chars> \n✉:From /board/`."""
+def chan_caption(filename: str, board: str | None, thread: str | None = None) -> str:
+    """v1: `<original file name, 35 chars> \n✉:From <board> - <thread title>`."""
     text = f"{filename[:35]} "
     if board:
-        text += f"\n✉:From /{board}/"
+        text += f"\n✉:From {board}"
+        if clip(thread):
+            text += f" - {clip(thread)}"
     return code_span(text)

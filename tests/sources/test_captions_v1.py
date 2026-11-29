@@ -47,7 +47,8 @@ def test_instagram_variants_like_v1():
 
 
 def test_chan_like_v1_with_filename_and_board():
-    assert chan_caption("1700000000000.webm", "wsg") == "`1700000000000.webm \n✉:From /wsg/`"
+    assert chan_caption("1700000000000.webm", "wsg") == "`1700000000000.webm \n✉:From wsg`"
+    assert chan_caption("a.webm", "wsg", "YLYL") == "`a.webm \n✉:From wsg - YLYL`"
     assert chan_caption("x" * 60 + ".webm", "gif").startswith("`" + "x" * 35 + " \n")
 
 

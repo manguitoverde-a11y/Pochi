@@ -67,3 +67,10 @@ def test_logs_never_contain_full_links():
     RedactingFilter([]).filter(rec)
     out = make_formatter().format(rec)
     assert "comments" not in out and "https://www.reddit.com/…" in out
+
+
+def test_cache_key_changes_with_caption_version(monkeypatch):
+    from vid_down.text import privacy
+    before = privacy.cache_key(URL)
+    monkeypatch.setattr(privacy, "CACHE_VERSION", privacy.CACHE_VERSION + 1)
+    assert privacy.cache_key(URL) != before
