@@ -70,6 +70,9 @@ class Api:
         self.calls.append(("send", text, reply_to))
         return 1
 
+    async def send_chat_action(self, chat_id, action):
+        pass
+
 
 @pytest.mark.anyio
 async def test_status_reporter_edits_then_deletes_or_replaces():
@@ -84,3 +87,65 @@ async def test_status_reporter_edits_then_deletes_or_replaces():
     await r.failed(j3, "nope")
     assert api.calls == [("edit", 50, "⬇️ Downloading…"), ("delete", 50), ("edit", 51, "❌ nope"),
                          ("send", "❌ nope", 9)]
+
+
+class ActionApi(Api):
+    def __init__(self):
+        super().__init__()
+        self.actions = []
+
+    async def send_chat_action(self, chat_id, action):
+        self.actions.append(action)
+
+
+@pytest.mark.anyio
+async def test_presence_shows_v1_actions_and_keeps_them_alive():
+    import asyncio
+    api = ActionApi()
+    r = ChatStatusReporter(api, action_interval=0.05)
+    j = Job(id="P", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
+    await r.stage(j, "downloading")
+    await asyncio.sleep(0.18)
+    assert api.actions.count("record_video_note") >= 3          # refreshed, not sent once
+    await r.stage(j, "sending")
+    await asyncio.sleep(0.08)
+    assert api.actions[-1] == "upload_video"
+    await r.done(j)
+    n = len(api.actions)
+    await asyncio.sleep(0.12)
+    assert len(api.actions) == n                                 # stops when the job ends
+
+
+@pytest.mark.anyio
+async def test_presence_stops_on_failure_and_on_stop():
+    import asyncio
+    api = ActionApi()
+    r = ChatStatusReporter(api, action_interval=0.05)
+    j = Job(id="Q", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
+    await r.stage(j, "processing")
+    await r.failed(j, "nope")
+    n = len(api.actions)
+    await asyncio.sleep(0.12)
+    assert len(api.actions) == n
+    await r.stage(j, "compressing")
+    await r.stop(j)
+    n = len(api.actions)
+    await asyncio.sleep(0.12)
+    assert len(api.actions) == n
+
+
+@pytest.mark.anyio
+async def test_presence_survives_api_errors():
+    import asyncio
+
+    class Flaky(ActionApi):
+        async def send_chat_action(self, chat_id, action):
+            self.actions.append(action)
+            raise RuntimeError("network")
+    api = Flaky()
+    r = ChatStatusReporter(api, action_interval=0.05)
+    j = Job(id="R", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
+    await r.stage(j, "downloading")
+    await asyncio.sleep(0.15)
+    await r.done(j)
+    assert len(api.actions) >= 2

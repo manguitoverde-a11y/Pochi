@@ -114,6 +114,9 @@ class Pipeline:
             await self._record_error(job, stage["name"], e, "")
             await self._safe(self.d.status.failed(job, err_text))
         finally:
+            stop = getattr(self.d.status, "stop", None)   # end the chat action even on shutdown
+            if stop is not None:
+                await self._safe(stop(job))
             if not cancelled:
                 await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
                 await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))

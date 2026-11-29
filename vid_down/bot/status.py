@@ -1,12 +1,22 @@
 """Status message texts and the reporter that edits one message per job (works on TelegramApi)."""
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 import math
 import time
 from dataclasses import dataclass, field
 
 from ..core.models import Job
 from ..guards.instagram import IgStatus
+
+log = logging.getLogger(__name__)
+
+# v1's "rich presence": the chat header shows what the bot is doing.
+ACTIONS = {"downloading": "record_video_note", "processing": "record_video_note",
+           "compressing": "record_video_note", "sending": "upload_video"}
+ACTION_INTERVAL_S = 4.0   # Telegram clears a chat action after ~5 s, so keep refreshing it
 
 STAGES = {"downloading": "⬇️ Downloading…", "processing": "⚙️ Processing…", "sending": "📤 Sending…",
           "compressing": "🗜 Compressing to fit Telegram's 50 MB limit (this can take a while)…"}
@@ -71,20 +81,54 @@ def format_status(s: StatusSnapshot, is_admin: bool) -> str:
 
 
 class ChatStatusReporter:
-    """Edits the job's status message through stages; deletes it on success; shows the error on failure."""
+    """Edits the job's status message through stages; deletes it on success; shows the error on failure.
+    While a job runs it also keeps a chat action (rich presence) visible: recording → uploading video."""
 
-    def __init__(self, api):
+    def __init__(self, api, action_interval: float = ACTION_INTERVAL_S):
         self.api = api
+        self.interval = action_interval
+        self._action: dict[str, str] = {}
+        self._tasks: dict[str, asyncio.Task] = {}
+
+    async def _presence(self, job: Job) -> None:
+        while job.id in self._action:
+            try:
+                await self.api.send_chat_action(job.chat_id, self._action[job.id])
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.debug("chat action failed (ignored)")
+            await asyncio.sleep(self.interval)
+
+    def _set_action(self, job: Job, stage: str) -> None:
+        action = ACTIONS.get(stage)
+        if action is None:
+            return
+        self._action[job.id] = action
+        task = self._tasks.get(job.id)
+        if task is None or task.done():
+            self._tasks[job.id] = asyncio.create_task(self._presence(job), name=f"presence-{job.id}")
+
+    async def stop(self, job: Job) -> None:
+        self._action.pop(job.id, None)
+        task = self._tasks.pop(job.id, None)
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
 
     async def stage(self, job: Job, stage: str) -> None:
+        self._set_action(job, stage)
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage))
 
     async def done(self, job: Job) -> None:
+        await self.stop(job)
         if job.status_message_id:
             await self.api.delete(job.chat_id, job.status_message_id)
 
     async def failed(self, job: Job, text: str) -> None:
+        await self.stop(job)
         msg = f"❌ {text}"
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, msg)

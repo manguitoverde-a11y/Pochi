@@ -293,3 +293,22 @@ async def test_each_step_is_logged_with_sizes(env, caplog):
     for needle in ("Job started: link from user 5 (youtube) https://y/1", "Downloaded 1 file",
                    "Uploading 1 file", "Uploaded in", "Job done in"):
         assert needle in text, needle
+
+
+async def test_pipeline_stops_presence_even_on_shutdown(env):
+    deps, src, tmp = env
+    stopped = []
+
+    async def stop(job):
+        stopped.append(job.id)
+    deps.status.stop = stop
+    src.behaviour = ["sleep"]
+    job = link()
+    await deps.queue.enqueue(job)
+    claimed = await deps.queue.claim_next(lambda j: asyncio.sleep(0, True))
+    task = asyncio.create_task(Pipeline(deps).run(claimed))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert stopped == ["ABC123"]

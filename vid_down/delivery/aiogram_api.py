@@ -134,6 +134,12 @@ class AiogramApi:
         except TelegramAPIError as e:
             raise translate(e) from None
 
+    async def send_chat_action(self, chat_id: int, action: str) -> None:
+        try:
+            await self.bot.send_chat_action(chat_id, action=action)
+        except TelegramAPIError:
+            log.debug("chat action %s failed", action)
+
     async def delete(self, chat_id: int, message_id: int) -> None:
         try:
             await self.bot.delete_message(chat_id, message_id)

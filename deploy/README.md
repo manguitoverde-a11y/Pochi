@@ -93,6 +93,7 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 - [ ] Forced Instagram cooldown: set `VID_DOWN_IG_DAILY_BUDGET=1`, restart, send two Instagram links → the second says "Instagram is cooling down…". `/status` shows the limit. Set it back to 40.
 - [ ] `systemctl --user restart vid-down` while a download runs → the job reruns after restart and arrives.
 - [ ] The bot keeps replying to `/status` while a download runs.
+- [ ] While a job runs, the chat header shows "recording video…" (downloading/processing) and then "sending video…" (uploading), for the whole job.
 
 ## 7. Where things live
 
