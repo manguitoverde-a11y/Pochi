@@ -91,6 +91,12 @@ class FakeNotifier:
         self.msgs.append(text)
 
 
+async def fake_resolve(host):
+    if host in ("192.168.1.1",):
+        return [host]
+    return ["93.184.216.34"]   # every test host looks public
+
+
 @pytest.fixture
 async def env(tmp_path):
     db = await Database.open(tmp_path / "p.db")
@@ -102,7 +108,8 @@ async def env(tmp_path):
     deps = Deps(db=db, queue=JobQueue(db, clock), router=Router([src]), runner=SubprocessRunner(), http=None,
                 ig_guard=InstagramGuard(db, sessions, s, clock=clock), sessions=sessions, api=FakeApi(),
                 status=FakeStatus(), notifier=FakeNotifier(),
-                scratch=Scratch(s.ram_scratch, s.overflow_dir, 0), settings=s, clock=clock)
+                scratch=Scratch(s.ram_scratch, s.overflow_dir, 0), settings=s, clock=clock,
+                resolve=fake_resolve)
     yield deps, src, tmp_path
     await db.close()
 
@@ -334,3 +341,24 @@ async def test_finished_jobs_leave_no_trace(env):
     src.behaviour = [NotFound("gone")]
     await run(deps, j)
     assert await deps.db.fetchall("SELECT id FROM jobs") == []
+
+
+
+async def test_local_network_link_is_refused_before_downloading(env):
+    deps, src, tmp = env
+    await run(deps, link("http://192.168.1.1/admin"))
+    assert src.calls == [] and deps.status.events[-1][1].startswith("I can't download from addresses")
+
+
+async def test_stale_cached_file_is_downloaded_again(env):
+    from vid_down.delivery.telegram import PermanentSendError
+    deps, src, tmp = env
+    await run(deps, link())                                  # caches file_id "FID"
+
+    async def broken(chat_id, f, caption):                   # new bot token: old file_ids are rejected
+        raise PermanentSendError("Bad Request: wrong file identifier/HTTP URL specified")
+    deps.api.send_cached_one = broken
+    again = link(); again.id = "AGAIN2"
+    await run(deps, again)
+    assert len(src.calls) == 2 and deps.status.events[-1] == ("done",)
+    assert await deps.db.cache_get("https://y/1") is not None   # re-cached with the fresh upload

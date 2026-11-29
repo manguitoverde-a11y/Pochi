@@ -115,6 +115,9 @@ class Database:
         await self.execute("INSERT OR REPLACE INTO cache(key, files, caption, created_at) VALUES (?,?,?,?)",
                            (cache_key(key), json.dumps(files), caption, now))
 
+    async def cache_delete(self, key: str) -> None:
+        await self.execute("DELETE FROM cache WHERE key=?", (cache_key(key),))
+
     # site state
     async def site_state_get(self, site: str) -> SiteState:
         row = await self.fetchone("SELECT * FROM site_state WHERE site=?", (site,))

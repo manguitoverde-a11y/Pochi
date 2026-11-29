@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-from ..delivery.telegram import TelegramApi, deliver, deliver_cached, SentFile
+from ..delivery.telegram import PermanentSendError, SentFile, TelegramApi, deliver, deliver_cached
 from ..engines.common import DiskFull
 from ..logging import job_id_var
 from ..processors.convert import convert
@@ -18,6 +18,7 @@ from ..processors.trim import TrimSpec, trim
 from ..text.captions import CONVERT, TRIM, build_caption
 from .errors import SessionExpired, TimedOut, ToolFailed, UserFacingError, bug_message, display
 from .models import FetchResult, Job, JobContext
+from .netguard import ensure_public, system_resolve
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +66,7 @@ class Deps:
     scratch: Any
     settings: Any
     clock: Callable[[], float] = time.time
+    resolve: Any = None   # DNS lookup used to refuse local-network links (tests inject a fake)
 
 
 class Pipeline:
@@ -156,6 +158,7 @@ class Pipeline:
 
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
         url = job.payload["url"]
+        await ensure_public(url, self.d.resolve or system_resolve)
         source = self.d.router.route(url)
         key = source.normalize(url)
         if self.d.settings.cache_enabled:
@@ -165,9 +168,15 @@ class Pipeline:
                 log.info("Cache hit: re-sending %s already on Telegram", _plural(len(files), "file"))
                 await report("sending")
                 sent_files = [SentFile(**f) for f in files]
-                await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
-                await self._count(job, [f.kind for f in sent_files], 0)
-                return
+                try:
+                    await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
+                    await self._count(job, [f.kind for f in sent_files], 0)
+                    return
+                except PermanentSendError as e:
+                    # File IDs only work for the bot that uploaded them (e.g. after switching tokens):
+                    # forget this entry and download the link again.
+                    log.warning("Cached files were rejected by Telegram (%s); downloading again", e.reason[:120])
+                    await self.d.db.cache_delete(key)
         t0 = time.monotonic()
         result = await source.fetch(url, ctx.workdir, ctx)
         downloaded = _bytes(i.path for i in result.items)
