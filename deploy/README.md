@@ -74,12 +74,22 @@ The weekly timer updates yt-dlp and gallery-dl (Monday 04:30) and restarts the b
 - Reddit also needs `curl_cffi` (installed by `requirements.txt`), which lets yt-dlp look like a real browser. Without it, Reddit often answers "You've been blocked by network security".
 - The bot warns you 7 days before a session cookie expires. If Instagram or X logs the session out, that site pauses and you get a message. Send fresh cookies with `/cookies` and it resumes.
 
+## 5b. Adding and removing people
+
+No config editing needed: in your chat with the bot (as the admin), either
+
+- **share someone's contact** with the bot (works when they're saved in your phone's contacts), or
+- send **`/adduser`** and pick them with the button (always works).
+
+The bot confirms and sends them a welcome message. If Telegram doesn't allow that yet (they never opened the bot), it tells you to ask them to press Start. **`/removeuser`** takes someone off the same way, and **`/users`** lists everyone. People in `VID_DOWN_ALLOWED_USER_IDS` stay allowed and can only be removed from the config file.
+
 ## 6. Smoke checklist
 
 Run this after install and after big changes. Watch `journalctl --user -u vid-down -f` while you go.
 
 - [ ] `/start`, `/help`, `/status` and `/info` reply; the `/info` card disappears after 30 s. A non-allowlisted account gets "This is a private bot." once.
 - [ ] Adding the bot to a group makes it leave.
+- [ ] `/adduser` → pick a friend → "✅ … can now use the bot", and they get the welcome. `/users` lists them; `/removeuser` takes them off and they get "This is a private bot." again.
 - [ ] One link per site: YouTube video, YouTube Short, Instagram post, reel, carousel (>1 photo), story, `/share/` link, X post with video, X post with 4 photos, TikTok, Reddit video, Reddit gallery, Facebook / `fb.watch`, Erome album, `i.4cdn.org` webm, Twitch clip. A Twitch channel link → "I can't download from this link." A Bunkr album or file link (not the homepage) arrives via gallery-dl, up to 10 files.
 - [ ] One message with two links → two "Queued" messages, both delivered.
 - [ ] The same link again → arrives instantly (cache) with no new download in the logs.

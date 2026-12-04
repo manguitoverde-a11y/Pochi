@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS stats (user_id INTEGER, site TEXT, successes INTEGER 
 CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY, first_seen REAL, last_seen REAL,
   requests INTEGER DEFAULT 0, downloads INTEGER DEFAULT 0, videos INTEGER DEFAULT 0, images INTEGER DEFAULT 0,
   others INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS allowed_users (user_id INTEGER PRIMARY KEY, name TEXT, added_by INTEGER,
+  added_at REAL);
 CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message TEXT, stderr_tail TEXT, created_at REAL);
 """
 
@@ -173,6 +175,17 @@ class Database:
     async def user_profile(self, user_id: int) -> dict | None:
         row = await self.fetchone("SELECT * FROM users WHERE user_id=?", (user_id,))
         return dict(row) if row else None
+
+    # allowed users (added by the admin from Telegram)
+    async def allowed_add(self, user_id: int, name: str, added_by: int, now: float) -> None:
+        await self.execute("INSERT OR REPLACE INTO allowed_users VALUES (?,?,?,?)", (user_id, name, added_by, now))
+
+    async def allowed_remove(self, user_id: int) -> bool:
+        return await self.execute("DELETE FROM allowed_users WHERE user_id=?", (user_id,)) > 0
+
+    async def allowed_list(self) -> list[dict]:
+        rows = await self.fetchall("SELECT user_id, name, added_at FROM allowed_users ORDER BY added_at")
+        return [dict(r) for r in rows]
 
     # errors
     async def error_record(self, job_id: str, stage: str, type_: str, message: str, stderr_tail: str,

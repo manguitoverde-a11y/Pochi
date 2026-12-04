@@ -12,10 +12,11 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
 
-from .bot import routes_admin, routes_basic, routes_links, routes_media
+from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_users
 from .bot.middleware import AccessMiddleware
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
+from .bot.users import AccessList
 from .config import Settings, load_settings, read_env_file
 from .core.errors import display
 from .core.pipeline import Deps, Pipeline
@@ -111,15 +112,19 @@ async def amain() -> None:
                                      f"cookies until you send one with /cookies.")
 
     dp = Dispatcher()
-    dp.message.outer_middleware(AccessMiddleware(settings))
-    dp.include_routers(routes_basic.router, routes_admin.router, routes_media.router, routes_links.router)
+    access = AccessList(settings, db)
+    await access.load()
+    dp.message.outer_middleware(AccessMiddleware(access))
+    dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_media.router,
+                       routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
-                   sessions=sessions, api=api, versions=versions(), redactor=redactor)
+                   sessions=sessions, api=api, versions=versions(), redactor=redactor,
+                   access=access)
 
     try:
         me = await bot.get_me()
         log.info("Bot online as @%s - %d allowed users, admin %s", me.username,
-                 len(settings.allowed_user_ids), settings.admin_id)
+                 len(settings.allowed_user_ids | set(access.added)), settings.admin_id)
     except Exception:
         log.exception("Could not reach Telegram at startup (will keep retrying)")
     stop = asyncio.Event()

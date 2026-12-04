@@ -19,6 +19,7 @@ HELP = (
     "Telegram lets bots send files up to 50 MB. For bigger videos I pick a smaller quality, "
     "or compress them if I have to (that can take a few minutes).\n\n"
     "/info — your stats\n"
+    "/users, /adduser, /removeuser — admin: manage who can use the bot (or just share a contact)\n"
     "/status — queue and Instagram status"
 )
 

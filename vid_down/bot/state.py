@@ -19,4 +19,5 @@ class AppState:
     api: Any
     versions: dict[str, str] = field(default_factory=dict)
     redactor: Any = None
+    access: Any = None   # bot.users.AccessList
     started_at: float = field(default_factory=time.time)
