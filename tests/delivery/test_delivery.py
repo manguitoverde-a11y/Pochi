@@ -100,3 +100,50 @@ async def test_deliver_returns_file_ids_in_order(tmp_path):
     r = FetchResult([item(tmp_path, "a.jpg", "photo"), item(tmp_path, "b.mp4", "video")], "cap", "x")
     files = await deliver(api, 1, r)
     assert [f.file_id for f in files] == ["Fa.jpg", "Fb.mp4"] and api.sent[0][2] == "cap"
+
+
+class RefusingApi(FakeApi):
+    """Telegram refuses photos sent as photos (e.g. PHOTO_INVALID_DIMENSIONS), but accepts files."""
+
+    def __init__(self, refuse_groups=True):
+        super().__init__()
+        self.refuse_groups = refuse_groups
+
+    async def send_group(self, chat_id, items, caption):
+        if self.refuse_groups and any(i.kind == "photo" for i in items):
+            raise PermanentSendError("Bad Request: PHOTO_INVALID_DIMENSIONS")
+        return await super().send_group(chat_id, items, caption)
+
+    async def send_one(self, chat_id, item, caption, as_document=False):
+        if item.kind == "photo" and not as_document:
+            raise PermanentSendError("Bad Request: PHOTO_INVALID_DIMENSIONS")
+        self.sent.append(("doc" if as_document else "one", [item.path.name], caption))
+        return SentFile("document" if as_document else item.kind, f"F{item.path.name}")
+
+
+@pytest.mark.anyio
+async def test_refused_photo_is_sent_as_a_file(tmp_path):
+    api = RefusingApi()
+    files = await deliver(api, 1, FetchResult([item(tmp_path, "big.jpeg", "photo")], "cap", "reddit"))
+    assert api.sent == [("doc", ["big.jpeg"], "cap")] and files[0].kind == "document"
+
+
+@pytest.mark.anyio
+async def test_refused_album_is_sent_one_by_one_keeping_the_caption_first(tmp_path):
+    api = RefusingApi()
+    items = [item(tmp_path, "a.jpg", "photo"), item(tmp_path, "b.mp4", "video")]
+    files = await deliver(api, 1, FetchResult(items, "cap", "reddit"))
+    assert api.sent == [("doc", ["a.jpg"], "cap"), ("one", ["b.mp4"], None)]
+    assert [f.kind for f in files] == ["document", "video"]
+
+
+@pytest.mark.anyio
+async def test_other_refusals_become_a_normal_message(tmp_path):
+    from vid_down.core.errors import TelegramRefused
+
+    class Api(FakeApi):
+        async def send_one(self, chat_id, item, caption, as_document=False):
+            raise PermanentSendError("Bad Request: VIDEO_FILE_INVALID")
+    with pytest.raises(TelegramRefused) as e:
+        await deliver(Api(), 1, FetchResult([item(tmp_path, "v.mp4", "video")], "cap", "x"))
+    assert e.value.user_message.startswith("📮") and "VIDEO_FILE_INVALID" in e.value.log_detail

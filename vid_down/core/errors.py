@@ -84,6 +84,13 @@ class ToolFailed(UserFacingError):
                          f"{tool}: {stderr_tail}")
 
 
+class TelegramRefused(UserFacingError):
+    """Telegram rejected an upload for good (bad file, odd format) even after the fallbacks."""
+
+    def __init__(self, reason: str):
+        super().__init__(M.TELEGRAM_REFUSED, reason)
+
+
 class InvalidInput(UserFacingError):
     def __init__(self, message: str):
         super().__init__(message)

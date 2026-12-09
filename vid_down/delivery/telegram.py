@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Literal, Protocol, TypeVar
 
+from ..core.errors import TelegramRefused
 from ..core.models import FetchResult, MediaItem
+
+log = logging.getLogger(__name__)
 
 T = TypeVar("T")
 ALBUM_MAX = 10
@@ -94,14 +98,33 @@ async def with_retries(fn: Callable[[], Awaitable[T]], attempts: int = 3,
     raise AssertionError("unreachable")
 
 
+async def _send_one(api: TelegramApi, chat_id: int, item: MediaItem, caption: str | None,
+                    as_document: bool) -> SentFile:
+    try:
+        return await with_retries(lambda: api.send_one(chat_id, item, caption, as_document=as_document))
+    except PermanentSendError as e:
+        if item.kind != "photo" or as_document:
+            raise
+        # Telegram's photo rules (width + height <= 10000, aspect ratio <= 20) reject some big images.
+        log.warning("Telegram refused %s as a photo (%s); sending it as a file", item.path.name, e.reason[:120])
+        return await with_retries(lambda: api.send_one(chat_id, item, caption, as_document=True))
+
+
 async def deliver(api: TelegramApi, chat_id: int, result: FetchResult) -> list[SentFile]:
     sent: list[SentFile] = []
-    for step in plan_sends(result.items, result.caption):
-        if step.kind == "group":
-            sent += await with_retries(lambda s=step: api.send_group(chat_id, s.items, s.caption))
-        else:
-            sent.append(await with_retries(
-                lambda s=step: api.send_one(chat_id, s.items[0], s.caption, as_document=s.as_document)))
+    try:
+        for step in plan_sends(result.items, result.caption):
+            if step.kind == "group":
+                try:
+                    sent += await with_retries(lambda s=step: api.send_group(chat_id, s.items, s.caption))
+                except PermanentSendError as e:
+                    log.warning("Telegram refused the album (%s); sending its items one by one", e.reason[:120])
+                    for n, it in enumerate(step.items):
+                        sent.append(await _send_one(api, chat_id, it, step.caption if n == 0 else None, False))
+            else:
+                sent.append(await _send_one(api, chat_id, step.items[0], step.caption, step.as_document))
+    except PermanentSendError as e:
+        raise TelegramRefused(e.reason) from None
     return sent
 
 

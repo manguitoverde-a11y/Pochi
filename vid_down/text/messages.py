@@ -28,6 +28,7 @@ COOLING_DOWN = "🤬 {site}'s a huge baka! Wait ~{wait}."
 SITE_PAUSED = "😭 {site} broke! I told Onii-chan."
 PRIVATE_NETWORK = "⚠️ H-Hey! No private networks! u//u"
 BUG = "🚑 Send help, I died~ (job {job_id})"
+TELEGRAM_REFUSED = "📮 Telegram wouldn't take that file, gomen~"
 INTERRUPTED = "😵 That one got interrupted twice, gomen~ Send it again?"
 
 # --- /trim and /convert ----------------------------------------------------------------------------
