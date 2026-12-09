@@ -188,10 +188,11 @@ async def test_network_error_retries_once_then_fallback(tmp_path, db, monkeypatc
 
 @pytest.mark.anyio
 async def test_unsupported_from_engine_does_not_fallback(tmp_path, db):
-    runner = FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: Unsupported URL"))
+    # X: gallery-dl first; "unsupported" there means yt-dlp won't do better, so stop right away.
+    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "[error] No suitable extractor found"))
     ctx = make_ctx(tmp_path, db, runner)
     with pytest.raises(Unsupported):
-        await TikTok().fetch("https://www.tiktok.com/@u/video/1", ctx.workdir, ctx)
+        await Twitter().fetch("https://x.com/u/status/1", ctx.workdir, ctx)
     assert len(runner.calls) == 1
 
 
@@ -207,6 +208,13 @@ async def test_youtube_caption(tmp_path, db):
 @pytest.mark.anyio
 async def test_reddit_uses_cookies_for_both_engines(tmp_path, db, monkeypatch):
     monkeypatch.setattr(base, "RETRY_DELAY_S", 0)
+    from vid_down.engines import reddit_api
+    seen = []
+
+    def blocked(cookies):
+        seen.append(cookies)
+        raise OSError("blocked")                     # post data unavailable -> gallery-dl
+    monkeypatch.setattr(reddit_api, "make_fetcher", blocked)
     from vid_down.sources.reddit import Reddit
     runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: [Reddit] abc: No video formats found"))
               .add(tool("gallery-dl"), writes({"reddit_1_01.jpg": "x"})))
@@ -216,6 +224,7 @@ async def test_reddit_uses_cookies_for_both_engines(tmp_path, db, monkeypatch):
     await Reddit().fetch("https://www.reddit.com/r/a/comments/b/c/", ctx.workdir, ctx)
     assert [c[0] for c in runner.calls] == ["yt-dlp", "gallery-dl"]
     assert all(str(ctx.settings.reddit_cookies) in c for c in runner.calls)
+    assert seen == [ctx.settings.reddit_cookies]       # the image path gets the cookies too
 
 
 @pytest.mark.anyio

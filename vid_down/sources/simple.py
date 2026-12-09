@@ -3,11 +3,22 @@ from __future__ import annotations
 
 import re
 
+import logging
+
+from ..core.errors import NotFound, ToolFailed, Unsupported
+from ..core.models import FetchResult
+from ..engines import reddit_api
 from ..text.captions import EROME, FACEBOOK, REDDIT, TIKTOK, build_caption, reddit_caption
-from .base import BaseSource, first_info, host_in
+from .base import (BaseSource, existing, first_info, gallerydl_call, host_in, items_from, run_with_fallback,
+                   why, ytdlp_call)
+from ..engines import ytdlp
+
+log = logging.getLogger(__name__)
+_SHOWABLE = ("video", "photo", "animation")
 
 
 class TikTok(BaseSource):
+    """Videos via yt-dlp; photo posts (slideshows) via gallery-dl, which yt-dlp doesn't support."""
     name, label, engine, fallback = "tiktok", TIKTOK, "yt-dlp", "gallery-dl"
 
     def matches(self, url):
@@ -15,6 +26,38 @@ class TikTok(BaseSource):
 
     def normalize(self, url):
         return url.split("?")[0]
+
+    def caption(self, output):
+        info = first_info(output)
+        author = info.get("author") if isinstance(info.get("author"), dict) else {}
+        who = info.get("uploader") or author.get("uniqueId") or info.get("author_name")
+        return build_caption(self.label, f"@{who}" if who else None, info.get("title") or info.get("desc"))
+
+    def _result(self, out):
+        return FetchResult(items_from(out), self.caption(out), self.name)
+
+    async def fetch(self, url, workdir, ctx):
+        url = self.normalize(url)
+        await ctx.report("downloading")
+        gdl = gallerydl_call(ctx, url)
+        if "/photo/" in url:
+            return self._result(await gdl(workdir / "b"))
+        try:
+            out = await run_with_fallback(ctx, ytdlp_call(ctx, url), None)
+        except (Unsupported, NotFound, ToolFailed) as first:
+            log.info("yt-dlp can't get this TikTok (%s); trying gallery-dl", why(first))
+            try:
+                return self._result(await gdl(workdir / "b"))
+            except Unsupported:
+                raise first from None
+        if any(i.kind in _SHOWABLE for i in items_from(out)):
+            return self._result(out)
+        log.info("yt-dlp only got the music: this looks like a photo post; trying gallery-dl")
+        try:
+            return self._result(await gdl(workdir / "b"))
+        except (Unsupported, NotFound, ToolFailed) as e:
+            log.info("gallery-dl couldn't get the photos either (%s); sending the music", why(e))
+            return self._result(out)
 
 
 _R_SLASH = re.compile(r"(?:^|[\s(])r/([A-Za-z0-9_]+)")
@@ -56,6 +99,27 @@ class Reddit(BaseSource):
     def caption_for(self, output, url):
         info = first_info(output)
         return reddit_caption(subreddit_of(info, url), info.get("title"))
+
+    async def fetch(self, url, workdir, ctx):
+        """Videos: yt-dlp (as Chrome). Images/galleries: Reddit's post data (as Chrome). Last: gallery-dl."""
+        url = self.normalize(url)
+        await ctx.report("downloading")
+        cookies = existing(ctx.settings.cookie_path(self.cookie_site))
+        imp = "chrome" if ytdlp.impersonation_available() else None
+        try:
+            out = await run_with_fallback(ctx, ytdlp_call(ctx, url, cookies, imp), None)
+            return FetchResult(items_from(out), self.caption_for(out, url), self.name)
+        except (Unsupported, NotFound, ToolFailed) as first:
+            log.info("yt-dlp found no video (%s); reading the post's images", why(first))
+        try:
+            items, post = await reddit_api.fetch_post_media(url, workdir / "img", cookies,
+                                                            ctx.settings.max_fetch_bytes)
+            sub = post.get("subreddit") or subreddit_of({}, url)
+            return FetchResult(items, reddit_caption(sub, post.get("title")), self.name)
+        except (NotFound, ToolFailed) as second:
+            log.info("Reddit post data didn't work (%s); trying gallery-dl", why(second))
+        out = await gallerydl_call(ctx, url, cookies)(workdir / "b")
+        return FetchResult(items_from(out), self.caption_for(out, url), self.name)
 
 
 class Facebook(BaseSource):

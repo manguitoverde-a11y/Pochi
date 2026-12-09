@@ -90,7 +90,7 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 - [ ] `/start`, `/help`, `/status` and `/info` reply; the `/info` card disappears after 30 s. A non-allowlisted account gets "This is a private bot." once.
 - [ ] Adding the bot to a group makes it leave.
 - [ ] `/adduser` → pick a friend → "✅ … can now use the bot", and they get the welcome. `/users` lists them; `/removeuser` takes them off and they get "This is a private bot." again.
-- [ ] One link per site: YouTube video, YouTube Short, Instagram post, reel, carousel (>1 photo), story, `/share/` link, X post with video, X post with 4 photos, TikTok, Reddit video, Reddit gallery, Facebook / `fb.watch`, Erome album, `i.4cdn.org` webm, Twitch clip. A Twitch channel link → "I can't download from this link." A Bunkr album or file link (not the homepage) arrives via gallery-dl, up to 10 files.
+- [ ] One link per site: YouTube video, YouTube Short, Instagram post, reel, carousel (>1 photo), story, `/share/` link, X post with video, X post with 4 photos, TikTok video, TikTok photo post (slideshow), Reddit video, Reddit single image, Reddit gallery, Facebook / `fb.watch`, Erome album, `i.4cdn.org` webm, Twitch clip. A Twitch channel link → "I can't download from this link." A Bunkr album or file link (not the homepage) arrives via gallery-dl, up to 10 files.
 - [ ] One message with two links → two "Queued" messages, both delivered.
 - [ ] The same link again → arrives instantly (cache) with no new download in the logs.
 - [ ] A 10–20 minute YouTube video (over 50 MB at 1080p) arrives at a lower quality, with no "Compressing" step.
