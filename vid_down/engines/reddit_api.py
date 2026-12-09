@@ -20,6 +20,11 @@ log = logging.getLogger(__name__)
 JSON_URL = "https://www.reddit.com/comments/{id}.json?raw_json=1"
 MAX_ITEMS = 20
 TIMEOUT_S = 30
+# Ask like a browser loading an <img>, not like opening the link as a page: opened as a page, i.redd.it
+# answers with Reddit's image viewer (a web page) instead of the picture.
+IMAGE_HEADERS = {"Accept": "image/jpeg,image/png,image/webp,image/gif,image/*;q=0.8",
+                 "Sec-Fetch-Dest": "image", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Site": "cross-site",
+                 "Referer": "https://www.reddit.com/"}
 _ID = re.compile(r"/comments/([a-z0-9]+)", re.IGNORECASE)
 _IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
@@ -94,7 +99,7 @@ class CurlFetcher:
 
     def download(self, url: str, dest: Path, max_bytes: int) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        r = self.session.get(url, timeout=TIMEOUT_S * 4)
+        r = self.session.get(url, timeout=TIMEOUT_S * 4, headers=IMAGE_HEADERS)
         r.raise_for_status()
         if len(r.content) > max_bytes:
             raise TooLarge(len(r.content))

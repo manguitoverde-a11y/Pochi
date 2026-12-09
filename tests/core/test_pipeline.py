@@ -47,7 +47,7 @@ class FakeSource:
             with open(p, "wb") as f:
                 f.truncate(50 * 1024 * 1024 + 1)
             return FetchResult([MediaItem(p, "audio")], "cap", self.name)
-        p.write_bytes(b"x")
+        p.write_bytes(b"\xff\xd8\xff\xe0" + b"fake jpeg")   # starts like a real JPEG
         return FetchResult([MediaItem(p, "photo")], "cap", self.name)
 
 

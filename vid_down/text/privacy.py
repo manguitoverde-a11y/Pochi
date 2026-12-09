@@ -5,7 +5,7 @@ import hashlib
 import re
 
 # Bump when captions change, so links cached with old captions are downloaded again once.
-CACHE_VERSION = 2
+CACHE_VERSION = 3   # 3: drop files cached before the image-format check
 
 _LINK = re.compile(r"(https?://[^/\s'\"<>]+)/[^\s'\"<>]*", re.IGNORECASE)
 

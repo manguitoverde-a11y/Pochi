@@ -62,6 +62,9 @@ async def fit(ctx: JobContext, path: Path, info: ProbeInfo) -> MediaItem:
 
 
 async def make_telegram_ready(ctx: JobContext, item: MediaItem) -> MediaItem:
+    if item.kind == "photo":
+        from .images import prepare_photo
+        item = await prepare_photo(ctx, item)
     if item.kind != "video":
         check_size(ctx, item.path)
         return item
