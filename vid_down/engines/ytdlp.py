@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..core.errors import TooLarge, human_size
+from ..text import messages as M
 from .common import EngineOutput, finish
 from .runner import Runner, RunResult
 
@@ -48,7 +49,7 @@ def check_skipped_for_size(result: RunResult, max_bytes: int | None) -> None:
     if max_bytes and "larger than max-filesize" in result.text.lower():
         m = re.search(r"\((\d+) bytes >", result.text)
         size = int(m.group(1)) if m else max_bytes + 1
-        raise TooLarge(size, message=f"That video is over {human_size(max_bytes)}, too big to download.")
+        raise TooLarge(size, message=M.TOO_BIG_TO_DOWNLOAD.format(size=human_size(max_bytes)))
 
 
 async def download(runner: Runner, url: str, outdir: Path, *, cookies: Path | None = None,

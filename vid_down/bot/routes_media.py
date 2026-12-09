@@ -6,7 +6,7 @@ import time
 from aiogram import Router
 from aiogram.types import Message
 
-from ..core.errors import TooLarge
+from ..text import messages as M
 from ..core.models import Job, new_job_id
 from ..processors.trim import parse_trim
 from .parsing import media_target_error, parse_media_command
@@ -47,8 +47,7 @@ async def media_command(message: Message, app: AppState) -> None:
     file_id, size = vid
     limit = app.settings.max_download_bytes
     if size and size > limit:
-        await message.reply(TooLarge(size, limit_mb=round(limit / 1e6)).user_message
-                            + " I can only /trim or /convert videos up to that size.")
+        await message.reply(M.EDIT_TOO_BIG.format(limit=round(limit / 1e6)))
         return
     payload: dict = {"file_id": file_id, "file_size": size}
     if cmd == "trim":
@@ -61,8 +60,8 @@ async def media_command(message: Message, app: AppState) -> None:
     job = Job(id=new_job_id(), user_id=message.from_user.id, chat_id=message.chat.id,
               message_id=message.message_id, kind=cmd, payload=payload, site="local")
     queued, running = await app.queue.counts()
-    note = " (exact cut — this is slower)" if payload.get("exact") else ""
-    status = await message.reply(queued_text(queued + running + 1, None) + note)
+    pos = queued + running + 1
+    status = await message.reply(M.queued_exact(pos) if payload.get("exact") else queued_text(pos, None))
     job.status_message_id = status.message_id
     await app.queue.enqueue(job)
     await app.db.user_seen(job.user_id, time.time(), request=True)

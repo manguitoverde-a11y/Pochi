@@ -154,7 +154,7 @@ async def test_unexpected_exception_is_bug_message(env, caplog):
     src.behaviour = [ZeroDivisionError("boom")]
     with caplog.at_level(logging.ERROR):
         await run(deps, link())
-    assert deps.status.events[-1] == ("failed", "Something broke on my side (job ABC123).")
+    assert deps.status.events[-1] == ("failed", "🚑 Send help, I died~ (job ABC123)")
     assert "ZeroDivisionError" in caplog.text and job_dirs(tmp) == []
 
 
@@ -174,7 +174,7 @@ async def test_session_expired_notifies_admin_once(env):
     j = link(); j.id = "JOB002"
     await run(deps, j)
     assert len(deps.notifier.msgs) == 1 and "/cookies" in deps.notifier.msgs[0]
-    assert deps.status.events[-1][1].startswith("Instagram is paused")
+    assert deps.status.events[-1][1].startswith("😭 Insta broke")
 
 
 async def test_disk_full_retries_on_overflow(env):
@@ -196,14 +196,14 @@ async def test_too_large(env):
     deps, src, tmp = env
     src.behaviour = ["huge"]
     await run(deps, link())
-    assert "50 MB" in deps.status.events[-1][1] and deps.api.sent == []
+    assert "50 MB max" in deps.status.events[-1][1] and deps.api.sent == []
 
 
 async def test_job_timeout(env):
     deps, src, tmp = env
     src.behaviour = ["sleep"]
     await run(deps, link())
-    assert deps.status.events[-1] == ("failed", "The site took too long. Try again later.")
+    assert deps.status.events[-1] == ("failed", "🩻 Took too long, sumimasen Senpai~")
     assert job_dirs(tmp) == []
 
 
@@ -347,7 +347,7 @@ async def test_finished_jobs_leave_no_trace(env):
 async def test_local_network_link_is_refused_before_downloading(env):
     deps, src, tmp = env
     await run(deps, link("http://192.168.1.1/admin"))
-    assert src.calls == [] and deps.status.events[-1][1].startswith("I can't download from addresses")
+    assert src.calls == [] and deps.status.events[-1][1] == "⚠️ H-Hey! No private networks! u//u"
 
 
 async def test_stale_cached_file_is_downloaded_again(env):

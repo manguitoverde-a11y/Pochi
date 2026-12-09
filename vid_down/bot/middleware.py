@@ -7,6 +7,7 @@ import time
 from aiogram import BaseMiddleware
 from aiogram.types import Message
 
+from ..text.messages import PRIVATE_BOT
 from .users import AccessList
 
 log = logging.getLogger(__name__)
@@ -24,7 +25,7 @@ class AccessMiddleware(BaseMiddleware):
         if not self.access.is_allowed(uid):
             if uid is not None and uid not in self.warned:
                 self.warned.add(uid)
-                await event.answer("This is a private bot.")
+                await event.answer(PRIVATE_BOT)
             return None
         app = data.get("app")
         if app is not None:   # "Last Interaction" in /info

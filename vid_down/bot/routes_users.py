@@ -6,6 +6,7 @@ from aiogram.filters import Command
 from aiogram.types import (KeyboardButton, KeyboardButtonRequestUsers, Message, ReplyKeyboardMarkup,
                            ReplyKeyboardRemove)
 
+from ..text.messages import NO_LINK
 from .access import is_admin
 from .state import AppState
 from .users import add_user, format_users, remove_user
@@ -30,7 +31,7 @@ def _name(first: str | None, last: str | None, username: str | None, user_id: in
 @router.message(F.contact)
 async def shared_contact(message: Message, app: AppState) -> None:
     if not is_admin(message.from_user.id, app.settings):
-        await message.answer("Send me a link to download, or a video with /trim or /convert.")
+        await message.answer(NO_LINK)
         return
     c = message.contact
     if not c.user_id:

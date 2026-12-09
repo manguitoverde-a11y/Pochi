@@ -5,28 +5,16 @@ from aiogram import Bot, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import ChatMemberUpdated, Message
 
+from ..text import messages as M
+
 router = Router(name="basic")
 
-HELP = (
-    "Send me a link and I'll send the video or photos back.\n\n"
-    "Works with YouTube, Instagram (posts, reels, stories), X, TikTok, Reddit, Facebook, Erome, "
-    "4chan media and Twitch clips, plus many other sites.\n\n"
-    "Videos you send:\n"
-    "• /trim 0:10-0:45 — cut a part (fast; may start up to ~2 s early)\n"
-    "• /trim exact 0:10-0:45 — frame-accurate cut (slower)\n"
-    "• /convert — turn any video into a normal MP4\n"
-    "Put the command in the video's caption, or reply to the video with it (videos up to 20 MB).\n\n"
-    "Telegram lets bots send files up to 50 MB. For bigger videos I pick a smaller quality, "
-    "or compress them if I have to (that can take a few minutes).\n\n"
-    "/info — your stats\n"
-    "/users, /adduser, /removeuser — admin: manage who can use the bot (or just share a contact)\n"
-    "/status — queue and Instagram status"
-)
+HELP = M.HELP
 
 
 @router.message(CommandStart())
 async def start(message: Message) -> None:
-    await message.answer("Hi! " + HELP)
+    await message.answer(M.START_GREETING + HELP)
 
 
 @router.message(Command("help"))

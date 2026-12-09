@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from .errors import InvalidInput
 
-LOCAL_MESSAGE = "I can't download from addresses on a private or local network."
+from ..text.messages import PRIVATE_NETWORK as LOCAL_MESSAGE
 LOCAL_SUFFIXES = (".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
 
 Resolver = Callable[[str], Awaitable[list[str]]]

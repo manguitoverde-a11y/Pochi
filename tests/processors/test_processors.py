@@ -15,7 +15,9 @@ from vid_down.processors.telegram_ready import make_telegram_ready
 from vid_down.processors.trim import TrimSpec, parse_trim, trim
 from vid_down.storage.db import Database
 
-USAGE = "Use /trim start-end, e.g. /trim 0:10-0:45"
+from vid_down.text import messages as M
+
+USAGE = M.TRIM_USAGE
 
 
 @pytest.mark.parametrize("text,spec", [
@@ -28,8 +30,8 @@ def test_parse_trim_ok(text, spec):
 
 @pytest.mark.parametrize("text,msg", [
     ("abc", USAGE), ("", USAGE), ("0:70-0:80", USAGE),
-    ("0:45-0:10", "The end time must be after the start time."),
-    ("10-10", "The end time must be after the start time.")])
+    ("0:45-0:10", M.TRIM_ORDER),
+    ("10-10", M.TRIM_ORDER)])
 def test_parse_trim_errors(text, msg):
     with pytest.raises(ValueError) as e:
         parse_trim(text)
@@ -91,7 +93,7 @@ async def test_trim_past_end(ctx):
     src = gen(ctx.workdir / "in.mp4", 5)
     with pytest.raises(InvalidInput) as e:
         await trim(ctx, src, TrimSpec(10, 20, False), duration=5.0)
-    assert e.value.user_message == "The video is only 0:05 long."
+    assert e.value.user_message == "⏱️ The video is only 0:05 long, baka~"
 
 
 @needs_ffmpeg

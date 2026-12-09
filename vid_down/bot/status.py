@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from ..core.models import Job
 from ..guards.instagram import IgStatus
+from ..text import messages as M
 
 log = logging.getLogger(__name__)
 
@@ -18,8 +19,8 @@ ACTIONS = {"downloading": "record_video_note", "processing": "record_video_note"
            "compressing": "record_video_note", "sending": "upload_video"}
 ACTION_INTERVAL_S = 4.0   # Telegram clears a chat action after ~5 s, so keep refreshing it
 
-STAGES = {"downloading": "⬇️ Downloading…", "processing": "⚙️ Processing…", "sending": "📤 Sending…",
-          "compressing": "🗜 Compressing to fit Telegram's 50 MB limit (this can take a while)…"}
+STAGES = {"downloading": M.DOWNLOADING, "processing": M.PROCESSING, "sending": M.SENDING,
+          "compressing": M.COMPRESSING}
 
 
 def _mins(seconds: float) -> int:
@@ -27,14 +28,11 @@ def _mins(seconds: float) -> int:
 
 
 def queued_text(position: int, ig_wait_s: float | None) -> str:
-    text = f"⏳ Queued — #{position}"
-    if ig_wait_s:
-        text += f" · Instagram in ~{_mins(ig_wait_s)} min"
-    return text
+    return M.queued(position, _mins(ig_wait_s) if ig_wait_s else None)
 
 
 def stage_text(stage: str) -> str:
-    return STAGES.get(stage, "⏳ Working…")
+    return STAGES.get(stage, M.WORKING)
 
 
 @dataclass
@@ -129,7 +127,7 @@ class ChatStatusReporter:
 
     async def failed(self, job: Job, text: str) -> None:
         await self.stop(job)
-        msg = f"❌ {text}"
+        msg = f"{M.FAILED_PREFIX}{text}"
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, msg)
         else:

@@ -33,7 +33,7 @@ def test_short_clip_bitrate_is_capped():
 def test_size_messages_say_50_mb():
     with pytest.raises(TooLarge) as e:
         plan_compress(duration=3 * 3600, limit_bytes=50_000_000)
-    assert "50 MB" in e.value.user_message
+    assert e.value.user_message == "🥵 Still huge after sitting on it!"
 
 
 def test_longer_video_scales_down():
@@ -44,7 +44,7 @@ def test_longer_video_scales_down():
 def test_too_long_to_compress_is_refused():
     with pytest.raises(TooLarge) as e:
         plan_compress(duration=3 * 3600, limit_bytes=50 * MB)
-    assert "too long" in e.value.user_message
+    assert e.value.user_message == "🥵 Still huge after sitting on it!"
 
 
 def test_unknown_duration_is_refused():

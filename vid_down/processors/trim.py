@@ -11,8 +11,10 @@ from .audio import plan_audio
 from .probe import ProbeInfo, probe
 from .telegram_ready import X264, fit, reencode_timeout, run_ffmpeg, video_plan
 
-USAGE = "Use /trim start-end, e.g. /trim 0:10-0:45"
-ORDER = "The end time must be after the start time."
+from ..text import messages as M
+
+USAGE = M.TRIM_USAGE
+ORDER = M.TRIM_ORDER
 _TIME = r"\d+(?::\d{1,2}){0,2}(?:\.\d+)?"
 _RE = re.compile(rf"^\s*(exact\s+)?({_TIME})\s*-\s*({_TIME})\s*$", re.IGNORECASE)
 
@@ -59,7 +61,7 @@ async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | Non
     end = spec.end
     if duration is not None:
         if spec.start >= duration:
-            raise InvalidInput(f"The video is only {fmt_time(duration)} long.")
+            raise InvalidInput(M.trim_past_end(fmt_time(duration)))
         end = min(end, duration)
     length = end - spec.start
     out = src.with_name(f"{src.stem}.trim{'x' if spec.exact else ''}.mp4")

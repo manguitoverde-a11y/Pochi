@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.errors import TooLarge, human_size
+from ..text import messages as M
 from ..core.models import JobContext, MediaItem
 from .probe import ProbeInfo
 
@@ -25,13 +26,12 @@ class CompressPlan:
 def plan_compress(duration: float | None, limit_bytes: int, min_video_kbps: int = 150) -> CompressPlan:
     limit_mb = human_size(limit_bytes)
     if not duration or duration <= 0:
-        raise TooLarge(0, message=f"That video is over {limit_mb} and I can't tell how long it is, "
-                                  f"so I can't compress it.")
+        raise TooLarge(0, message=M.UNKNOWN_LENGTH.format(limit=limit_mb))
     total = limit_bytes * 8 / 1000 / duration * OVERHEAD
     audio = 128 if total >= 1500 else 96 if total >= 600 else 64
     video = min(int(total - audio), MAX_VIDEO_KBPS)
     if video < min_video_kbps:
-        raise TooLarge(0, message=f"That video is too long to fit in {limit_mb}, even compressed.")
+        raise TooLarge(0, message=M.TOO_LONG_EVEN_COMPRESSED)
     height = 1080 if video >= 2500 else 720 if video >= 1200 else 480 if video >= 600 else 360
     return CompressPlan(video, audio, height)
 
@@ -69,4 +69,4 @@ async def compress_to_fit(ctx: JobContext, src: Path, info: ProbeInfo) -> MediaI
         if plan.video_kbps < ctx.settings.compress_min_video_kbps:
             break
     out.unlink(missing_ok=True)
-    raise TooLarge(size, message=f"I couldn't get that video under {human_size(limit)}, even compressed.")
+    raise TooLarge(size, message=M.TOO_LONG_EVEN_COMPRESSED)

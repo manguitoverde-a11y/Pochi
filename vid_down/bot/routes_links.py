@@ -12,7 +12,7 @@ from .state import AppState
 from .status import queued_text
 
 router = Router(name="links")
-NO_LINK = "Send me a link to download, or a video with /trim or /convert. /help for more."
+from ..text.messages import NO_LINK
 
 
 @router.message()

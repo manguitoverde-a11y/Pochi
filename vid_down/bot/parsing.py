@@ -15,4 +15,5 @@ def parse_media_command(text: str | None) -> tuple[Literal["trim", "convert"], s
 
 
 def media_target_error(has_video: bool) -> str | None:
-    return None if has_video else "Reply to a video (or send one) with /trim or /convert."
+    from ..text.messages import NO_VIDEO_TO_EDIT
+    return None if has_video else NO_VIDEO_TO_EDIT

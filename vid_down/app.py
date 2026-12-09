@@ -19,6 +19,7 @@ from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
 from .config import Settings, load_settings, read_env_file
 from .core.errors import display
+from .text.messages import INTERRUPTED
 from .core.pipeline import Deps, Pipeline
 from .core.queue import JobQueue
 from .core.router import default_router
@@ -104,7 +105,7 @@ async def amain() -> None:
     scratch.wipe_leftovers()
     for job in await queue.recover():
         with contextlib.suppress(Exception):
-            await status.failed(job, "This job was interrupted twice and was dropped. Please send it again.")
+            await status.failed(job, INTERRUPTED)
     for site in COOKIE_SITES:
         if not settings.cookie_path(site).exists():
             with contextlib.suppress(Exception):

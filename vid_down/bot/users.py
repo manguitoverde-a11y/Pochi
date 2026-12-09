@@ -10,9 +10,7 @@ from ..delivery.telegram import PermanentSendError, TransientSendError
 
 log = logging.getLogger(__name__)
 
-WELCOME = ("👋 Hi! You can now use this bot.\n\n"
-           "Send me a link to a video or post and I'll send it back to you.\n"
-           "Send /help to see everything I can do.")
+from ..text.messages import WELCOME
 
 
 class AccessList:

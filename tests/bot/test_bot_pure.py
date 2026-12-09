@@ -18,18 +18,19 @@ def test_parse_media_command():
 
 def test_media_target_error():
     assert media_target_error(True) is None
-    assert media_target_error(False) == "Reply to a video (or send one) with /trim or /convert."
+    from vid_down.text import messages as M
+    assert media_target_error(False) == M.NO_VIDEO_TO_EDIT
 
 
 def test_queued_text():
-    assert queued_text(2, None) == "⏳ Queued — #2"
-    assert queued_text(2, 170) == "⏳ Queued — #2 · Instagram in ~3 min"
+    assert queued_text(2, None) == "💤 You're #2 in line, Senpai~"
+    assert queued_text(2, 170) == "💤 #2 · Insta in ~3m, okay?"
 
 
 def test_stage_text():
-    assert stage_text("downloading") == "⬇️ Downloading…"
-    assert stage_text("processing") == "⚙️ Processing…" and stage_text("sending") == "📤 Sending…"
-    assert stage_text("compressing") == "🗜 Compressing to fit Telegram's 50 MB limit (this can take a while)…"
+    from vid_down.text import messages as M
+    assert stage_text("downloading") == M.DOWNLOADING and stage_text("processing") == M.PROCESSING
+    assert stage_text("sending") == M.SENDING and stage_text("compressing") == M.COMPRESSING
 
 
 def snap(ig):
@@ -85,7 +86,7 @@ async def test_status_reporter_edits_then_deletes_or_replaces():
     await r.failed(j2, "nope")
     j3 = Job(id="C", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y")
     await r.failed(j3, "nope")
-    assert api.calls == [("edit", 50, "⬇️ Downloading…"), ("delete", 50), ("edit", 51, "❌ nope"),
+    assert api.calls == [("edit", 50, "⬇️ Downloading it now~ desu!"), ("delete", 50), ("edit", 51, "❌ nope"),
                          ("send", "❌ nope", 9)]
 
 
