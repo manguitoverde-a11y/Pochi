@@ -1,0 +1,124 @@
+"""Personal /settings and sharing to a linked Telegram channel (aiogram-free parts)."""
+import pytest
+
+from vid_down.bot.prefs import Prefs, settings_view
+from vid_down.bot.sharing import Sharing
+from vid_down.delivery.telegram import SentFile
+from vid_down.storage.db import Database
+from vid_down.text import messages as M
+
+pytestmark = pytest.mark.anyio
+ADMIN = 1
+
+
+@pytest.fixture
+async def db(tmp_path):
+    d = await Database.open(tmp_path / "p.db")
+    yield d
+    await d.close()
+
+
+async def test_prefs_defaults_toggle_and_persist(db, tmp_path):
+    p = Prefs(db)
+    assert await p.get(5, "tiktok_music") is False and await p.get(5, "delete_link") is True
+    assert await p.toggle(5, "tiktok_music") is True
+    assert await Prefs(db).get(5, "tiktok_music") is True          # stored, survives restart
+    assert await p.get(6, "tiktok_music") is False                 # per person
+
+
+async def test_settings_view():
+    text, rows = settings_view({"tiktok_music": False, "delete_link": True})
+    assert text == M.SETTINGS_TITLE
+    assert rows == [[("⬜ " + M.PREF_TIKTOK_MUSIC, "pref:tiktok_music")],
+                    [("✅ " + M.PREF_DELETE_LINK, "pref:delete_link")]]
+
+
+class Api:
+    def __init__(self):
+        self.calls = []
+
+    async def add_buttons(self, chat_id, message_id, rows):
+        self.calls.append(("buttons", chat_id, message_id, rows))
+
+    async def send_text(self, chat_id, text, reply_to=None, buttons=None):
+        self.calls.append(("text", chat_id, text, buttons))
+        return 99
+
+    async def send_cached_one(self, chat_id, f, caption):
+        self.calls.append(("post_one", chat_id, f.file_id, caption))
+        return [500]
+
+    async def send_cached_group(self, chat_id, files, caption):
+        self.calls.append(("post_group", chat_id, [f.file_id for f in files], caption))
+        return [501, 502]
+
+
+async def linked(db, api=None, everyone=False):
+    s = Sharing(db, api or Api(), ADMIN)
+    assert "Linked" in await s.link(-100777, "Mango Vidz", by=ADMIN)
+    if everyone:
+        await s.set_everyone(True)
+    return s
+
+
+async def test_only_the_admin_can_link_a_channel(db):
+    s = Sharing(db, Api(), ADMIN)
+    assert await s.link(-100777, "Mango Vidz", by=42) is None and await s.channel() is None
+    await s.link(-100777, "Mango Vidz", by=ADMIN)
+    assert await s.channel() == (-100777, "Mango Vidz")
+    await s.unlink()
+    assert await s.channel() is None
+
+
+async def test_no_channel_no_button(db):
+    api = Api()
+    await Sharing(db, api, ADMIN).offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
+    assert api.calls == []
+
+
+async def test_single_video_gets_the_button_on_itself(db):
+    api = Api()
+    s = await linked(db, api)
+    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
+    (kind, chat, mid, rows), = api.calls
+    assert (kind, chat, mid) == ("buttons", ADMIN, 10)
+    label, data = rows[0][0]
+    assert label == "📢 Share to Mango Vidz" and data.startswith("share:")
+
+
+async def test_album_gets_a_small_message_with_the_button(db):
+    api = Api()
+    s = await linked(db, api)
+    await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
+    kind, chat, text, buttons = api.calls[0]
+    assert kind == "text" and text == M.SHARE_PROMPT.format(channel="Mango Vidz") and buttons[0][0][1].startswith("share:")
+
+
+async def test_friends_only_get_the_button_when_allowed(db):
+    api = Api()
+    s = await linked(db, api)
+    await s.offer(42, 42, [SentFile("video", "F1")], "cap", [10])
+    assert api.calls == []
+    await s.set_everyone(True)
+    await s.offer(42, 42, [SentFile("video", "F1")], "cap", [10])
+    assert api.calls[0][0] == "buttons"
+
+
+async def test_share_posts_the_same_files_once(db):
+    api = Api()
+    s = await linked(db, api)
+    await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
+    token = api.calls[0][3][0][0][1].split(":", 1)[1]
+    text, done = await s.share(token, ADMIN)
+    assert done and text == "📢 Shared to Mango Vidz~!"
+    assert ("post_group", -100777, ["A", "B"], "cap") in api.calls
+    assert await s.share(token, ADMIN) == (M.SHARE_ALREADY, False)
+
+
+async def test_share_checks_permission_and_expiry(db):
+    api = Api()
+    s = await linked(db, api)
+    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
+    token = api.calls[0][3][0][0][1].split(":", 1)[1]
+    assert await s.share(token, 42) == (M.SHARE_NOT_ALLOWED, False)
+    assert await s.share("nope", ADMIN) == (M.SHARE_EXPIRED, False)

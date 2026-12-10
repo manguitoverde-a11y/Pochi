@@ -78,6 +78,12 @@ class JobQueue:
                 await self.db.execute("UPDATE jobs SET status='queued' WHERE id=?", (job.id,))
         return failed
 
+    async def pending_for_message(self, chat_id: int, message_id: int, exclude: str) -> int:
+        """Other queued/running jobs that came from the same Telegram message (several links in one)."""
+        row = await self.db.fetchone("SELECT COUNT(*) FROM jobs WHERE chat_id=? AND message_id=? AND id!=? "
+                                     "AND status IN ('queued','running')", (chat_id, message_id, exclude))
+        return row[0]
+
     async def counts(self) -> tuple[int, int]:
         rows = await self.db.fetchall("SELECT status, COUNT(*) n FROM jobs WHERE status IN ('queued','running') "
                                       "GROUP BY status")

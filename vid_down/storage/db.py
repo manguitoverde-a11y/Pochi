@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY, first_seen REAL, 
   others INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS allowed_users (user_id INTEGER PRIMARY KEY, name TEXT, added_by INTEGER,
   added_at REAL);
+CREATE TABLE IF NOT EXISTS user_prefs (user_id INTEGER, key TEXT, value TEXT, PRIMARY KEY (user_id, key));
+CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS shares (token TEXT PRIMARY KEY, user_id INTEGER, files TEXT, caption TEXT,
+  created_at REAL, shared INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message TEXT, stderr_tail TEXT, created_at REAL);
 """
 
@@ -186,6 +190,43 @@ class Database:
     async def allowed_list(self) -> list[dict]:
         rows = await self.fetchall("SELECT user_id, name, added_at FROM allowed_users ORDER BY added_at")
         return [dict(r) for r in rows]
+
+    # per-user settings and bot-wide values
+    async def pref_get(self, user_id: int, key: str) -> str | None:
+        row = await self.fetchone("SELECT value FROM user_prefs WHERE user_id=? AND key=?", (user_id, key))
+        return row["value"] if row else None
+
+    async def pref_set(self, user_id: int, key: str, value: str) -> None:
+        await self.execute("INSERT OR REPLACE INTO user_prefs VALUES (?,?,?)", (user_id, key, value))
+
+    async def kv_get(self, key: str) -> str | None:
+        row = await self.fetchone("SELECT value FROM kv WHERE key=?", (key,))
+        return row["value"] if row else None
+
+    async def kv_set(self, key: str, value: str | None) -> None:
+        if value is None:
+            await self.execute("DELETE FROM kv WHERE key=?", (key,))
+        else:
+            await self.execute("INSERT OR REPLACE INTO kv VALUES (?,?)", (key, value))
+
+    # share-to-channel offers (Telegram file IDs only, never links)
+    async def share_put(self, token: str, user_id: int, files: list[dict], caption: str, now: float) -> None:
+        await self.execute("INSERT INTO shares(token, user_id, files, caption, created_at) VALUES (?,?,?,?,?)",
+                           (token, user_id, json.dumps(files), caption, now))
+
+    async def share_get(self, token: str) -> dict | None:
+        row = await self.fetchone("SELECT * FROM shares WHERE token=?", (token,))
+        if not row:
+            return None
+        d = dict(row)
+        d["files"] = json.loads(d["files"])
+        return d
+
+    async def share_mark(self, token: str) -> bool:
+        return await self.execute("UPDATE shares SET shared=1 WHERE token=? AND shared=0", (token,)) > 0
+
+    async def shares_prune(self, before: float) -> None:
+        await self.execute("DELETE FROM shares WHERE created_at<?", (before,))
 
     # errors
     async def error_record(self, job_id: str, stage: str, type_: str, message: str, stderr_tail: str,

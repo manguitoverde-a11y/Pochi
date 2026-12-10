@@ -1,0 +1,117 @@
+"""/settings (personal on/off options), the Share button, and /channel (admin)."""
+from __future__ import annotations
+
+import logging
+
+from aiogram import Bot, F, Router
+from aiogram.filters import Command
+from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
+
+from ..delivery.aiogram_api import keyboard
+from ..delivery.telegram import PermanentSendError, TransientSendError
+from ..text import messages as M
+from .access import is_admin
+from .prefs import DEFAULTS, settings_view
+from .state import AppState
+
+log = logging.getLogger(__name__)
+router = Router(name="settings")
+
+
+@router.message(Command("settings"))
+async def settings_cmd(message: Message, app: AppState) -> None:
+    text, rows = settings_view(await app.prefs.all(message.from_user.id))
+    await message.answer(text, reply_markup=keyboard(rows))
+
+
+@router.callback_query(F.data.startswith("pref:"))
+async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
+    key = cb.data.split(":", 1)[1]
+    if key not in DEFAULTS or not app.access.is_allowed(cb.from_user.id):
+        await cb.answer()
+        return
+    await app.prefs.toggle(cb.from_user.id, key)
+    _, rows = settings_view(await app.prefs.all(cb.from_user.id))
+    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
+    await cb.answer(M.SETTING_SAVED)
+
+
+@router.callback_query(F.data.startswith("share:"))
+async def share(cb: CallbackQuery, app: AppState) -> None:
+    if not app.access.is_allowed(cb.from_user.id):
+        await cb.answer()
+        return
+    try:
+        text, done = await app.sharing.share(cb.data.split(":", 1)[1], cb.from_user.id)
+    except (PermanentSendError, TransientSendError) as e:
+        log.warning("Sharing to the channel failed: %s", e)
+        await cb.answer(M.SHARE_FAILED, show_alert=True)
+        return
+    await cb.answer(text)
+    if done:
+        ch = await app.sharing.channel()
+        label = M.SHARED_BUTTON.format(channel=ch[1] if ch else "")
+        if cb.message.text:   # the small prompt under an album
+            await cb.message.edit_text(label)
+        else:
+            await cb.message.edit_reply_markup(reply_markup=keyboard([[(label, "noop")]]))
+
+
+@router.callback_query(F.data == "noop")
+async def noop(cb: CallbackQuery) -> None:
+    await cb.answer(M.SHARE_ALREADY)
+
+
+def _channel_view(ch, everyone: bool):
+    if ch is None:
+        return ("No channel is linked.\n\nTo link one: add me to your channel as an administrator "
+                "with permission to post messages. I'll link it and tell you."), None
+    who = "everyone allowed" if everyone else "only you"
+    text = f"📢 Linked channel: {ch[1]}\nWho can share: {who}"
+    rows = [[("Let everyone allowed share" if not everyone else "Only I can share", "chan:everyone")],
+            [("Unlink this channel", "chan:unlink")]]
+    return text, rows
+
+
+@router.message(Command("channel"))
+async def channel_cmd(message: Message, app: AppState) -> None:
+    if not is_admin(message.from_user.id, app.settings):
+        return
+    text, rows = _channel_view(await app.sharing.channel(), await app.sharing.everyone())
+    await message.answer(text, reply_markup=keyboard(rows))
+
+
+@router.callback_query(F.data.startswith("chan:"))
+async def channel_buttons(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    if cb.data == "chan:everyone":
+        await app.sharing.set_everyone(not await app.sharing.everyone())
+    elif cb.data == "chan:unlink":
+        await app.sharing.unlink()
+    text, rows = _channel_view(await app.sharing.channel(), await app.sharing.everyone())
+    await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    await cb.answer("Saved")
+
+
+@router.my_chat_member()
+async def membership(event: ChatMemberUpdated, bot: Bot, app: AppState) -> None:
+    """Channel + admin adds the bot as administrator -> link it. Anything else that isn't private -> leave."""
+    chat, status = event.chat, event.new_chat_member.status
+    if chat.type == "private":
+        return
+    if chat.type == "channel":
+        if status == "administrator":
+            reply = await app.sharing.link(chat.id, chat.title or "your channel", by=event.from_user.id)
+            if reply:
+                await app.api.send_text(app.settings.admin_id, reply)
+                return
+        elif status in ("left", "kicked"):
+            ch = await app.sharing.channel()
+            if ch and ch[0] == chat.id:
+                await app.sharing.unlink()
+                await app.api.send_text(app.settings.admin_id, f"📢 I was removed from \"{ch[1]}\", so it's unlinked.")
+            return
+    if status in ("member", "administrator"):
+        await bot.leave_chat(chat.id)

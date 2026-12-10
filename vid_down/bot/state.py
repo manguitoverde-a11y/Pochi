@@ -20,4 +20,6 @@ class AppState:
     versions: dict[str, str] = field(default_factory=dict)
     redactor: Any = None
     access: Any = None   # bot.users.AccessList
+    prefs: Any = None    # bot.prefs.Prefs
+    sharing: Any = None  # bot.sharing.Sharing
     started_at: float = field(default_factory=time.time)

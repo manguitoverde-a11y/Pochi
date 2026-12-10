@@ -57,10 +57,29 @@ HELP = (
     "Put the command in the video's caption, or reply to the video with it (videos up to 20 MB).\n\n"
     "Telegram lets me send files up to 50 MB. For bigger videos I pick a smaller quality, "
     "or squish them if I have to (that can take a few minutes).\n\n"
+    "/settings — your options (TikTok slideshow music, deleting your links)\n"
     "/info — your stats\n"
     "/status — the queue and Instagram status\n"
-    "/users, /adduser, /removeuser — Onii-chan only: who can use me (or just share a contact)"
+    "/users, /adduser, /removeuser — Onii-chan only: who can use me (or just share a contact)\n"
+    "/channel — Onii-chan only: the channel the Share button posts to"
 )
+
+# --- /settings --------------------------------------------------------------------------------
+SETTINGS_TITLE = "⚙️ Your settings, Senpai~ Tap to switch:"
+PREF_TIKTOK_MUSIC = "Send TikTok slideshow music"
+PREF_DELETE_LINK = "Delete my link once it's delivered"
+SETTING_SAVED = "Saved~!"
+
+# --- sharing to the linked channel ---------------------------------------------------------------
+SHARE_BUTTON = "📢 Share to {channel}"
+SHARE_PROMPT = "📢 Want to share this to {channel}?"
+SHARED = "📢 Shared to {channel}~!"
+SHARED_BUTTON = "✅ Shared to {channel}"
+SHARE_ALREADY = "Already shared, Senpai~"
+SHARE_EXPIRED = "😵 That one's too old to share now, gomen~"
+SHARE_NOT_ALLOWED = "🔒 Only Onii-chan can share to the channel~"
+SHARE_FAILED = "😵 I couldn't post there, Onii-chan should check my admin rights in the channel~"
+SHARE_NO_CHANNEL = "📢 No channel is linked right now~"
 
 # Short site names for the persona lines ("Insta's a huge baka!")
 SHORT_SITE = {"instagram": "Insta"}

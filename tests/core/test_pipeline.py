@@ -68,6 +68,9 @@ class FakeApi:
     async def send_cached_group(self, chat_id, files, caption):
         self.cached += [f.file_id for f in files]
 
+    async def delete(self, chat_id, message_id):
+        pass
+
 
 class FakeStatus:
     def __init__(self):
@@ -380,3 +383,92 @@ def test_scratch_falls_back_when_ram_is_not_writable(tmp_path, monkeypatch, capl
         d = s.job_dir("X")
     assert d.parent == tmp_path / "ov" and d.is_dir()
     assert "not writable" in caplog.text
+
+
+class PrefsStub:
+    def __init__(self, **values):
+        self.values = values
+
+    async def get(self, user_id, key):
+        from vid_down.bot.prefs import DEFAULTS
+        return self.values.get(key, DEFAULTS[key])
+
+
+class SlideshowSource(FakeSource):
+    async def fetch(self, url, workdir, ctx):
+        self.calls.append(workdir)
+        workdir.mkdir(parents=True, exist_ok=True)
+        jpg = workdir / "a_01.jpg"
+        jpg.write_bytes(b"\xff\xd8\xff\xe0" + b"fake")
+        mp3 = workdir / "a_02.mp3"
+        mp3.write_bytes(b"ID3 fake")
+        return FetchResult([MediaItem(jpg, "photo"), MediaItem(mp3, "audio")], "cap", "tiktok")
+
+
+async def test_tiktok_slideshow_music_follows_the_setting(env):
+    deps, src, tmp = env
+    deps.router = Router([SlideshowSource("tiktok")])
+    deps.prefs = PrefsStub(tiktok_music=False)
+    await run(deps, link("https://t/1", site="tiktok"))
+    assert deps.api.sent == ["a_01.jpg"]
+    deps.prefs = PrefsStub(tiktok_music=True)
+    j = link("https://t/1", site="tiktok"); j.id = "MUSIC1"
+    await run(deps, j)                         # cached copy has no music -> download again with it
+    assert deps.api.sent[-2:] == ["a_01.jpg", "a_02.mp3"]
+
+
+class DeletingApi(FakeApi):
+    def __init__(self):
+        super().__init__()
+        self.deleted = []
+
+    async def delete(self, chat_id, message_id):
+        self.deleted.append(message_id)
+
+
+async def test_link_message_is_deleted_after_delivery_when_set(env):
+    deps, src, tmp = env
+    deps.api = DeletingApi()
+    deps.prefs = PrefsStub(delete_link=True)
+    await run(deps, link())
+    assert deps.api.deleted == [1]
+
+
+async def test_link_message_kept_when_setting_off_or_on_failure(env):
+    deps, src, tmp = env
+    deps.api = DeletingApi()
+    deps.prefs = PrefsStub(delete_link=False)
+    await run(deps, link())
+    deps.prefs = PrefsStub(delete_link=True)
+    src.behaviour = [NotFound("gone")]
+    j = link("https://y/2"); j.id = "FAIL02"
+    await run(deps, j)
+    assert deps.api.deleted == []
+
+
+async def test_link_message_waits_for_the_other_links_in_it(env):
+    deps, src, tmp = env
+    deps.api = DeletingApi()
+    deps.prefs = PrefsStub(delete_link=True)
+    a, b = link("https://y/a"), link("https://y/b")
+    a.id, b.id = "JOBAAA", "JOBBBB"
+    await deps.queue.enqueue(a); await deps.queue.enqueue(b)
+    p = Pipeline(deps)
+    await p.run(await deps.queue.claim_next(lambda j: asyncio.sleep(0, True)))
+    assert deps.api.deleted == []              # the second link from the same message is still queued
+    await p.run(await deps.queue.claim_next(lambda j: asyncio.sleep(0, True)))
+    assert deps.api.deleted == [1]
+
+
+async def test_share_is_offered_after_delivery(env):
+    deps, src, tmp = env
+    offers = []
+
+    class SharingStub:
+        async def offer(self, user_id, chat_id, files, caption, message_ids):
+            offers.append((user_id, [f.file_id for f in files], caption))
+    deps.sharing = SharingStub()
+    await run(deps, link())
+    j = link(); j.id = "CACHE9"
+    await run(deps, j)                         # a cached delivery can be shared too
+    assert offers == [(5, ["FID"], "cap"), (5, ["FID"], "cap")]

@@ -8,8 +8,8 @@ from pathlib import Path
 from aiogram import Bot
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter,
                                 TelegramServerError)
-from aiogram.types import (FSInputFile, InputMediaAudio, InputMediaDocument, InputMediaPhoto, InputMediaVideo,
-                           Message, ReplyParameters)
+from aiogram.types import (FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaAudio,
+                           InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message, ReplyParameters)
 
 from ..core.models import MediaItem
 from .download_errors import map_download_error
@@ -38,17 +38,26 @@ def translate(e: Exception) -> Exception:
     return PermanentSendError(str(e))
 
 
+def keyboard(rows) -> InlineKeyboardMarkup | None:
+    """[[(label, callback_data), ...], ...] -> inline keyboard (None removes it)."""
+    if not rows:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t, callback_data=d) for t, d in row]
+                                                 for row in rows])
+
+
 def sent_from(msg: Message, as_document: bool = False) -> SentFile:
+    mid = msg.message_id
     if msg.video:
-        return SentFile("video", msg.video.file_id)
+        return SentFile("video", msg.video.file_id, mid)
     if msg.photo:
-        return SentFile("photo", msg.photo[-1].file_id)
+        return SentFile("photo", msg.photo[-1].file_id, mid)
     if msg.animation:
-        return SentFile("animation", msg.animation.file_id)
+        return SentFile("animation", msg.animation.file_id, mid)
     if msg.audio:
-        return SentFile("audio", msg.audio.file_id)
+        return SentFile("audio", msg.audio.file_id, mid)
     if msg.document:
-        return SentFile("document", msg.document.file_id)
+        return SentFile("document", msg.document.file_id, mid)
     raise PermanentSendError("sent message carries no file")
 
 
@@ -107,19 +116,28 @@ class AiogramApi:
         msgs = await self._with_caption(fn, caption)
         return [sent_from(m) for m in msgs]
 
-    async def send_cached_one(self, chat_id: int, file: SentFile, caption: str | None) -> None:
-        await self._send_single(chat_id, file.kind, file.file_id, caption)
+    async def send_cached_one(self, chat_id: int, file: SentFile, caption: str | None) -> list[int]:
+        msg = await self._send_single(chat_id, file.kind, file.file_id, caption)
+        return [msg.message_id]
 
-    async def send_cached_group(self, chat_id: int, files: list[SentFile], caption: str | None) -> None:
+    async def send_cached_group(self, chat_id: int, files: list[SentFile], caption: str | None) -> list[int]:
         async def fn(cap, pm):
             media = [_media(f.kind, f.file_id, cap if i == 0 else None, pm) for i, f in enumerate(files)]
             return await self.bot.send_media_group(chat_id, media=media)
-        await self._with_caption(fn, caption)
+        msgs = await self._with_caption(fn, caption)
+        return [m.message_id for m in msgs]
 
-    async def send_text(self, chat_id: int, text: str, reply_to: int | None = None) -> int:
+    async def add_buttons(self, chat_id: int, message_id: int, rows) -> None:
+        try:
+            await self.bot.edit_message_reply_markup(chat_id=chat_id, message_id=message_id,
+                                                     reply_markup=keyboard(rows))
+        except TelegramAPIError as e:
+            log.debug("could not set buttons: %s", e)
+
+    async def send_text(self, chat_id: int, text: str, reply_to: int | None = None, buttons=None) -> int:
         rp = ReplyParameters(message_id=reply_to, allow_sending_without_reply=True) if reply_to else None
         try:
-            msg = await self.bot.send_message(chat_id, text, reply_parameters=rp)
+            msg = await self.bot.send_message(chat_id, text, reply_parameters=rp, reply_markup=keyboard(buttons))
         except TelegramAPIError as e:
             raise translate(e) from None
         return msg.message_id

@@ -22,6 +22,7 @@ GROUPABLE = ("photo", "video")
 class SentFile:
     kind: str        # video | photo | animation | audio | document
     file_id: str
+    message_id: int | None = None   # where it landed (for the Share button); not stored in the cache
 
 
 class TransientSendError(Exception):
@@ -128,9 +129,13 @@ async def deliver(api: TelegramApi, chat_id: int, result: FetchResult) -> list[S
     return sent
 
 
-async def deliver_cached(api: TelegramApi, chat_id: int, files: list[SentFile], caption: str) -> None:
+async def deliver_cached(api: TelegramApi, chat_id: int, files: list[SentFile], caption: str) -> list[int]:
+    """Re-send files already on Telegram. Returns the new message IDs (when the API reports them)."""
+    ids: list[int] = []
     for step in plan_cached(files, caption):
         if step.kind == "group":
-            await with_retries(lambda s=step: api.send_cached_group(chat_id, s.items, s.caption))
+            got = await with_retries(lambda s=step: api.send_cached_group(chat_id, s.items, s.caption))
         else:
-            await with_retries(lambda s=step: api.send_cached_one(chat_id, s.items[0], s.caption))
+            got = await with_retries(lambda s=step: api.send_cached_one(chat_id, s.items[0], s.caption))
+        ids += list(got or [])
+    return ids

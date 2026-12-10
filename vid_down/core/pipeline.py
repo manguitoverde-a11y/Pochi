@@ -66,6 +66,8 @@ class Deps:
     settings: Any
     clock: Callable[[], float] = time.time
     resolve: Any = None   # DNS lookup used to refuse local-network links (tests inject a fake)
+    prefs: Any = None     # bot.prefs.Prefs (personal settings); None = defaults
+    sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
 
 
 class Pipeline:
@@ -155,21 +157,43 @@ class Pipeline:
         finally:
             self.d.scratch.remove(workdir)
 
+    async def _pref(self, job: Job, key: str) -> bool:
+        if self.d.prefs is None:
+            from ..bot.prefs import DEFAULTS
+            return DEFAULTS[key]
+        return await self.d.prefs.get(job.user_id, key)
+
+    async def _after_delivery(self, job: Job, files: list, caption: str, message_ids: list[int]) -> None:
+        if self.d.sharing is not None:
+            await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
+        if job.kind == "link" and await self._pref(job, "delete_link"):
+            if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
+                await self._safe(self.d.api.delete(job.chat_id, job.message_id))
+
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
         url = job.payload["url"]
         await ensure_public(url, self.d.resolve or system_resolve)
         source = self.d.router.route(url)
         key = source.normalize(url)
+        music = await self._pref(job, "tiktok_music") if source.name == "tiktok" else True
         if self.d.settings.cache_enabled:
             hit = await self.d.db.cache_get(key)
+            kinds = [f["kind"] for f in hit[0]] if hit else []
+            slideshow = any(k in ("photo", "document") for k in kinds)
+            if hit and source.name == "tiktok" and slideshow and music and "audio" not in kinds:
+                log.info("Cached slideshow has no music, but this person wants it: downloading again")
+                hit = None
             if hit:
                 files, caption = hit
-                log.info("Cache hit: re-sending %s already on Telegram", _plural(len(files), "file"))
+                sent_files = [SentFile(kind=f["kind"], file_id=f["file_id"]) for f in files]
+                if not music and slideshow:
+                    sent_files = [f for f in sent_files if f.kind != "audio"]
+                log.info("Cache hit: re-sending %s already on Telegram", _plural(len(sent_files), "file"))
                 await report("sending")
-                sent_files = [SentFile(**f) for f in files]
                 try:
-                    await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
+                    ids = await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
                     await self._count(job, [f.kind for f in sent_files], 0)
+                    await self._after_delivery(job, sent_files, caption, ids)
                     return
                 except PermanentSendError as e:
                     # File IDs only work for the bot that uploaded them (e.g. after switching tokens):
@@ -182,6 +206,9 @@ class Pipeline:
         log.info("Downloaded %s (%s) with %s in %.0f s: %s", _plural(len(result.items), "file"),
                  _mb(i.path for i in result.items), source.name, time.monotonic() - t0,
                  ", ".join(i.path.name for i in result.items))
+        if result.source == "tiktok" and not music and any(i.kind == "photo" for i in result.items):
+            result.items = [i for i in result.items if i.kind != "audio"]
+            log.info("Leaving out the slideshow music (this person's setting)")
         await report("processing")
         t0 = time.monotonic()
         result.items = [await make_telegram_ready(ctx, it) for it in result.items]
@@ -189,8 +216,10 @@ class Pipeline:
         sent = await self._send(job, result, report)
         if self.d.settings.cache_enabled and sent:
             for k in [key, *result.cache_keys]:
-                await self.d.db.cache_put(k, [asdict(f) for f in sent], result.caption, self.d.clock())
+                await self.d.db.cache_put(k, [{"kind": f.kind, "file_id": f.file_id} for f in sent],
+                                          result.caption, self.d.clock())
         await self._count(job, [i.kind for i in result.items], downloaded)
+        await self._after_delivery(job, sent, result.caption, [f.message_id for f in sent if f.message_id])
 
     async def _media(self, job: Job, ctx: JobContext, report) -> None:
         await report("downloading")
@@ -204,8 +233,9 @@ class Pipeline:
         else:
             item = await convert(ctx, src)
         caption = ""   # like v1: edited videos come back without a caption
-        await self._send(job, FetchResult([item], caption, "local"), report)
+        sent = await self._send(job, FetchResult([item], caption, "local"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
+        await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
 
     async def _count(self, job: Job, kinds: list[str], nbytes: int) -> None:
         """Per-user totals for /info (v1's videos/images sent and total downloaded)."""

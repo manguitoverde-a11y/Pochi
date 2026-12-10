@@ -12,7 +12,9 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
 
-from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_users
+from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_settings, routes_users
+from .bot.prefs import Prefs
+from .bot.sharing import Sharing
 from .bot.middleware import AccessMiddleware
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
@@ -68,6 +70,7 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
                 await notifier.admin(f"🍪 The {display(site)} session cookie {when}. "
                                      f"Send a fresh cookies.txt with /cookies.")
             await db.errors_prune(now - 14 * DAY)
+            await db.shares_prune(now - 7 * DAY)
             await db.budget_prune("instagram", now - 2 * DAY)
         except Exception:
             log.exception("daily maintenance failed")
@@ -95,6 +98,8 @@ async def amain() -> None:
     deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),
                 ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
                 scratch=scratch, settings=settings)
+    deps.prefs = Prefs(db)
+    deps.sharing = Sharing(db, api, settings.admin_id)
     pipeline = Pipeline(deps)
 
     if not settings.ram_scratch.is_dir():
@@ -116,11 +121,11 @@ async def amain() -> None:
     access = AccessList(settings, db)
     await access.load()
     dp.message.outer_middleware(AccessMiddleware(access))
-    dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_media.router,
-                       routes_links.router)
+    dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_settings.router,
+                       routes_media.router, routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
-                   access=access)
+                   access=access, prefs=deps.prefs, sharing=deps.sharing)
 
     try:
         me = await bot.get_me()

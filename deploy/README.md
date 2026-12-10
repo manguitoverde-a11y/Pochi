@@ -83,12 +83,19 @@ No config editing needed: in your chat with the bot (as the admin), either
 
 The bot confirms and sends them a welcome message. If Telegram doesn't allow that yet (they never opened the bot), it tells you to ask them to press Start. **`/removeuser`** takes someone off the same way, and **`/users`** lists everyone. People in `VID_DOWN_ALLOWED_USER_IDS` stay allowed and can only be removed from the config file.
 
+## 5c. Personal settings and the channel
+
+- **`/settings`** (everyone): on/off buttons for "Send TikTok slideshow music" (off by default) and "Delete my link once it's delivered" (on by default; the bot deletes your link message after the download arrives).
+- **Share to a channel** (admin): add the bot to your Telegram channel as an **administrator with permission to post**. It links the channel and messages you. Every delivered download then gets a "📢 Share to <channel>" button (albums get it on a small message below them); tapping it reposts the same file in the channel. **`/channel`** shows the linked channel, lets you allow your friends to share too, or unlink it. Removing the bot from the channel unlinks it automatically.
+
 ## 6. Smoke checklist
 
 Run this after install and after big changes. Watch `journalctl --user -u vid-down -f` while you go.
 
 - [ ] `/start`, `/help`, `/status` and `/info` reply; the `/info` card disappears after 30 s. A non-allowlisted account gets "This is a private bot." once.
 - [ ] Adding the bot to a group makes it leave.
+- [ ] `/settings` toggles both options. With link deletion on, your link message disappears after the download arrives.
+- [ ] Add the bot to your channel as admin → "Linked channel …" message. A download shows "📢 Share to …"; tapping it posts to the channel and the button turns into "✅ Shared to …".
 - [ ] `/adduser` → pick a friend → "✅ … can now use the bot", and they get the welcome. `/users` lists them; `/removeuser` takes them off and they get "This is a private bot." again.
 - [ ] One link per site: YouTube video, YouTube Short, Instagram post, reel, carousel (>1 photo), story, `/share/` link, X post with video, X post with 4 photos, TikTok video, TikTok photo post (slideshow), Reddit video, Reddit single image, Reddit gallery, Facebook / `fb.watch`, Erome album, `i.4cdn.org` webm, Twitch clip. A Twitch channel link → "I can't download from this link." A Bunkr album or file link (not the homepage) arrives via gallery-dl, up to 10 files.
 - [ ] One message with two links → two "Queued" messages, both delivered.
