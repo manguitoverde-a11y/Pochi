@@ -36,6 +36,8 @@ class FakeSource:
     async def fetch(self, url, workdir, ctx):
         self.calls.append(workdir)
         b = self.behaviour.pop(0) if self.behaviour else "ok"
+        if isinstance(b, type) and issubclass(b, Exception):
+            raise b()                     # built during the job, like real errors
         if isinstance(b, Exception):
             raise b
         if b == "sleep":
@@ -393,6 +395,9 @@ class PrefsStub:
         from vid_down.bot.prefs import DEFAULTS
         return self.values.get(key, DEFAULTS[key])
 
+    async def persona(self, user_id):
+        return self.values.get("persona", "pochi")
+
 
 class SlideshowSource(FakeSource):
     async def fetch(self, url, workdir, ctx):
@@ -489,3 +494,13 @@ async def test_job_lines_use_the_person_name_when_known(env, caplog):
     with caplog.at_level(logging.INFO):
         await run(deps, link())
     assert "==> New job: YouTube link from Ana" in caplog.text
+
+
+async def test_job_messages_use_the_senders_personality(env):
+    from vid_down.text import messages as M, normal, pochi
+    deps, src, tmp = env
+    deps.prefs = PrefsStub(persona="normal")
+    src.behaviour = [NotFound]
+    await run(deps, link())
+    assert deps.status.events[-1] == ("failed", normal.NOT_FOUND)
+    assert M.NOT_FOUND == pochi.NOT_FOUND          # back to the default once the job is over

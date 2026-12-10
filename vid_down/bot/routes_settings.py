@@ -20,7 +20,8 @@ router = Router(name="settings")
 
 @router.message(Command("settings"))
 async def settings_cmd(message: Message, app: AppState) -> None:
-    text, rows = settings_view(await app.prefs.all(message.from_user.id))
+    uid = message.from_user.id
+    text, rows = settings_view(await app.prefs.all(uid), await app.prefs.persona(uid))
     await message.answer(text, reply_markup=keyboard(rows))
 
 
@@ -31,9 +32,22 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         return
     await app.prefs.toggle(cb.from_user.id, key)
-    _, rows = settings_view(await app.prefs.all(cb.from_user.id))
+    _, rows = settings_view(await app.prefs.all(cb.from_user.id), await app.prefs.persona(cb.from_user.id))
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
     await cb.answer(M.SETTING_SAVED)
+
+
+@router.callback_query(F.data == "persona:next")
+async def next_persona(cb: CallbackQuery, app: AppState) -> None:
+    uid = cb.from_user.id
+    if not app.access.is_allowed(uid):
+        await cb.answer()
+        return
+    persona = await app.prefs.next_persona(uid)
+    with M.speaking(persona):   # redraw the menu in the new voice right away
+        text, rows = settings_view(await app.prefs.all(uid), persona)
+        await cb.message.edit_text(text, reply_markup=keyboard(rows))
+        await cb.answer(M.SETTING_SAVED)
 
 
 @router.callback_query(F.data.startswith("share:"))

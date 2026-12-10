@@ -30,7 +30,8 @@ async def test_settings_view():
     text, rows = settings_view({"tiktok_music": False, "delete_link": True})
     assert text == M.SETTINGS_TITLE
     assert rows == [[("⬜ " + M.PREF_TIKTOK_MUSIC, "pref:tiktok_music")],
-                    [("✅ " + M.PREF_DELETE_LINK, "pref:delete_link")]]
+                    [("✅ " + M.PREF_DELETE_LINK, "pref:delete_link")],
+                    [("🎭 Personality: Pochi (anime girl)", "persona:next")]]
 
 
 class Api:

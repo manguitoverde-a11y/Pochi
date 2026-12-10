@@ -1,7 +1,8 @@
 import pytest
 
 from vid_down.core.errors import InvalidInput
-from vid_down.core.netguard import LOCAL_MESSAGE, ensure_public
+from vid_down.core.netguard import ensure_public
+from vid_down.text import messages as M
 
 pytestmark = pytest.mark.anyio
 
@@ -21,7 +22,7 @@ def resolver(mapping):
 async def test_local_addresses_refused(url):
     with pytest.raises(InvalidInput) as e:
         await ensure_public(url, resolve=resolver({}))
-    assert e.value.user_message == LOCAL_MESSAGE
+    assert e.value.user_message == M.PRIVATE_NETWORK
 
 
 async def test_public_hostname_allowed():

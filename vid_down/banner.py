@@ -31,7 +31,7 @@ def startup_lines(bot: str, users: int, cookies: list[str], ram: str, channel: s
         import unicodedata
         channel = unicodedata.normalize("NFKD", channel).encode("ascii", "ignore").decode().strip() or "(linked)"
     return [bar,
-            f"  vid-down v2 is online as {bot}",
+            f"  Pochi (vid-down v2) is online as {bot}",
             f"  {users} users can use the bot",
             *(f"  {c}" for c in cookies),
             f"  {ram}",

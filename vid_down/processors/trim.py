@@ -13,8 +13,6 @@ from .telegram_ready import X264, fit, reencode_timeout, run_ffmpeg, video_plan
 
 from ..text import messages as M
 
-USAGE = M.TRIM_USAGE
-ORDER = M.TRIM_ORDER
 _TIME = r"\d+(?::\d{1,2}){0,2}(?:\.\d+)?"
 _RE = re.compile(rf"^\s*(exact\s+)?({_TIME})\s*-\s*({_TIME})\s*$", re.IGNORECASE)
 
@@ -30,7 +28,7 @@ def parse_time(text: str) -> float:
     parts = text.split(":")
     nums = [float(p) for p in parts]
     if any(n >= 60 for n in nums[1:]):
-        raise ValueError(USAGE)
+        raise ValueError(M.TRIM_USAGE)
     total = 0.0
     for n in nums:
         total = total * 60 + n
@@ -40,10 +38,10 @@ def parse_time(text: str) -> float:
 def parse_trim(args: str) -> TrimSpec:
     m = _RE.match(args or "")
     if not m:
-        raise ValueError(USAGE)
+        raise ValueError(M.TRIM_USAGE)
     start, end = parse_time(m.group(2)), parse_time(m.group(3))
     if end <= start:
-        raise ValueError(ORDER)
+        raise ValueError(M.TRIM_ORDER)
     return TrimSpec(start, end, bool(m.group(1)))
 
 

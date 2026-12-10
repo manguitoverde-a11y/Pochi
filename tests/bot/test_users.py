@@ -2,7 +2,8 @@
 import pytest
 
 from helpers import settings
-from vid_down.bot.users import AccessList, WELCOME, add_user, format_users, remove_user
+from vid_down.text import pochi
+from vid_down.bot.users import AccessList, add_user, format_users, remove_user
 from vid_down.delivery.telegram import PermanentSendError
 from vid_down.storage.db import Database
 
@@ -43,7 +44,7 @@ async def test_add_user_allows_persists_and_welcomes(db, tmp_path):
     a, api = await access(db), Api()
     reply = await add_user(a, api, ADMIN, 42, "Ana Lopez")
     assert a.is_allowed(42) and reply == "✅ Ana Lopez can now use the bot. I sent them a welcome message."
-    assert api.sent == [(42, WELCOME)]
+    assert api.sent == [(42, pochi.WELCOME)]
     again = await access(db)                       # survives a restart
     assert again.is_allowed(42)
 
@@ -86,3 +87,16 @@ async def test_format_users(db):
     await add_user(a, Api(), ADMIN, 42, "Ana Lopez")
     text = format_users(a)
     assert "Admin: 1" in text and "Ana Lopez (42)" in text and "7 (from the config file)" in text
+
+
+async def test_welcome_uses_the_new_persons_personality_not_the_admins(db):
+    from vid_down.bot.prefs import Prefs
+    from vid_down.text import messages as M, normal
+    await Prefs(db).next_persona(43)                  # 43 picked Normal before (re-added later)
+    a, api = await access(db), Api()
+    with M.speaking("normal"):                        # the admin uses Normal; 42 is new
+        await add_user(a, api, ADMIN, 42, "Ana", prefs=Prefs(db))
+        await add_user(a, api, ADMIN, 43, "Beto", prefs=Prefs(db))
+    with M.speaking("pochi"):
+        await add_user(a, api, ADMIN, 44, "Caro")
+    assert api.sent == [(42, pochi.WELCOME), (43, normal.WELCOME), (44, pochi.WELCOME)]

@@ -10,7 +10,7 @@ from ..delivery.telegram import PermanentSendError, TransientSendError
 
 log = logging.getLogger(__name__)
 
-from ..text.messages import WELCOME
+from ..text import messages as M
 
 
 class AccessList:
@@ -36,7 +36,7 @@ class AccessList:
         return await self.db.allowed_remove(user_id)
 
 
-async def add_user(access: AccessList, api, admin_id: int, user_id: int, name: str) -> str:
+async def add_user(access: AccessList, api, admin_id: int, user_id: int, name: str, prefs=None) -> str:
     """Allow someone and welcome them. Returns the reply for the admin."""
     name = name.strip() or str(user_id)
     if access.is_allowed(user_id):
@@ -44,7 +44,10 @@ async def add_user(access: AccessList, api, admin_id: int, user_id: int, name: s
     await access.add(user_id, name, admin_id)
     log.info("Admin allowed user %s", user_id)
     try:
-        await api.send_text(user_id, WELCOME)
+        persona = await prefs.persona(user_id) if prefs is not None else M.DEFAULT
+        with M.speaking(persona):   # their personality, not the admin's
+            welcome = M.WELCOME
+        await api.send_text(user_id, welcome)
     except (PermanentSendError, TransientSendError):
         return (f"✅ {name} can now use the bot. I couldn't message them yet: Telegram only lets bots write "
                 f"to people who opened the bot first. Ask them to open it and press Start.")

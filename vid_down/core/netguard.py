@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from .errors import InvalidInput
 
-from ..text.messages import PRIVATE_NETWORK as LOCAL_MESSAGE
+from ..text import messages as M
 LOCAL_SUFFIXES = (".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
 
 Resolver = Callable[[str], Awaitable[list[str]]]
@@ -35,10 +35,10 @@ async def ensure_public(url: str, resolve: Resolver = system_resolve) -> None:
     if not host:
         return
     if host == "localhost" or host.endswith(".localhost") or host.endswith(LOCAL_SUFFIXES) or _is_local_ip(host):
-        raise InvalidInput(LOCAL_MESSAGE)
+        raise InvalidInput(M.PRIVATE_NETWORK)
     try:
         addresses = await asyncio.wait_for(resolve(host), timeout=10)
     except (OSError, asyncio.TimeoutError, UnicodeError):
         return   # can't resolve: the downloader will fail with its own clear error
     if any(_is_local_ip(a) for a in addresses):
-        raise InvalidInput(LOCAL_MESSAGE)
+        raise InvalidInput(M.PRIVATE_NETWORK)

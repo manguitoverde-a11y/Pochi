@@ -6,7 +6,7 @@ from aiogram.filters import Command
 from aiogram.types import (KeyboardButton, KeyboardButtonRequestUsers, Message, ReplyKeyboardMarkup,
                            ReplyKeyboardRemove)
 
-from ..text.messages import NO_LINK
+from ..text import messages as M
 from .access import is_admin
 from .state import AppState
 from .users import add_user, format_users, remove_user
@@ -31,14 +31,14 @@ def _name(first: str | None, last: str | None, username: str | None, user_id: in
 @router.message(F.contact)
 async def shared_contact(message: Message, app: AppState) -> None:
     if not is_admin(message.from_user.id, app.settings):
-        await message.answer(NO_LINK)
+        await message.answer(M.NO_LINK)
         return
     c = message.contact
     if not c.user_id:
         await message.answer(NO_ID)
         return
     await message.answer(await add_user(app.access, app.api, app.settings.admin_id, c.user_id,
-                                        _name(c.first_name, c.last_name, None, c.user_id)))
+                                        _name(c.first_name, c.last_name, None, c.user_id), prefs=app.prefs))
 
 
 @router.message(Command("adduser"))
@@ -65,7 +65,7 @@ async def picked(message: Message, app: AppState) -> None:
         picks = [(uid, str(uid)) for uid in (getattr(shared, "user_ids", None) or [])]
     for user_id, name in picks:
         if shared.request_id == ADD:
-            text = await add_user(app.access, app.api, app.settings.admin_id, user_id, name)
+            text = await add_user(app.access, app.api, app.settings.admin_id, user_id, name, prefs=app.prefs)
         else:
             text = await remove_user(app.access, user_id, name)
         await message.answer(text, reply_markup=ReplyKeyboardRemove())

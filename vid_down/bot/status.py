@@ -19,8 +19,8 @@ ACTIONS = {"downloading": "record_video_note", "processing": "record_video_note"
            "compressing": "record_video_note", "sending": "upload_video"}
 ACTION_INTERVAL_S = 4.0   # Telegram clears a chat action after ~5 s, so keep refreshing it
 
-STAGES = {"downloading": M.DOWNLOADING, "processing": M.PROCESSING, "sending": M.SENDING,
-          "compressing": M.COMPRESSING}
+STAGES = {"downloading": "DOWNLOADING", "processing": "PROCESSING", "sending": "SENDING",
+          "compressing": "COMPRESSING"}   # message names, looked up in the person's personality
 
 
 def _mins(seconds: float) -> int:
@@ -38,7 +38,7 @@ def progress_bar(pct: float, cells: int = 10) -> str:
 
 
 def stage_text(stage: str) -> str:
-    return STAGES.get(stage, M.WORKING)
+    return getattr(M, STAGES.get(stage, "WORKING"))
 
 
 @dataclass

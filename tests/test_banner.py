@@ -17,7 +17,7 @@ def test_startup_lines_are_ascii_and_cover_everything():
                           ram="RAM disk OK (1.9 GB free)", channel="My Channel")
     text = "\n".join(lines)
     assert text.isascii()
-    for part in ("@vidbot", "4 users", "Reddit cookie: OK", "RAM disk OK", "My Channel", "Ready"):
+    for part in ("Pochi", "@vidbot", "4 users", "Reddit cookie: OK", "RAM disk OK", "My Channel", "Ready"):
         assert part in text
     assert "none linked" in "\n".join(startup_lines("@b", 1, [], "x", None))
 

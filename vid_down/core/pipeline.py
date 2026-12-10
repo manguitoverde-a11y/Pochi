@@ -11,6 +11,7 @@ from typing import Any, Callable, Protocol
 from ..delivery.telegram import PermanentSendError, SentFile, TelegramApi, deliver, deliver_cached
 from ..engines.common import DiskFull
 from ..logging import job_id_var
+from ..text import messages as M
 from ..processors.convert import convert
 from ..processors.probe import probe
 from ..processors.telegram_ready import make_telegram_ready
@@ -79,6 +80,7 @@ class Pipeline:
     # ---- one job -------------------------------------------------------
     async def run(self, job: Job) -> None:
         token = job_id_var.set(job.id)
+        voice = M.persona_var.set(await self._persona(job))   # messages in the sender's personality
         started = time.monotonic()
         who = await self._who(job)
         what = f"{display(job.site)} link" if job.kind == "link" else f"/{job.kind}"
@@ -132,6 +134,7 @@ class Pipeline:
             if not cancelled:
                 await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
                 await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
+            M.persona_var.reset(voice)
             job_id_var.reset(token)
 
     async def _who(self, job: Job) -> str:
@@ -177,6 +180,13 @@ class Pipeline:
                 await self._media(job, ctx, report)
         finally:
             self.d.scratch.remove(workdir)
+
+    async def _persona(self, job: Job) -> str:
+        try:
+            return await self.d.prefs.persona(job.user_id) if self.d.prefs is not None else M.DEFAULT
+        except Exception:
+            log.exception("could not read the personality setting")
+            return M.DEFAULT
 
     async def _pref(self, job: Job, key: str) -> bool:
         if self.d.prefs is None:

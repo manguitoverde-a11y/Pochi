@@ -15,13 +15,13 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_settings, routes_users
 from .bot.prefs import Prefs
 from .bot.sharing import Sharing
-from .bot.middleware import AccessMiddleware
+from .bot.middleware import AccessMiddleware, PersonaMiddleware
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
 from .config import Settings, load_settings, read_env_file
 from .core.errors import display
-from .text.messages import INTERRUPTED
+from .text import messages as M
 from .core.pipeline import Deps, Pipeline
 from .core.queue import JobQueue
 from .core.router import default_router
@@ -113,7 +113,8 @@ async def amain() -> None:
     scratch.wipe_leftovers()
     for job in await queue.recover():
         with contextlib.suppress(Exception):
-            await status.failed(job, INTERRUPTED)
+            with M.speaking(await deps.prefs.persona(job.user_id)):
+                await status.failed(job, M.INTERRUPTED)
     for site in COOKIE_SITES:
         if not settings.cookie_path(site).exists():
             with contextlib.suppress(Exception):
@@ -124,6 +125,8 @@ async def amain() -> None:
     access = AccessList(settings, db)
     await access.load()
     dp.message.outer_middleware(AccessMiddleware(access))
+    dp.message.middleware(PersonaMiddleware(deps.prefs))          # reply in each person's personality
+    dp.callback_query.middleware(PersonaMiddleware(deps.prefs))
     dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_settings.router,
                        routes_media.router, routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,

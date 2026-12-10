@@ -13,7 +13,7 @@ from aiogram.types import Message
 
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
-from ..text.messages import NO_LINK
+from ..text import messages as M
 from .access import is_admin
 from .info import INFO_TTL_S, format_info
 from .parsing import parse_media_command
@@ -69,7 +69,7 @@ async def cookies_cmd(message: Message, app: AppState) -> None:
 @router.message(F.document, _is_cookie_doc)
 async def cookies_doc(message: Message, app: AppState) -> None:
     if not is_admin(message.from_user.id, app.settings):
-        await message.answer(NO_LINK)
+        await message.answer(M.NO_LINK)
         return
     await _install(message, app)
 

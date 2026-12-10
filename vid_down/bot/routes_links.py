@@ -12,7 +12,7 @@ from .state import AppState
 from .status import queued_text
 
 router = Router(name="links")
-from ..text.messages import NO_LINK
+from ..text import messages as M
 
 
 @router.message()
@@ -21,7 +21,7 @@ async def links(message: Message, app: AppState) -> None:
     entities = (message.entities if message.text is not None else message.caption_entities) or []
     urls = extract_urls(text, [e.url for e in entities if e.type == "text_link" and e.url])
     if not urls:
-        await message.reply(NO_LINK)
+        await message.reply(M.NO_LINK)
         return
     for url in urls:
         source = app.source_router.route(url)

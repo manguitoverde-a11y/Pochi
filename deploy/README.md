@@ -63,10 +63,14 @@ journalctl --user -u vid-down -f           # live logs (token and cookies are re
 systemctl --user status vid-down
 ```
 
+### Personalities
+
+The bot is called **Pochi**. Each person picks how she talks with the 🎭 button in `/settings`: **Pochi (anime girl)**, the default, or **Normal** (plain, short messages). All the wording lives in `vid_down/text/pochi.py` and `vid_down/text/normal.py`. Edit the lines there, but keep the `{placeholders}`. Both files must have the same message names, and the tests check that. To show "Pochi" in Telegram chats, change the bot's display name in @BotFather (`/setname`).
+
 ### Reading the console
 
 ```
-21:54:02  INFO           vid-down v2 is online as @yourbot
+21:54:02  INFO           Pochi (vid-down v2) is online as @yourbot
 21:54:05  INFO   6V0HNZ  ==> New job: TikTok link from Ana
 21:54:17  INFO   6V0HNZ  Uploading 1 file (3.2 MB) to Telegram...
 21:54:19  INFO   6V0HNZ  <== Done in 14 s

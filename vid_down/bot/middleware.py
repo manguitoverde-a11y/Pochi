@@ -7,7 +7,8 @@ import time
 from aiogram import BaseMiddleware
 from aiogram.types import Message
 
-from ..text.messages import PRIVATE_BOT
+from ..text import messages as M
+from .persona import in_persona
 from .users import AccessList
 
 log = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ class AccessMiddleware(BaseMiddleware):
         if not self.access.is_allowed(uid):
             if uid is not None and uid not in self.warned:
                 self.warned.add(uid)
-                await event.answer(PRIVATE_BOT)
+                await event.answer(M.PRIVATE_BOT)
             return None
         app = data.get("app")
         if app is not None:   # "Last Interaction" in /info
@@ -34,3 +35,14 @@ class AccessMiddleware(BaseMiddleware):
             except Exception:
                 log.exception("could not record user activity")
         return await handler(event, data)
+
+
+
+class PersonaMiddleware(BaseMiddleware):
+    """Answer each person in the personality they picked in /settings (logic in bot/persona.py)."""
+
+    def __init__(self, prefs):
+        self.prefs = prefs
+
+    async def __call__(self, handler, event, data):
+        return await in_persona(self.prefs, event, lambda: handler(event, data))

@@ -3,10 +3,8 @@ import pytest
 
 from vid_down.bot.parsing import media_target_error
 from vid_down.bot.status import queued_text, stage_text
-from vid_down.bot.users import WELCOME
 from vid_down.core.errors import (InvalidInput, NotFound, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed,
                                   TooLarge, Unsupported, bug_message)
-from vid_down.core.netguard import LOCAL_MESSAGE
 from vid_down.processors.compress import plan_compress
 from vid_down.processors.trim import parse_trim
 from vid_down.text import messages as M
@@ -29,7 +27,7 @@ def test_errors():
     assert ToolFailed("t", "e").user_message == "🙅‍♀️ uwu Couldn't grab it. Try again."
     assert TooLarge(1).user_message == "📏 Senpai, too big! 50 MB max uwu"
     assert TooLarge(1, limit_mb=20).user_message == "📏 Senpai, too big! 20 MB max uwu"
-    assert LOCAL_MESSAGE == "⚠️ H-Hey! No private networks! u//u"
+    assert M.PRIVATE_NETWORK == "⚠️ H-Hey! No private networks! u//u"
     assert bug_message("ABC123") == "🚑 Send help, I died~ (job ABC123)"
 
 
@@ -57,7 +55,7 @@ def test_trim_messages(text, msg):
 
 def test_other_messages_have_the_persona():
     assert media_target_error(False) == M.NO_VIDEO_TO_EDIT
-    assert WELCOME == M.WELCOME and "Kyaa" in WELCOME and "/help" in WELCOME
+    assert "Kyaa" in M.WELCOME and "/help" in M.WELCOME
     assert "private bot" in M.PRIVATE_BOT and "Gomen" in M.PRIVATE_BOT
     assert InvalidInput(M.trim_past_end("0:05")).user_message == "⏱️ The video is only 0:05 long, baka~"
 

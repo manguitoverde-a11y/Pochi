@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..text import messages as M
 
 DEFAULTS = {"tiktok_music": False, "delete_link": True}
-LABELS = {"tiktok_music": M.PREF_TIKTOK_MUSIC, "delete_link": M.PREF_DELETE_LINK}
+LABELS = {"tiktok_music": "PREF_TIKTOK_MUSIC", "delete_link": "PREF_DELETE_LINK"}   # message names
 
 
 class Prefs:
@@ -18,12 +18,23 @@ class Prefs:
     async def all(self, user_id: int) -> dict[str, bool]:
         return {k: await self.get(user_id, k) for k in DEFAULTS}
 
+    async def persona(self, user_id: int) -> str:
+        value = await self.db.pref_get(user_id, "persona")
+        return value if value in M.PERSONAS else M.DEFAULT
+
+    async def next_persona(self, user_id: int) -> str:
+        order = M.ORDER
+        new = order[(order.index(await self.persona(user_id)) + 1) % len(order)]
+        await self.db.pref_set(user_id, "persona", new)
+        return new
+
     async def toggle(self, user_id: int, key: str) -> bool:
         new = not await self.get(user_id, key)
         await self.db.pref_set(user_id, key, "1" if new else "0")
         return new
 
 
-def settings_view(values: dict[str, bool]) -> tuple[str, list[list[tuple[str, str]]]]:
-    rows = [[(("✅ " if values[k] else "⬜ ") + LABELS[k], f"pref:{k}")] for k in DEFAULTS]
+def settings_view(values: dict[str, bool], persona: str = M.DEFAULT) -> tuple[str, list[list[tuple[str, str]]]]:
+    rows = [[(("✅ " if values[k] else "⬜ ") + getattr(M, LABELS[k]), f"pref:{k}")] for k in DEFAULTS]
+    rows.append([(M.PERSONA_BUTTON.format(name=M.PERSONA_NAMES.get(persona, persona)), "persona:next")])
     return M.SETTINGS_TITLE, rows
