@@ -58,7 +58,8 @@ HELP = (
     "/info — your stats\n"
     "/status — the queue and Instagram status\n"
     "/users, /adduser, /removeuser — admin only: who can use the bot (or just share a contact)\n"
-    "/channel — admin only: the channel the Share button posts to"
+    "/channel — admin only: the channel the Share button posts to\n"
+    "/update — admin only: get the newest version from GitHub and restart"
 )
 
 # --- /settings --------------------------------------------------------------------------------

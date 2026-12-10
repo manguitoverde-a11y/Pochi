@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import sys
 import time
 from importlib import metadata
 from pathlib import Path
@@ -131,7 +132,12 @@ async def amain() -> None:
                        routes_media.router, routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
-                   access=access, prefs=deps.prefs, sharing=deps.sharing)
+                   access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner)
+
+    def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
+        RESTART["wanted"] = True
+        asyncio.get_running_loop().create_task(dp.stop_polling())
+    app.request_restart = request_restart
 
     try:
         me = await bot.get_me()
@@ -149,6 +155,11 @@ async def amain() -> None:
                                   cookies, ram_line(settings.ram_scratch, settings.overflow_dir, ram_ok),
                                   channel[1] if channel else None):
             log.info("%s", line)
+        notice = await db.kv_get("restart_notice")
+        if notice:
+            await db.kv_set("restart_notice", "")
+            with contextlib.suppress(Exception):
+                await api.send_text(int(notice), "✅ Back online with the new version.")
     except Exception:
         log.exception("Could not reach Telegram at startup (will keep retrying)")
     stop = asyncio.Event()
@@ -167,9 +178,16 @@ async def amain() -> None:
         await bot.session.close()
 
 
+RESTART = {"wanted": False}
+RESTART_CODE = 75   # non-zero, so the service's Restart=on-failure starts the new version
+
+
 def main() -> None:
     try:
         asyncio.run(amain())
     except KeyboardInterrupt:
         pass  # Ctrl+C: a running job stays queued and reruns on the next start
+    if RESTART["wanted"]:
+        logging.getLogger("vid_down").info("Restarting with the new version...")
+        sys.exit(RESTART_CODE)
     logging.getLogger("vid_down").info("Stopped")

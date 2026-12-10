@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ from aiogram.types import Message
 
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
+from ..core.updater import self_update, update_reply
 from ..text import messages as M
 from .access import is_admin
 from .info import INFO_TTL_S, format_info
@@ -23,6 +25,7 @@ from .status import StatusSnapshot, format_status
 log = logging.getLogger(__name__)
 router = Router(name="admin")
 MAX_COOKIE_BYTES = 1024 * 1024
+REPO = Path(__file__).resolve().parents[2]   # the folder that holds vid_down/ and .git
 COOKIES_HELP = ("Send your cookies.txt (Netscape format, exported while logged in) as a document, "
                 "with /cookies as the caption or on its own.")
 
@@ -54,6 +57,23 @@ async def _install(message: Message, app: AppState) -> None:
     await message.answer(f"✅ {display(info.site)} cookies updated (session expires {exp}).")
     await app.api.delete(message.chat.id, message.message_id)
     log.info("%s cookies replaced by admin", info.site)
+
+
+@router.message(Command("update"))
+async def update_cmd(message: Message, app: AppState) -> None:
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    queued, running = await app.queue.counts()
+    if queued or running:
+        await message.answer(f"⏳ {queued + running} download(s) still going. Send /update again when they finish.")
+        return
+    await message.answer("🔍 Checking GitHub for updates…")
+    result = await self_update(app.runner, REPO, Path(sys.executable))
+    await message.answer(update_reply(result))
+    if result.restart and app.request_restart is not None:
+        await app.db.kv_set("restart_notice", str(message.chat.id))
+        app.request_restart()
 
 
 @router.message(Command("cookies"))

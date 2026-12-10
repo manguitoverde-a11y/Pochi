@@ -22,4 +22,6 @@ class AppState:
     access: Any = None   # bot.users.AccessList
     prefs: Any = None    # bot.prefs.Prefs
     sharing: Any = None  # bot.sharing.Sharing
+    runner: Any = None   # engines.runner.SubprocessRunner (for /update)
+    request_restart: Any = None   # callable: stop polling and exit so systemd restarts the bot
     started_at: float = field(default_factory=time.time)

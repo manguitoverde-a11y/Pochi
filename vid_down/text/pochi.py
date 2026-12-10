@@ -61,7 +61,8 @@ HELP = (
     "/info — your stats\n"
     "/status — the queue and Instagram status\n"
     "/users, /adduser, /removeuser — the boss only: who can use me (or just share a contact)\n"
-    "/channel — the boss only: the channel the Share button posts to"
+    "/channel — the boss only: the channel the Share button posts to\n"
+    "/update — the boss only: get the newest version from GitHub and restart"
 )
 
 # --- /settings --------------------------------------------------------------------------------
