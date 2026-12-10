@@ -28,10 +28,16 @@ async def links(message: Message, app: AppState) -> None:
         nudge = await message.reply(M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK)
         delete_later(app.api, message.chat.id, nudge.message_id)
         return
+    await enqueue_links(message, app, urls)
+
+
+async def enqueue_links(message: Message, app: AppState, urls: list[str], audio: bool = False) -> None:
+    """One job per link (audio=True: /audio, just the sound)."""
     for url in urls:
         source = app.source_router.route(url)
+        payload = {"url": url, "audio": True} if audio else {"url": url}
         job = Job(id=new_job_id(), user_id=message.from_user.id, chat_id=message.chat.id,
-                  message_id=message.message_id, kind="link", payload={"url": url}, site=source.name)
+                  message_id=message.message_id, kind="link", payload=payload, site=source.name)
         queued, running = await app.queue.counts()
         wait = await app.ig_guard.estimated_wait() if source.name == "instagram" else None
         status = await message.reply(queued_text(queued + running + 1, wait))

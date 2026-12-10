@@ -1,4 +1,4 @@
-"""/trim and /convert on videos the user sends (caption) or replies to."""
+"""/trim, /convert and /audio on videos the user sends (caption) or replies to; /audio also takes links."""
 from __future__ import annotations
 
 import time
@@ -9,7 +9,9 @@ from aiogram.types import Message
 from ..text import messages as M
 from ..core.models import Job, new_job_id
 from ..processors.trim import parse_trim
-from .parsing import media_target_error, parse_media_command
+from ..text.urls import extract_urls
+from .parsing import audio_source, media_target_error, parse_media_command
+from .routes_links import enqueue_links
 from .state import AppState
 from .status import queued_text
 
@@ -38,6 +40,20 @@ def _has_media_command(m: Message) -> bool:
 @router.message(_has_media_command)
 async def media_command(message: Message, app: AppState) -> None:
     cmd, args = parse_media_command(message.caption if message.caption is not None else message.text)
+    if cmd == "audio":
+        reply = message.reply_to_message
+        reply_text = (reply.text or reply.caption) if reply else None
+        reply_ents = ((reply.entities or reply.caption_entities) or []) if reply else []
+        reply_urls = extract_urls(reply_text, [e.url for e in reply_ents if e.type == "text_link" and e.url]) \
+            if reply_text else []
+        use = audio_source(extract_urls(args, []), own_video=video_of(message) is not None,
+                           reply_video=video_of(reply) is not None, reply_urls=reply_urls)
+        if use is None:
+            await message.reply(M.AUDIO_USAGE)
+            return
+        if use in ("links", "reply_links"):
+            await enqueue_links(message, app, extract_urls(args, []) if use == "links" else reply_urls, audio=True)
+            return
     target = message if video_of(message) else message.reply_to_message
     vid = video_of(target)
     err = media_target_error(vid is not None)

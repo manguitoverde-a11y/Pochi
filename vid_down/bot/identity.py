@@ -19,6 +19,7 @@ USER_COMMANDS = [
     ("settings", "ur options 🎀"),
     ("info", "ur stats 📊"),
     ("status", "how long the line is ⏳"),
+    ("audio", "just the sound, as mp3 🎧"),
     ("trim", "cut a video ✂️"),
     ("convert", "turn a video into mp4 🎬"),
 ]

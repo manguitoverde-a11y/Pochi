@@ -50,6 +50,13 @@ class FakeSource:
             with open(p, "wb") as f:
                 f.truncate(50 * 1024 * 1024 + 1)
             return FetchResult([MediaItem(p, "audio")], "cap", self.name)
+        if b == "video":                  # a real little video with sound (needs ffmpeg)
+            import subprocess
+            v = workdir / "1234567.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
+                            "-f", "lavfi", "-i", "sine=duration=2", "-c:v", "libx264", "-c:a", "aac", "-shortest",
+                            str(v)], check=True)
+            return FetchResult([MediaItem(v, "video")], "cap", self.name)
         p.write_bytes(b"\xff\xd8\xff\xe0" + b"fake jpeg")   # starts like a real JPEG
         return FetchResult([MediaItem(p, "photo")], "cap", self.name)
 
@@ -262,7 +269,7 @@ async def test_trim_job_uses_downloaded_file(env, monkeypatch):
     job = Job(id="TRIM01", user_id=5, chat_id=5, message_id=1, kind="trim",
               payload={"file_id": "F", "file_size": 10, "start": 1, "end": 2, "exact": False}, site="local")
     await run(deps, job)
-    assert deps.status.events[-1] == ("done",) and deps.api.sent == ["t.mp4"] and job_dirs(tmp) == []
+    assert deps.status.events[-1] == ("done",) and deps.api.sent == ["POCHITRIM01.mp4"] and job_dirs(tmp) == []
 
 
 def test_scratch_wipe_leftovers(tmp_path):
@@ -418,11 +425,11 @@ async def test_tiktok_slideshow_music_follows_the_setting(env):
     deps.router = Router([SlideshowSource("tiktok")])
     deps.prefs = PrefsStub(tiktok_music=False)
     await run(deps, link("https://t/1", site="tiktok"))
-    assert deps.api.sent == ["a_01.jpg"]
+    assert deps.api.sent == ["POCHIABC123.jpg"]
     deps.prefs = PrefsStub(tiktok_music=True)
     j = link("https://t/1", site="tiktok"); j.id = "MUSIC1"
     await run(deps, j)                         # cached copy has no music -> download again with it
-    assert deps.api.sent[-2:] == ["a_01.jpg", "a_02.mp3"]
+    assert deps.api.sent[-2:] == ["POCHIMUSIC1-1.jpg", "POCHIMUSIC1-2.mp3"]
 
 
 class DeletingApi(FakeApi):
@@ -522,3 +529,35 @@ async def test_no_spoiler_by_default(env):
     deps, src, tmp = env
     await run(deps, link())
     assert deps.api.spoilers and not any(deps.api.spoilers)
+
+
+def audio_link(url="https://y/1"):
+    return Job(id="AUD123", user_id=5, chat_id=5, message_id=1, kind="link", payload={"url": url, "audio": True},
+               site="youtube")
+
+
+async def test_files_are_named_after_the_job(env):
+    deps, src, tmp = env
+    await run(deps, link())
+    assert deps.api.sent == ["POCHIABC123.jpg"]
+
+
+async def test_audio_link_sends_an_mp3(env):
+    deps, src, tmp = env
+    src.behaviour = ["video"]
+    await run(deps, audio_link())
+    assert deps.api.sent == ["POCHIAUD123.mp3"] and deps.status.events[-1][0] == "done"
+
+
+async def test_audio_of_a_photo_post_says_there_is_no_sound(env):
+    deps, src, tmp = env
+    await run(deps, audio_link())
+    assert deps.status.events[-1] == ("failed", M.NO_AUDIO)
+
+
+async def test_audio_and_video_of_the_same_link_are_cached_separately(env):
+    deps, src, tmp = env
+    src.behaviour = ["video", "video"]
+    await run(deps, link())                       # video cached under the link
+    await run(deps, audio_link())                 # must not get the cached video back
+    assert len(src.calls) == 2 and deps.api.sent[-1].endswith(".mp3")

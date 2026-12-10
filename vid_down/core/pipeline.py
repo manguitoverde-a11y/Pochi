@@ -11,13 +11,15 @@ from typing import Any, Callable, Protocol
 from ..delivery.telegram import PermanentSendError, SentFile, TelegramApi, deliver, deliver_cached, spoiler_var
 from ..engines.common import DiskFull
 from ..logging import job_id_var
+from ..delivery.naming import pochi_names
+from ..processors.audio_only import extract_audio
 from ..text import messages as M
 from ..processors.convert import convert
 from ..processors.probe import probe
 from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
-from .errors import SessionExpired, TimedOut, ToolFailed, UserFacingError, bug_message, display
-from .models import FetchResult, Job, JobContext
+from .errors import InvalidInput, SessionExpired, TimedOut, ToolFailed, UserFacingError, bug_message, display
+from .models import FetchResult, Job, JobContext, MediaItem
 from .netguard import ensure_public, system_resolve
 from .progress import Throttle
 from .summary import describe_failure
@@ -207,8 +209,9 @@ class Pipeline:
         url = job.payload["url"]
         await ensure_public(url, self.d.resolve or system_resolve)
         source = self.d.router.route(url)
-        key = source.normalize(url)
-        music = await self._pref(job, "tiktok_music") if source.name == "tiktok" else True
+        audio = bool(job.payload.get("audio"))           # /audio link: just the sound, as an MP3
+        key = source.normalize(url) + ("#audio" if audio else "")
+        music = await self._pref(job, "tiktok_music") if source.name == "tiktok" and not audio else True
         if self.d.settings.cache_enabled:
             hit = await self.d.db.cache_get(key)
             kinds = [f["kind"] for f in hit[0]] if hit else []
@@ -244,7 +247,14 @@ class Pipeline:
             log.info("Leaving out the slideshow music (this person's setting)")
         await report("processing")
         t0 = time.monotonic()
-        result.items = [await make_telegram_ready(ctx, it) for it in result.items]
+        if audio:
+            result.items = [await extract_audio(ctx, it) if it.kind in ("video", "animation") else it
+                            for it in result.items if it.kind in ("video", "animation", "audio")]
+            if not result.items:
+                raise InvalidInput(M.NO_AUDIO)
+            result.cache_keys = [k + "#audio" for k in result.cache_keys]
+        else:
+            result.items = [await make_telegram_ready(ctx, it) for it in result.items]
         log.info("Processed in %.0f s -> %s", time.monotonic() - t0, _mb(i.path for i in result.items))
         sent = await self._send(job, result, report)
         if self.d.settings.cache_enabled and sent:
@@ -259,7 +269,9 @@ class Pipeline:
         src = await self.d.api.download_file(job.payload["file_id"], ctx.workdir / "input")
         log.info("Downloaded input video from Telegram (%s)", _mb([src]))
         await report("processing")
-        if job.kind == "trim":
+        if job.kind == "audio":
+            item = await extract_audio(ctx, MediaItem(src, "video"))
+        elif job.kind == "trim":
             info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
             p = job.payload
             item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration, info=info)
@@ -281,6 +293,9 @@ class Pipeline:
         await report("sending")
         log.info("Uploading %s (%s) to Telegram...", _plural(len(result.items), "file"),
                  _mb(i.path for i in result.items))
+        for item, new in zip(result.items, pochi_names(job.id, [i.path for i in result.items])):
+            if item.path != new:          # POCHI<JOBID>: nothing in the file name points back to the post
+                item.path = item.path.rename(new)
         t0 = time.monotonic()
         sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), self.d.settings.timeout_send_s)
         log.info("Uploaded in %.0f s", time.monotonic() - t0)

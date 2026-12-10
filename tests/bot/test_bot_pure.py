@@ -166,3 +166,18 @@ def test_unknown_command_reply_names_the_command():
         with M.speaking(persona):
             text = M.UNKNOWN_COMMAND.format(cmd="/stats")
         assert "/stats" in text and "/help" in text
+
+
+def test_audio_is_a_media_command():
+    from vid_down.bot.parsing import parse_media_command
+    assert parse_media_command("/audio https://youtu.be/x") == ("audio", "https://youtu.be/x")
+    assert parse_media_command("/Audio") == ("audio", "")
+
+
+def test_what_audio_uses():
+    from vid_down.bot.parsing import audio_source
+    assert audio_source(["https://a"], own_video=True, reply_video=True, reply_urls=["https://b"]) == "links"
+    assert audio_source([], own_video=True, reply_video=True, reply_urls=[]) == "own_video"
+    assert audio_source([], own_video=False, reply_video=True, reply_urls=["https://b"]) == "reply_video"
+    assert audio_source([], own_video=False, reply_video=False, reply_urls=["https://b"]) == "reply_links"
+    assert audio_source([], own_video=False, reply_video=False, reply_urls=[]) is None
