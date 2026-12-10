@@ -17,3 +17,12 @@ def parse_media_command(text: str | None) -> tuple[Literal["trim", "convert"], s
 def media_target_error(has_video: bool) -> str | None:
     from ..text.messages import NO_VIDEO_TO_EDIT
     return None if has_video else NO_VIDEO_TO_EDIT
+
+
+_ANY_CMD = re.compile(r"^/([A-Za-z0-9_]{1,32})(?:@\w+)?(?:\s|$)")
+
+
+def command_name(text: str | None) -> str | None:
+    """'/Stats@PochiBot hi' -> 'stats'; None when the message isn't a command."""
+    m = _ANY_CMD.match(text or "")
+    return m.group(1).lower() if m else None

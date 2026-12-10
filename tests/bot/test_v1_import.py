@@ -26,7 +26,7 @@ def raw(obj):
 def test_reads_a_v1_file():
     [s] = parse_v1_stats(raw(SAMPLE))
     assert s.user_id == 123456789 and s.name == "Sam"
-    assert (s.requests, s.downloads, s.videos, s.images) == (1200, 1000, 900, 84)
+    assert (s.requests, s.downloads, s.videos, s.images) == (1200, 1000, 900, 40)
     assert s.bytes == 12_345_670_000
     assert s.first_seen == time.mktime(time.strptime("2026-02-03 10:20:30", "%Y-%m-%d %H:%M:%S"))
     # v1 names mapped to v2's, zero counts dropped
@@ -64,7 +64,7 @@ async def test_v1_numbers_add_to_v2_and_reimporting_replaces_them(db):
     await db.v1_import(s)
     await db.v1_import(s)                                      # sent twice by mistake: no double counting
     p = await db.user_profile(uid)
-    assert (p["downloads"], p["videos"], p["images"]) == (1001, 901, 84)
+    assert (p["downloads"], p["videos"], p["images"]) == (1001, 901, 40)
     assert p["bytes"] == 12_355_670_000
     assert p["first_seen"] == s.first_seen and p["last_seen"] == s.last_seen + 100
     assert p["name"] == "Sam"

@@ -38,6 +38,7 @@ EDIT_TOO_BIG = "That video is too big. /trim and /convert work on videos up to {
 
 # --- chatting --------------------------------------------------------------------------------------
 PRIVATE_BOT = "🔒 Sorry, this is a private bot."
+UNKNOWN_COMMAND = "I don't know {cmd}. Send /help to see the commands."
 NO_LINK = "🔗 Send me a link (or a video with /trim or /convert). /help shows everything."
 WELCOME = ("👋 Welcome! I'm Pochi, and you can use me now.\n\n"
            "Send me a link to a video or post and I'll send it back to you.\n"

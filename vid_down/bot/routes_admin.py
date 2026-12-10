@@ -17,6 +17,7 @@ from ..core.errors import display
 from ..core.updater import self_update, update_reply
 from ..text import messages as M
 from .access import is_admin
+from .autodelete import delete_later
 from ..delivery.aiogram_api import keyboard
 from .info import INFO_TTL_S, find_people, format_info, people, people_buttons
 from .parsing import parse_media_command
@@ -134,14 +135,6 @@ async def status_cmd(message: Message, app: AppState) -> None:
     await message.answer(format_status(snap, is_admin(message.from_user.id, app.settings)))
 
 
-_pending: set[asyncio.Task] = set()   # keep a reference so the delete isn't garbage-collected
-
-
-async def _delete_later(app: AppState, chat_id: int, message_id: int, delay: float) -> None:
-    await asyncio.sleep(delay)
-    await app.api.delete(chat_id, message_id)
-
-
 async def _everyone(app: AppState) -> list[tuple[int, str]]:
     names = {}
     for uid in app.settings.allowed_user_ids:
@@ -154,12 +147,10 @@ async def _card(message: Message, app: AppState, uid: int, who: str | None = Non
     """Send a stats card and delete it after 30 s, like v1."""
     text = format_info(await app.db.user_profile(uid), await app.db.stats_for(uid), is_admin(uid, app.settings), who)
     reply = await message.answer(text, parse_mode="HTML", reply_markup=keyboard(rows) if rows else None)
-    task = asyncio.create_task(_delete_later(app, message.chat.id, reply.message_id, INFO_TTL_S))
-    _pending.add(task)
-    task.add_done_callback(_pending.discard)
+    delete_later(app.api, message.chat.id, reply.message_id, INFO_TTL_S)
 
 
-@router.message(Command("info"))
+@router.message(Command("info", "stats"))   # /stats: the old v1 name
 async def info_cmd(message: Message, app: AppState, command: CommandObject) -> None:
     uid = message.from_user.id
     if not is_admin(uid, app.settings):

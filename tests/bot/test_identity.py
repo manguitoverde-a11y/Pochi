@@ -31,4 +31,8 @@ def test_every_menu_command_exists():
             from vid_down.bot.parsing import parse_media_command
             assert parse_media_command(f"/{cmd}")[0] == cmd
         else:
-            assert f'Command("{cmd}")' in ROUTES, cmd
+            assert re.search(rf'Command\("{cmd}"[,)]', ROUTES), cmd
+
+
+def test_old_v1_command_names_still_work():
+    assert re.search(r'Command\("info", "stats"\)', ROUTES) and re.search(r'Command\("help", "commands"\)', ROUTES)

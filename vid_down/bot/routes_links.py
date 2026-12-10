@@ -11,8 +11,11 @@ from ..text.urls import extract_urls
 from .state import AppState
 from .status import queued_text
 
-router = Router(name="links")
 from ..text import messages as M
+from .autodelete import delete_later
+from .parsing import command_name
+
+router = Router(name="links")
 
 
 @router.message()
@@ -20,8 +23,10 @@ async def links(message: Message, app: AppState) -> None:
     text = message.text if message.text is not None else message.caption
     entities = (message.entities if message.text is not None else message.caption_entities) or []
     urls = extract_urls(text, [e.url for e in entities if e.type == "text_link" and e.url])
-    if not urls:
-        await message.reply(M.NO_LINK)
+    if not urls:   # a stray command or chat: nudge, then tidy up after 30 s
+        cmd = command_name(text)
+        nudge = await message.reply(M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK)
+        delete_later(app.api, message.chat.id, nudge.message_id)
         return
     for url in urls:
         source = app.source_router.route(url)

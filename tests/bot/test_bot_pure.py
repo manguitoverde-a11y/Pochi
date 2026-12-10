@@ -150,3 +150,19 @@ async def test_presence_survives_api_errors():
     await asyncio.sleep(0.15)
     await r.done(j)
     assert len(api.actions) >= 2
+
+
+def test_command_name_is_read_from_the_text():
+    from vid_down.bot.parsing import command_name
+    assert command_name("/stats") == "stats"
+    assert command_name("/Stats@PochiBot extra words") == "stats"
+    assert command_name("hello /stats") is None
+    assert command_name("https://x.com/a") is None and command_name(None) is None
+
+
+def test_unknown_command_reply_names_the_command():
+    from vid_down.text import messages as M
+    for persona in ("pochi", "normal"):
+        with M.speaking(persona):
+            text = M.UNKNOWN_COMMAND.format(cmd="/stats")
+        assert "/stats" in text and "/help" in text

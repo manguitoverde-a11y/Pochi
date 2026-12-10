@@ -41,6 +41,7 @@ EDIT_TOO_BIG = "too big for me to edit~ /trim and /convert work up to {limit} MB
 
 # --- chatting --------------------------------------------------------------------------------------
 PRIVATE_BOT = "sowwy, pochi only talks to her besties 🎀"
+UNKNOWN_COMMAND = "hmm i don't know {cmd} 🥺 tap /help to see what i can do~"
 NO_LINK = "send me a link pwease :3 (or a video with /trim or /convert) /help for more~"
 WELCOME = ("kyaa~ hi bestie!! i'm pochi and u can use me now 💖\n\n"
            "send me a link to a video or post and i'll bring it right back~\n"

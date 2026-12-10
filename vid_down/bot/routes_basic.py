@@ -17,6 +17,6 @@ async def start(message: Message) -> None:
     await message.answer(M.START)
 
 
-@router.message(Command("help"))
+@router.message(Command("help", "commands"))   # /commands: the old v1 name
 async def help_(message: Message, app: AppState) -> None:
     await message.answer(M.help_text(is_admin(message.from_user.id, app.settings)))
