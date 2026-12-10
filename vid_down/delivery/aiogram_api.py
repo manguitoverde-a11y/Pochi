@@ -13,7 +13,7 @@ from aiogram.types import (FSInputFile, InlineKeyboardButton, InlineKeyboardMark
 
 from ..core.models import MediaItem
 from .download_errors import map_download_error
-from .telegram import PermanentSendError, SentFile, TransientSendError
+from .telegram import PermanentSendError, SentFile, TransientSendError, spoiler_kwargs
 
 log = logging.getLogger(__name__)
 MDV2 = "MarkdownV2"
@@ -63,7 +63,7 @@ def sent_from(msg: Message, as_document: bool = False) -> SentFile:
 
 def _media(kind: str, ref, caption: str | None, parse_mode: str | None):
     cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio}.get(kind, InputMediaDocument)
-    kwargs = {"media": ref, "caption": caption, "parse_mode": parse_mode if caption else None}
+    kwargs = {"media": ref, "caption": caption, "parse_mode": parse_mode if caption else None, **spoiler_kwargs(kind)}
     if cls is InputMediaVideo:
         kwargs["supports_streaming"] = True
     return cls(**kwargs)
@@ -91,13 +91,15 @@ class AiogramApi:
     async def _send_single(self, chat_id: int, kind: str, ref, caption: str | None) -> Message:
         b = self.bot
 
+        blur = spoiler_kwargs(kind)
+
         async def fn(cap, pm):
             if kind == "video":
-                return await b.send_video(chat_id, video=ref, caption=cap, parse_mode=pm, supports_streaming=True)
+                return await b.send_video(chat_id, video=ref, caption=cap, parse_mode=pm, supports_streaming=True, **blur)
             if kind == "photo":
-                return await b.send_photo(chat_id, photo=ref, caption=cap, parse_mode=pm)
+                return await b.send_photo(chat_id, photo=ref, caption=cap, parse_mode=pm, **blur)
             if kind == "animation":
-                return await b.send_animation(chat_id, animation=ref, caption=cap, parse_mode=pm)
+                return await b.send_animation(chat_id, animation=ref, caption=cap, parse_mode=pm, **blur)
             if kind == "audio":
                 return await b.send_audio(chat_id, audio=ref, caption=cap, parse_mode=pm)
             return await b.send_document(chat_id, document=ref, caption=cap, parse_mode=pm)

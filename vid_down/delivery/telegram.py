@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Literal, Protocol, TypeVar
@@ -16,6 +17,14 @@ T = TypeVar("T")
 ALBUM_MAX = 10
 PHOTO_DOC_THRESHOLD = 10 * 1024 * 1024
 GROUPABLE = ("photo", "video")
+
+# Blur photos/videos until tapped, for people who turned it on in /settings. Set per job by the pipeline.
+spoiler_var: ContextVar[bool] = ContextVar("spoiler", default=False)
+
+
+def spoiler_kwargs(kind: str) -> dict:
+    """Telegram can blur photos, videos and GIFs (not files or audio)."""
+    return {"has_spoiler": True} if spoiler_var.get() and kind in ("photo", "video", "animation") else {}
 
 
 @dataclass

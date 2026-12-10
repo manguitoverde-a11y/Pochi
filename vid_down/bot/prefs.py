@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from ..text import messages as M
 
-DEFAULTS = {"tiktok_music": False, "delete_link": True}
-LABELS = {"tiktok_music": "PREF_TIKTOK_MUSIC", "delete_link": "PREF_DELETE_LINK"}   # message names
+DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False}
+LABELS = {"tiktok_music": "PREF_TIKTOK_MUSIC", "delete_link": "PREF_DELETE_LINK", "spoiler": "PREF_SPOILER"}   # message names
 
 
 class Prefs:

@@ -59,7 +59,9 @@ class FakeApi:
         self.sent, self.cached = [], []
 
     async def send_one(self, chat_id, item, caption, as_document=False):
+        from vid_down.delivery.telegram import spoiler_var
         self.sent.append(item.path.name)
+        self.spoilers = getattr(self, "spoilers", []) + [spoiler_var.get()]
         return SentFile(item.kind, "FID")
 
     async def send_group(self, chat_id, items, caption):
@@ -505,3 +507,18 @@ async def test_job_messages_use_the_senders_personality(env):
     await run(deps, link())
     assert deps.status.events[-1] == ("failed", normal.NOT_FOUND)
     assert M.NOT_FOUND == pochi.NOT_FOUND          # back to the default once the job is over
+
+
+async def test_spoiler_setting_blurs_this_persons_media_only(env):
+    from vid_down.delivery.telegram import spoiler_var
+    deps, src, tmp = env
+    deps.prefs = PrefsStub(spoiler=True)
+    await run(deps, link())
+    assert deps.api.spoilers and all(deps.api.spoilers)
+    assert spoiler_var.get() is False          # back to normal once the job is over
+
+
+async def test_no_spoiler_by_default(env):
+    deps, src, tmp = env
+    await run(deps, link())
+    assert deps.api.spoilers and not any(deps.api.spoilers)

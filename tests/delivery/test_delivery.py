@@ -148,3 +148,14 @@ async def test_other_refusals_become_a_normal_message(tmp_path):
     with pytest.raises(TelegramRefused) as e:
         await deliver(Api(), 1, FetchResult([item(tmp_path, "v.mp4", "video")], "cap", "x"))
     assert e.value.user_message == M.TELEGRAM_REFUSED and "VIDEO_FILE_INVALID" in e.value.log_detail
+
+
+def test_spoiler_only_on_photos_videos_and_gifs():
+    from vid_down.delivery.telegram import spoiler_kwargs, spoiler_var
+    assert spoiler_kwargs("video") == {}
+    token = spoiler_var.set(True)
+    try:
+        assert all(spoiler_kwargs(k) == {"has_spoiler": True} for k in ("photo", "video", "animation"))
+        assert spoiler_kwargs("document") == {} and spoiler_kwargs("audio") == {}
+    finally:
+        spoiler_var.reset(token)

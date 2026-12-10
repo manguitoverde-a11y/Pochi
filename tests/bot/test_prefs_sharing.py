@@ -27,10 +27,11 @@ async def test_prefs_defaults_toggle_and_persist(db, tmp_path):
 
 
 async def test_settings_view():
-    text, rows = settings_view({"tiktok_music": False, "delete_link": True})
+    text, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
     assert text == M.SETTINGS_TITLE
     assert rows == [[("⬜ " + M.PREF_TIKTOK_MUSIC, "pref:tiktok_music")],
                     [("✅ " + M.PREF_DELETE_LINK, "pref:delete_link")],
+                    [("⬜ " + M.PREF_SPOILER, "pref:spoiler")],
                     [("🎭 Personality: Pochi (anime girl)", "persona:next")]]
 
 
