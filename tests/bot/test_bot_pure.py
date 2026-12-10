@@ -23,8 +23,8 @@ def test_media_target_error():
 
 
 def test_queued_text():
-    assert queued_text(2, None) == "💤 You're #2 in line, Senpai~"
-    assert queued_text(2, 170) == "💤 #2 · Insta in ~3m, okay?"
+    assert queued_text(2, None) == "ur #2 in line, wait for Pochi ok? 🥺"
+    assert queued_text(2, 170) == "#2 in line~ insta in ~3m, it's being shy (｡•́︿•̀｡)"
 
 
 def test_stage_text():
@@ -86,7 +86,7 @@ async def test_status_reporter_edits_then_deletes_or_replaces():
     await r.failed(j2, "nope")
     j3 = Job(id="C", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y")
     await r.failed(j3, "nope")
-    assert api.calls == [("edit", 50, "⬇️ Downloading it now~ desu!"), ("delete", 50), ("edit", 51, "❌ nope"),
+    assert api.calls == [("edit", 50, "grabbing it rn hehe ✨"), ("delete", 50), ("edit", 51, "❌ nope"),
                          ("send", "❌ nope", 9)]
 
 

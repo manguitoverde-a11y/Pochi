@@ -29,7 +29,7 @@ def test_both_personas_have_every_message_with_the_same_placeholders():
 def test_pochi_is_the_default():
     assert M.persona_var.get() == "pochi"
     assert M.NOT_FOUND == pochi.NOT_FOUND
-    assert "Pochi" in M.START_GREETING
+    assert "pochi" in M.START_GREETING
 
 
 def test_messages_follow_the_active_persona():

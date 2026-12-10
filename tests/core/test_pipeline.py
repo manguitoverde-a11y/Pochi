@@ -17,6 +17,7 @@ from vid_down.engines.runner import SubprocessRunner
 from vid_down.guards.instagram import InstagramGuard
 from vid_down.guards.session import SessionState
 from vid_down.storage.db import Database
+from vid_down.text import messages as M
 
 pytestmark = pytest.mark.anyio
 
@@ -159,7 +160,7 @@ async def test_unexpected_exception_is_bug_message(env, caplog):
     src.behaviour = [ZeroDivisionError("boom")]
     with caplog.at_level(logging.ERROR):
         await run(deps, link())
-    assert deps.status.events[-1] == ("failed", "🚑 Send help, I died~ (job ABC123)")
+    assert deps.status.events[-1] == ("failed", "uwaa pochi tripped and fell 💫 (job ABC123)")
     assert "ZeroDivisionError" in caplog.text and job_dirs(tmp) == []
 
 
@@ -179,7 +180,7 @@ async def test_session_expired_notifies_admin_once(env):
     j = link(); j.id = "JOB002"
     await run(deps, j)
     assert len(deps.notifier.msgs) == 1 and "/cookies" in deps.notifier.msgs[0]
-    assert deps.status.events[-1][1].startswith("😭 Insta broke")
+    assert deps.status.events[-1][1]== M.SITE_PAUSED.format(site="Insta")
 
 
 async def test_disk_full_retries_on_overflow(env):
@@ -201,14 +202,14 @@ async def test_too_large(env):
     deps, src, tmp = env
     src.behaviour = ["huge"]
     await run(deps, link())
-    assert "50 MB max" in deps.status.events[-1][1] and deps.api.sent == []
+    assert deps.status.events[-1][1] == M.TOO_BIG.format(limit=50) and deps.api.sent == []
 
 
 async def test_job_timeout(env):
     deps, src, tmp = env
     src.behaviour = ["sleep"]
     await run(deps, link())
-    assert deps.status.events[-1] == ("failed", "🩻 Took too long, sumimasen Senpai~")
+    assert deps.status.events[-1] == ("failed", "it took foreverrr so i gave up, try again later? 🥺")
     assert job_dirs(tmp) == []
 
 
@@ -352,7 +353,7 @@ async def test_finished_jobs_leave_no_trace(env):
 async def test_local_network_link_is_refused_before_downloading(env):
     deps, src, tmp = env
     await run(deps, link("http://192.168.1.1/admin"))
-    assert src.calls == [] and deps.status.events[-1][1] == "⚠️ H-Hey! No private networks! u//u"
+    assert src.calls == [] and deps.status.events[-1][1] == "h-hey! no private network links!! (￣^￣)"
 
 
 async def test_stale_cached_file_is_downloaded_again(env):

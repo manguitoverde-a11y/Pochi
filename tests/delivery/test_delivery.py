@@ -1,5 +1,6 @@
 import pytest
 
+from vid_down.text import messages as M
 from vid_down.core.models import FetchResult, MediaItem
 from vid_down.delivery.telegram import (PermanentSendError, SentFile, TransientSendError, deliver,
                                         plan_cached, plan_sends, with_retries)
@@ -146,4 +147,4 @@ async def test_other_refusals_become_a_normal_message(tmp_path):
             raise PermanentSendError("Bad Request: VIDEO_FILE_INVALID")
     with pytest.raises(TelegramRefused) as e:
         await deliver(Api(), 1, FetchResult([item(tmp_path, "v.mp4", "video")], "cap", "x"))
-    assert e.value.user_message.startswith("📮") and "VIDEO_FILE_INVALID" in e.value.log_detail
+    assert e.value.user_message == M.TELEGRAM_REFUSED and "VIDEO_FILE_INVALID" in e.value.log_detail

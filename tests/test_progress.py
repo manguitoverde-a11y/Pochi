@@ -58,7 +58,7 @@ async def test_status_shows_the_bar_under_the_stage():
     j = Job(id="P", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
     await r.progress(j, "downloading", 42)
     await r.stop(j)
-    assert api.edits == ["⬇️ Downloading it now~ desu!\n▰▰▰▰▱▱▱▱▱▱ 42%"]
+    assert api.edits == ["grabbing it rn hehe ✨\n▰▰▰▰▱▱▱▱▱▱ 42%"]
 
 
 @pytest.mark.anyio

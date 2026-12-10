@@ -93,7 +93,7 @@ async def test_trim_past_end(ctx):
     src = gen(ctx.workdir / "in.mp4", 5)
     with pytest.raises(InvalidInput) as e:
         await trim(ctx, src, TrimSpec(10, 20, False), duration=5.0)
-    assert e.value.user_message == "⏱️ The video is only 0:05 long, baka~"
+    assert e.value.user_message == "the video is only 0:05 long, baka~"
 
 
 @needs_ffmpeg

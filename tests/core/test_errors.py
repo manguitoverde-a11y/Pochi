@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+from vid_down.text import messages as M
 from vid_down.core.errors import (NotFound, SessionExpired, SiteCoolingDown, ToolFailed, TooLarge,
                                   Unsupported, bug_message)
 from vid_down.core.models import kind_for_path, new_job_id
@@ -8,7 +9,7 @@ from vid_down.core.models import kind_for_path, new_job_id
 
 def test_cooldown_message_minutes():
     e = SiteCoolingDown("instagram", until=1000 + 24 * 60 + 5, now=1000)
-    assert e.user_message == "🤬 Insta's a huge baka! Wait ~25m."
+    assert e.user_message == "Insta is being mean rn 😤 try again in ~25m"
 
 
 def test_cooldown_message_hours():
@@ -21,16 +22,16 @@ def test_tool_failed_hides_stderr():
 
 
 def test_session_expired_site_name():
-    assert SessionExpired("x").user_message.startswith("😭 X broke")
+    assert SessionExpired("x").user_message== M.SITE_PAUSED.format(site="X")
     assert SessionExpired("instagram", first_detection=True).first_detection
 
 
 def test_static_messages():
-    assert Unsupported().user_message == "💢 B-Baka! I can't grab that one!"
-    assert NotFound().user_message == "💨 That post is gone or hidden..."
-    assert TooLarge(5).user_message == "📏 Senpai, too big! 50 MB max uwu"
+    assert Unsupported().user_message == "hmm i can't grab that kind of link >_<"
+    assert NotFound().user_message == "it's gone… deleted or private, sowwy (╥﹏╥)"
+    assert TooLarge(5).user_message == "way too thicc for telegram, max 50 MB 😳"
     assert "20 MB" in TooLarge(5, limit_mb=20).user_message
-    assert bug_message("ABC123") == "🚑 Send help, I died~ (job ABC123)"
+    assert bug_message("ABC123") == "uwaa pochi tripped and fell 💫 (job ABC123)"
 
 
 def test_kind_for_path():

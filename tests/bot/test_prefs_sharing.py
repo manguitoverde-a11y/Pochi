@@ -111,7 +111,7 @@ async def test_share_posts_the_same_files_once(db):
     await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
     token = api.calls[0][3][0][0][1].split(":", 1)[1]
     text, done = await s.share(token, ADMIN)
-    assert done and text == "📢 Shared to Mango Vidz~!"
+    assert done and text == M.SHARED.format(channel="Mango Vidz")
     assert ("post_group", -100777, ["A", "B"], "cap") in api.calls
     assert await s.share(token, ADMIN) == (M.SHARE_ALREADY, False)
 
