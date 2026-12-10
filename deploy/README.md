@@ -63,6 +63,18 @@ journalctl --user -u vid-down -f           # live logs (token and cookies are re
 systemctl --user status vid-down
 ```
 
+### Reading the console
+
+```
+21:54:02  INFO           vid-down v2 is online as @yourbot
+21:54:05  INFO   6V0HNZ  ==> New job: TikTok link from Ana
+21:54:17  INFO   6V0HNZ  Uploading 1 file (3.2 MB) to Telegram...
+21:54:19  INFO   6V0HNZ  <== Done in 14 s
+21:55:40  WARN   Q1X9KD  Instagram asked for a login, pausing it   [instagram.py:88]
+```
+
+Columns: time, level, job ID, what happened. Every job starts with `==>` and ends with `<== Done` or `<== Failed` plus the reason in plain words. Lines from the same job share an ID, so you can follow one download even when several run at once. File and line only show up on WARN and ERROR rows. Want the old v1 layout back? Set `VID_DOWN_LOG_STYLE=detailed` in the env file and restart.
+
 The weekly timer updates yt-dlp and gallery-dl (Monday 04:30) and restarts the bot. Run it by hand with `systemctl --user start vid-down-update.service`.
 
 ## 5. Cookies (Instagram, X and Reddit)

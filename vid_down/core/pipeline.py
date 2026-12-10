@@ -18,6 +18,8 @@ from ..processors.trim import TrimSpec, trim
 from .errors import SessionExpired, TimedOut, ToolFailed, UserFacingError, bug_message, display
 from .models import FetchResult, Job, JobContext
 from .netguard import ensure_public, system_resolve
+from .progress import Throttle
+from .summary import describe_failure
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +80,9 @@ class Pipeline:
     async def run(self, job: Job) -> None:
         token = job_id_var.set(job.id)
         started = time.monotonic()
-        log.info("Job started: %s from user %s (%s)", job.kind, job.user_id, job.site)   # never the link itself
+        who = await self._who(job)
+        what = f"{display(job.site)} link" if job.kind == "link" else f"/{job.kind}"
+        log.info("==> New job: %s from %s", what, who)   # never the link itself
         stage = {"name": "start"}
         ok, err_text = False, None
         cancelled = False
@@ -98,12 +102,13 @@ class Pipeline:
             except DiskFull as e:
                 raise ToolFailed("disk", f"no space: {e}") from None
             ok = True
-            log.info("Job done in %.0f s", time.monotonic() - started)
+            log.info("<== Done in %.0f s", time.monotonic() - started)
             await self._safe(self.d.status.done(job))
         except UserFacingError as e:
             err_text = e.user_message
-            log.warning("Job failed at %s after %.0f s: %s %s", stage["name"], time.monotonic() - started,
-                        type(e).__name__, e.log_detail)
+            log.warning("<== Failed after %.0f s (while %s): %s", time.monotonic() - started, stage["name"],
+                        describe_failure(e))
+            log.debug("failure detail: %s %s", type(e).__name__, e.log_detail)
             await self._record_error(job, stage["name"], e, e.log_detail)
             if isinstance(e, SessionExpired) and e.first_detection:
                 await self._safe(self.d.notifier.admin(
@@ -116,7 +121,8 @@ class Pipeline:
             raise
         except Exception as e:  # a bug
             err_text = bug_message(job.id)
-            log.exception("Unexpected error at stage %s", stage["name"])
+            log.exception("<== Failed after %.0f s (while %s): a bug, details below", time.monotonic() - started,
+                          stage["name"])
             await self._record_error(job, stage["name"], e, "")
             await self._safe(self.d.status.failed(job, err_text))
         finally:
@@ -127,6 +133,13 @@ class Pipeline:
                 await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
                 await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
             job_id_var.reset(token)
+
+    async def _who(self, job: Job) -> str:
+        try:
+            name = await self.d.db.user_name(job.user_id)
+        except Exception:
+            name = None
+        return name or f"user {job.user_id}"
 
     async def _safe(self, aw) -> None:
         try:
@@ -148,8 +161,16 @@ class Pipeline:
                 stage["name"] = name
                 await self._safe(self.d.status.stage(job, name))
 
+            throttle = Throttle()
+            show_progress = getattr(self.d.status, "progress", None)
+
+            async def progress(pct: float) -> None:
+                if show_progress is not None and throttle.ready(pct):
+                    await self._safe(show_progress(job, stage["name"], pct))
+
             ctx = JobContext(job=job, workdir=workdir, settings=self.d.settings, runner=self.d.runner,
-                             ig_guard=self.d.ig_guard, sessions=self.d.sessions, http=self.d.http, report=report)
+                             ig_guard=self.d.ig_guard, sessions=self.d.sessions, http=self.d.http, report=report,
+                             progress=progress)
             if job.kind == "link":
                 await self._link(job, ctx, report)
             else:

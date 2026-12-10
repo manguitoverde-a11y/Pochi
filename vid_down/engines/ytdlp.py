@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..core.errors import TooLarge, human_size
+from ..core.progress import parse_ytdlp_progress
 from ..text import messages as M
 from .common import EngineOutput, finish
 from .runner import Runner, RunResult
@@ -54,10 +55,17 @@ def check_skipped_for_size(result: RunResult, max_bytes: int | None) -> None:
 
 async def download(runner: Runner, url: str, outdir: Path, *, cookies: Path | None = None,
                    timeout: float = 600, max_bytes: int | None = None,
-                   fit_bytes: int | None = None, impersonate: str | None = None) -> EngineOutput:
+                   fit_bytes: int | None = None, impersonate: str | None = None, on_progress=None) -> EngineOutput:
     outdir.mkdir(parents=True, exist_ok=True)
     cmd = build_command(url, outdir, cookies=cookies, max_bytes=max_bytes, fit_bytes=fit_bytes,
                         impersonate=impersonate)
-    result = await runner.run(cmd, timeout=timeout, stage="download")
+    if on_progress is None:
+        result = await runner.run(cmd, timeout=timeout, stage="download")
+    else:
+        async def on_line(line: str) -> None:
+            pct = parse_ytdlp_progress(line)
+            if pct is not None:
+                await on_progress(pct)
+        result = await runner.run(cmd, timeout=timeout, stage="download", on_output=on_line)
     check_skipped_for_size(result, max_bytes)
     return finish("yt-dlp", result, outdir)

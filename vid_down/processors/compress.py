@@ -59,7 +59,7 @@ async def compress_to_fit(ctx: JobContext, src: Path, info: ProbeInfo) -> MediaI
         log.info("Compressing %s (%.0f s) to %d kbps video / %dp, attempt %d",
                  src.name, info.duration or 0, plan.video_kbps, plan.height, attempt)
         await run_ffmpeg(ctx, compress_args(src, plan, audio_filter), out, reencode_timeout(ctx, info.duration),
-                         "compress")
+                         "compress", info.duration)
         size = out.stat().st_size
         if size <= limit:
             log.info("Compressed %s -> %.1f MB", src.name, size / 1e6)

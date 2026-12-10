@@ -301,8 +301,8 @@ async def test_each_step_is_logged_with_sizes(env, caplog):
         await run(deps, link())
     text = caplog.text
     assert "https://y/1" not in text                      # links are never logged by the pipeline
-    for needle in ("Job started: link from user 5 (youtube)", "Downloaded 1 file",
-                   "Uploading 1 file", "Uploaded in", "Job done in"):
+    for needle in ("==> New job: YouTube link from user 5", "Downloaded 1 file",
+                   "Uploading 1 file", "Uploaded in", "<== Done in"):
         assert needle in text, needle
 
 
@@ -472,3 +472,20 @@ async def test_share_is_offered_after_delivery(env):
     j = link(); j.id = "CACHE9"
     await run(deps, j)                         # a cached delivery can be shared too
     assert offers == [(5, ["FID"], "cap"), (5, ["FID"], "cap")]
+
+
+
+async def test_failure_summary_line(env, caplog):
+    deps, src, tmp = env
+    src.behaviour = [NotFound("gone")]
+    with caplog.at_level(logging.INFO):
+        await run(deps, link())
+    assert "<== Failed after" in caplog.text and "post deleted, private or region-locked" in caplog.text
+
+
+async def test_job_lines_use_the_person_name_when_known(env, caplog):
+    deps, src, tmp = env
+    await deps.db.user_seen(5, now=1.0, name="Ana")
+    with caplog.at_level(logging.INFO):
+        await run(deps, link())
+    assert "==> New job: YouTube link from Ana" in caplog.text

@@ -30,7 +30,7 @@ class AccessMiddleware(BaseMiddleware):
         app = data.get("app")
         if app is not None:   # "Last Interaction" in /info
             try:
-                await app.db.user_seen(uid, time.time())
+                await app.db.user_seen(uid, time.time(), name=event.from_user.first_name)
             except Exception:
                 log.exception("could not record user activity")
         return await handler(event, data)

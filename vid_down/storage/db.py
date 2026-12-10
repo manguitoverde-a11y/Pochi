@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message T
 """
 
 
+def _add_missing_columns(conn: sqlite3.Connection) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
+    if "name" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN name TEXT")
+
+
 def _forget_links(conn: sqlite3.Connection) -> None:
     """Clean databases from older versions: no finished jobs, no readable links anywhere."""
     conn.execute("DELETE FROM jobs WHERE status IN ('done', 'failed')")
@@ -76,6 +82,7 @@ class Database:
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("PRAGMA busy_timeout=5000")
             conn.executescript(SCHEMA)
+            _add_missing_columns(conn)
             _forget_links(conn)
             return conn
         return cls(await asyncio.to_thread(_open))
@@ -163,11 +170,16 @@ class Database:
         return {r["site"]: (r["successes"], r["failures"]) for r in rows}
 
     # users (/info)
-    async def user_seen(self, user_id: int, now: float, request: bool = False) -> None:
+    async def user_seen(self, user_id: int, now: float, request: bool = False, name: str | None = None) -> None:
         await self.execute(
-            "INSERT INTO users(user_id, first_seen, last_seen, requests) VALUES (?,?,?,?) "
-            "ON CONFLICT(user_id) DO UPDATE SET last_seen=excluded.last_seen, requests=requests+excluded.requests",
-            (user_id, now, now, int(request)))
+            "INSERT INTO users(user_id, first_seen, last_seen, requests, name) VALUES (?,?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET last_seen=excluded.last_seen, requests=requests+excluded.requests, "
+            "name=COALESCE(excluded.name, name)",
+            (user_id, now, now, int(request), name))
+
+    async def user_name(self, user_id: int) -> str | None:
+        row = await self.fetchone("SELECT name FROM users WHERE user_id=?", (user_id,))
+        return row["name"] if row and row["name"] else None
 
     async def user_delivered(self, user_id: int, *, videos: int, images: int, others: int, nbytes: int) -> None:
         await self.execute(

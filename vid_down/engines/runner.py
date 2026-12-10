@@ -33,7 +33,7 @@ class RunResult:
 
 class Runner(Protocol):
     async def run(self, argv: list[str], *, timeout: float, stage: str,
-                  cwd: Path | None = None) -> RunResult: ...
+                  cwd: Path | None = None, on_output=None) -> RunResult: ...
 
 
 IS_WINDOWS = os.name == "nt"
@@ -70,20 +70,44 @@ def _kill_group(proc) -> None:
         pass
 
 
+async def _pump(stream, buf: list[bytes], on_output) -> None:
+    while True:
+        try:
+            line = await stream.readline()
+        except ValueError:            # a single line over the 1 MiB limit: take what's there
+            line = await stream.read(1024 * 1024)
+        if not line:
+            return
+        buf.append(line)
+        try:
+            await on_output(line.decode(errors="replace").rstrip("\r\n"))
+        except Exception:
+            log.debug("progress callback failed", exc_info=True)
+
+
 class SubprocessRunner:
     async def run(self, argv: list[str], *, timeout: float, stage: str,
-                  cwd: Path | None = None) -> RunResult:
+                  cwd: Path | None = None, on_output=None) -> RunResult:
+        """on_output: optional async callback(line) called for every stdout/stderr line as it appears."""
         argv = [resolve_binary(str(argv[0])), *map(str, argv[1:])]
         log.debug("run [%s] %s", stage, " ".join(argv))
         try:
             proc = await asyncio.create_subprocess_exec(
                 *argv, cwd=cwd, stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, limit=1024 * 1024,
                 **_spawn_kwargs())
         except FileNotFoundError:
             raise ToolFailed(str(argv[0]), "binary not found") from None
         try:
-            out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+            if on_output is None:
+                out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+            else:
+                out_buf: list[bytes] = []
+                err_buf: list[bytes] = []
+                await asyncio.wait_for(asyncio.gather(_pump(proc.stdout, out_buf, on_output),
+                                                      _pump(proc.stderr, err_buf, on_output), proc.wait()),
+                                       timeout=timeout)
+                out, err = b"".join(out_buf), b"".join(err_buf)
         except asyncio.TimeoutError:
             _kill_group(proc)
             await proc.wait()

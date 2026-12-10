@@ -42,3 +42,33 @@ def test_tiny_secrets_are_ignored():
     rec = logging.LogRecord("t", logging.INFO, __file__, 12, "Remux check", (), None)
     RedactingFilter(["x", ""]).filter(rec)
     assert rec.getMessage() == "Remux check"
+
+
+SIMPLE = re.compile(r"^\d\d:\d\d:\d\d  (INFO |WARN |ERROR|DEBUG)  (.{6})  (.*)$")
+
+
+def _simple(msg, level=logging.INFO, job=None):
+    rec = logging.LogRecord("t", level, __file__, 12, msg, (), None)
+    tok = job_id_var.set(job) if job else None
+    try:
+        RedactingFilter([]).filter(rec)
+        return make_formatter(color=False, style="simple").format(rec)
+    finally:
+        if tok:
+            job_id_var.reset(tok)
+
+
+def test_simple_layout_time_level_job_message():
+    m = SIMPLE.match(_simple("hello", job="ABC123"))
+    assert m and m.group(1) == "INFO " and m.group(2) == "ABC123" and m.group(3) == "hello"
+
+
+def test_simple_layout_without_a_job_keeps_columns_aligned():
+    m = SIMPLE.match(_simple("Bot online"))
+    assert m and m.group(2) == "      " and m.group(3) == "Bot online"
+
+
+def test_simple_layout_shows_file_and_line_only_for_problems():
+    assert "[test_logging.py:12]" not in _simple("fine")
+    line = _simple("oops", level=logging.WARNING, job="ABC123")
+    assert line.endswith("oops   [test_logging.py:12]") and "WARN " in line

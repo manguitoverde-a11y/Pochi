@@ -1,5 +1,9 @@
-"""v1-style logging (LEVEL | time | file | line | message), colored on a terminal, with secret redaction
-and the job ID in front of every job message."""
+"""Console logging, with secret redaction and the job ID on every job line.
+
+Two styles (VID_DOWN_LOG_STYLE):
+  simple   (default)  21:54:05  INFO   6V0HNZ  Uploading 1 file (3.2 MB) to Telegram...
+                      file:line is added only to warnings and errors, where it helps
+  detailed (v1 look)  INFO    | 21:54:05 | pipeline.py | 219 | [6V0HNZ] Uploading 1 file ..."""
 from __future__ import annotations
 
 import logging
@@ -43,15 +47,11 @@ class RedactingFilter(logging.Filter):
         return text
 
     def filter(self, record: logging.LogRecord) -> bool:
-        job = job_id_var.get()
-        record.job_id = job
+        record.job_id = job_id_var.get()
         try:
             msg = record.getMessage()
         except Exception:
             msg = str(record.msg)
-        if job != "-" and not getattr(record, "_job_tagged", False):
-            msg = f"[{job}] {msg}"
-            record._job_tagged = True
         record.msg = self._clean(msg)
         record.args = None
         if record.exc_info:
@@ -62,19 +62,71 @@ class RedactingFilter(logging.Filter):
         return True
 
 
-def make_formatter(color: bool = False) -> logging.Formatter:
+class _JobPrefix:
+    """Detailed (v1) style: the job ID goes in front of the message."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        job = getattr(record, "job_id", "-")
+        original = record.msg
+        if job != "-":
+            record.msg = f"[{job}] {record.msg}"
+        try:
+            return super().format(record)  # type: ignore[misc]
+        finally:
+            record.msg = original
+
+
+class DetailedFormatter(_JobPrefix, logging.Formatter):
+    pass
+
+
+_LEVEL = {"DEBUG": "DEBUG", "INFO": "INFO ", "WARNING": "WARN ", "ERROR": "ERROR", "CRITICAL": "ERROR"}
+_ANSI = {"DEBUG": "\033[36m", "INFO": "\033[32m", "WARNING": "\033[33m", "ERROR": "\033[31m", "CRITICAL": "\033[1;31m"}
+_DIM, _RESET = "\033[2m", "\033[0m"
+
+
+class SimpleFormatter(logging.Formatter):
+    """time  LEVEL  JOBID  message   [file:line on warnings/errors]"""
+
+    def __init__(self, color: bool = False):
+        super().__init__(datefmt=DATEFMT)
+        self.color = color
+
+    def format(self, record: logging.LogRecord) -> str:
+        level = _LEVEL.get(record.levelname, record.levelname[:5].ljust(5))
+        job = getattr(record, "job_id", "-")
+        job = job if job and job != "-" else " " * 6
+        where = f"   [{record.filename}:{record.lineno}]" if record.levelno >= logging.WARNING else ""
+        if self.color:
+            level = f"{_ANSI.get(record.levelname, '')}{level}{_RESET}"
+            job = f"{_DIM}{job}{_RESET}" if job.strip() else job
+            where = f"{_DIM}{where}{_RESET}" if where else ""
+        line = f"{self.formatTime(record, self.datefmt)}  {level}  {job}  {record.getMessage()}{where}"
+        if record.exc_info and not record.exc_text:
+            record.exc_text = self.formatException(record.exc_info)
+        if record.exc_text:
+            line += "\n" + record.exc_text
+        return line
+
+
+def make_formatter(color: bool = False, style: str = "detailed") -> logging.Formatter:
+    if style == "simple":
+        return SimpleFormatter(color=color)
     if color:
         try:
             import colorlog
-            return colorlog.ColoredFormatter(COLOR_FORMAT, datefmt=DATEFMT, log_colors=LOG_COLORS)
+
+            class ColorDetailed(_JobPrefix, colorlog.ColoredFormatter):
+                pass
+            return ColorDetailed(COLOR_FORMAT, datefmt=DATEFMT, log_colors=LOG_COLORS)
         except ImportError:
             pass
-    return logging.Formatter(FORMAT, datefmt=DATEFMT)
+    return DetailedFormatter(FORMAT, datefmt=DATEFMT)
 
 
-def setup_logging(secrets: Iterable[str], level: str = "INFO") -> RedactingFilter:
+def setup_logging(secrets: Iterable[str], level: str = "INFO", style: str = "simple") -> RedactingFilter:
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(make_formatter(color=sys.stdout.isatty()))
+    handler.setFormatter(make_formatter(color=sys.stdout.isatty(), style=style))
     redactor = RedactingFilter(secrets)
     handler.addFilter(redactor)
     root = logging.getLogger()

@@ -7,6 +7,7 @@ from typing import Literal
 
 from ..core.errors import ToolFailed, TooLarge
 from ..core.models import JobContext, MediaItem
+from ..core.progress import parse_ffmpeg_progress
 from .audio import plan_audio
 from .probe import ProbeInfo, probe
 
@@ -27,9 +28,19 @@ def reencode_timeout(ctx: JobContext, duration: float | None) -> float:
     return max(ctx.settings.timeout_reencode_min_s, 3 * (duration or 0))
 
 
-async def run_ffmpeg(ctx: JobContext, args: list[str], out: Path, timeout: float, stage: str) -> Path:
-    res = await ctx.runner.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", *args, str(out)],
-                               timeout=timeout, stage=stage)
+async def run_ffmpeg(ctx: JobContext, args: list[str], out: Path, timeout: float, stage: str,
+                     duration: float | None = None) -> Path:
+    progress = getattr(ctx, "progress", None)
+    if progress is not None and duration:
+        async def on_line(line: str) -> None:
+            pct = parse_ffmpeg_progress(line, duration)
+            if pct is not None:
+                await progress(pct)
+        res = await ctx.runner.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", *args, "-progress", "pipe:1",
+                                    "-nostats", str(out)], timeout=timeout, stage=stage, on_output=on_line)
+    else:
+        res = await ctx.runner.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", *args, str(out)],
+                                   timeout=timeout, stage=stage)
     if res.returncode != 0 or not out.exists():
         raise ToolFailed("ffmpeg", res.tail())
     return out
@@ -44,7 +55,8 @@ async def remux_for_telegram(ctx: JobContext, src: Path, out: Path, info: ProbeI
     vargs = ["-c:v", "copy"] if vp == "copy" else X264
     args = ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?", *vargs, *ap.args(), "-movflags", "+faststart"]
     timeout = ctx.settings.timeout_remux_s if vp == "copy" else reencode_timeout(ctx, info.duration)
-    return await run_ffmpeg(ctx, args, out, timeout, "remux" if vp == "copy" else "reencode")
+    return await run_ffmpeg(ctx, args, out, timeout, "remux" if vp == "copy" else "reencode",
+                            None if vp == "copy" else info.duration)
 
 
 def check_size(ctx: JobContext, path: Path) -> None:

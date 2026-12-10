@@ -33,6 +33,8 @@ from .guards.cookies import COOKIE_SITES, expiring_soon, session_cookie_values
 from .guards.instagram import InstagramGuard
 from .guards.session import SessionState
 from .logging import setup_logging
+from .banner import cookie_line, ram_line, startup_lines
+from .guards.cookies import parse_cookie_file
 from .storage.db import Database
 
 log = logging.getLogger("vid_down")
@@ -80,7 +82,8 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
 
 async def amain() -> None:
     settings = load_settings(load_env())
-    redactor = setup_logging([settings.bot_token], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"))
+    redactor = setup_logging([settings.bot_token], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"),
+                             os.environ.get("VID_DOWN_LOG_STYLE", "simple").strip().lower())
     for site in COOKIE_SITES:
         redactor.add(session_cookie_values(settings.cookie_path(site)))
     log.info("vid-down v2 starting")
@@ -129,8 +132,20 @@ async def amain() -> None:
 
     try:
         me = await bot.get_me()
-        log.info("Bot online as @%s - %d allowed users, admin %s", me.username,
-                 len(settings.allowed_user_ids | set(access.added)), settings.admin_id)
+        now = time.time()
+        cookies = []
+        for site in COOKIE_SITES:
+            path = settings.cookie_path(site)
+            expires = None
+            with contextlib.suppress(Exception):
+                expires = parse_cookie_file(path.read_bytes()).session_expires
+            cookies.append(cookie_line(display(site), expires, path.exists(), now))
+        ram_ok = settings.ram_scratch.is_dir() and os.access(settings.ram_scratch, os.W_OK)
+        channel = await deps.sharing.channel()
+        for line in startup_lines(f"@{me.username}", len(settings.allowed_user_ids | set(access.added)),
+                                  cookies, ram_line(settings.ram_scratch, settings.overflow_dir, ram_ok),
+                                  channel[1] if channel else None):
+            log.info("%s", line)
     except Exception:
         log.exception("Could not reach Telegram at startup (will keep retrying)")
     stop = asyncio.Event()

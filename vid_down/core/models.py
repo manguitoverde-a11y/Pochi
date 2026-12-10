@@ -80,3 +80,4 @@ class JobContext:
     sessions: "SessionState"
     http: "HttpClient"
     report: Callable[[str], Awaitable[None]] = field(default=None)  # type: ignore[assignment]
+    progress: Callable[[float], Awaitable[None]] | None = None    # percentage for the status message

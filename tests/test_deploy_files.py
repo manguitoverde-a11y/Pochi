@@ -7,7 +7,7 @@ DEPLOY = Path(__file__).resolve().parent.parent / "deploy"
 
 def test_env_example_keys_all_known_and_loadable():
     env = read_env_file(DEPLOY / "vid-down.env.example")
-    known = set(env_keys()) | {"VID_DOWN_LOG_LEVEL"}
+    known = set(env_keys()) | {"VID_DOWN_LOG_LEVEL", "VID_DOWN_LOG_STYLE"}
     assert set(env) <= known, set(env) - known
     dummy = {k: v for k, v in env.items()}
     assert "API_ID" not in env and "API_HASH" not in env

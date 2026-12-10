@@ -31,6 +31,12 @@ def queued_text(position: int, ig_wait_s: float | None) -> str:
     return M.queued(position, _mins(ig_wait_s) if ig_wait_s else None)
 
 
+def progress_bar(pct: float, cells: int = 10) -> str:
+    pct = max(0.0, min(100.0, pct))
+    full = int(pct // (100 / cells))
+    return "▰" * full + "▱" * (cells - full) + f" {pct:.0f}%"
+
+
 def stage_text(stage: str) -> str:
     return STAGES.get(stage, M.WORKING)
 
@@ -119,6 +125,11 @@ class ChatStatusReporter:
         self._set_action(job, stage)
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage))
+
+    async def progress(self, job: Job, stage: str, pct: float) -> None:
+        self._set_action(job, stage)
+        if job.status_message_id:
+            await self.api.edit_text(job.chat_id, job.status_message_id, f"{stage_text(stage)}\n{progress_bar(pct)}")
 
     async def done(self, job: Job) -> None:
         await self.stop(job)

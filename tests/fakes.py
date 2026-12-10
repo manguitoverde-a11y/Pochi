@@ -17,7 +17,7 @@ class FakeRunner:
         self.rules.append((predicate, response))
         return self
 
-    async def run(self, argv, *, timeout, stage, cwd=None):
+    async def run(self, argv, *, timeout, stage, cwd=None, on_output=None):
         self.calls.append(list(argv))
         for i, (pred, resp) in enumerate(self.rules):
             if pred(argv):
