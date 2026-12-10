@@ -9,15 +9,16 @@ import time
 from pathlib import Path
 
 from aiogram import F, Router
-from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.filters import Command, CommandObject
+from aiogram.types import CallbackQuery, Message
 
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
 from ..core.updater import self_update, update_reply
 from ..text import messages as M
 from .access import is_admin
-from .info import INFO_TTL_S, format_info
+from ..delivery.aiogram_api import keyboard
+from .info import INFO_TTL_S, find_people, format_info, people, people_buttons
 from .parsing import parse_media_command
 from .state import AppState
 from .status import StatusSnapshot, format_status
@@ -112,11 +113,48 @@ async def _delete_later(app: AppState, chat_id: int, message_id: int, delay: flo
     await app.api.delete(chat_id, message_id)
 
 
-@router.message(Command("info"))
-async def info_cmd(message: Message, app: AppState) -> None:
-    uid = message.from_user.id
-    text = format_info(await app.db.user_profile(uid), await app.db.stats_for(uid), is_admin(uid, app.settings))
-    reply = await message.answer(text, parse_mode="HTML")
-    task = asyncio.create_task(_delete_later(app, message.chat.id, reply.message_id, INFO_TTL_S))  # like v1
+async def _everyone(app: AppState) -> list[tuple[int, str]]:
+    names = {}
+    for uid in app.settings.allowed_user_ids:
+        if (n := await app.db.user_name(uid)):
+            names[uid] = n
+    return people(app.settings.admin_id, set(app.settings.allowed_user_ids), app.access.added, names)
+
+
+async def _card(message: Message, app: AppState, uid: int, who: str | None = None, rows=None) -> None:
+    """Send a stats card and delete it after 30 s, like v1."""
+    text = format_info(await app.db.user_profile(uid), await app.db.stats_for(uid), is_admin(uid, app.settings), who)
+    reply = await message.answer(text, parse_mode="HTML", reply_markup=keyboard(rows) if rows else None)
+    task = asyncio.create_task(_delete_later(app, message.chat.id, reply.message_id, INFO_TTL_S))
     _pending.add(task)
     task.add_done_callback(_pending.discard)
+
+
+@router.message(Command("info"))
+async def info_cmd(message: Message, app: AppState, command: CommandObject) -> None:
+    uid = message.from_user.id
+    if not is_admin(uid, app.settings):
+        await _card(message, app, uid)
+        return
+    everyone = await _everyone(app)
+    if command.args:   # /info Ana: the boss looks someone up
+        found = find_people(everyone, command.args)
+        if len(found) == 1:
+            await _card(message, app, found[0][0], found[0][1])
+        elif found:
+            await message.answer("Who do you mean?", reply_markup=keyboard(people_buttons(found)))
+        else:
+            await message.answer(f"No one called \"{command.args.strip()}\" can use the bot. Send /info to see everyone.")
+        return
+    await _card(message, app, uid, rows=people_buttons(everyone))   # own card + a button per person
+
+
+@router.callback_query(F.data.startswith("info:"))
+async def info_button(cb: CallbackQuery, app: AppState) -> None:
+    await cb.answer()
+    if not is_admin(cb.from_user.id, app.settings):
+        return
+    target = int(cb.data.split(":", 1)[1])
+    match = [p for p in await _everyone(app) if p[0] == target]
+    if match:
+        await _card(cb.message, app, target, match[0][1])

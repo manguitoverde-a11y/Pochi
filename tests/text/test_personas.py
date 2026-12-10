@@ -29,7 +29,7 @@ def test_both_personas_have_every_message_with_the_same_placeholders():
 def test_pochi_is_the_default():
     assert M.persona_var.get() == "pochi"
     assert M.NOT_FOUND == pochi.NOT_FOUND
-    assert "pochi" in M.START_GREETING
+    assert "pochi" in M.START
 
 
 def test_messages_follow_the_active_persona():
@@ -74,3 +74,20 @@ def test_settings_view_has_a_personality_button():
     with M.speaking("normal"):
         _, rows = settings_view({"tiktok_music": False, "delete_link": True}, persona="normal")
     assert rows[-1] == [(M.PERSONA_BUTTON.format(name=M.PERSONA_NAMES["normal"]), "persona:next")]
+
+
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
+def test_start_is_short_and_points_to_help(persona):
+    with M.speaking(persona):
+        assert "/help" in M.START and "/trim" not in M.START and len(M.START) < 200
+
+
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
+def test_boss_commands_only_in_the_boss_help(persona):
+    boss = ("/update", "/cookies", "/adduser", "/removeuser", "/channel", "/users")
+    with M.speaking(persona):
+        friend, admin = M.help_text(is_admin=False), M.help_text(is_admin=True)
+    assert not any(c in friend for c in boss)
+    assert all(c in admin for c in boss) and admin.startswith(friend)
+    for c in ("/trim", "/convert", "/settings", "/info", "/status"):
+        assert c in friend

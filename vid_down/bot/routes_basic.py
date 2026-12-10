@@ -6,16 +6,17 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
 from ..text import messages as M
+from .access import is_admin
+from .state import AppState
 
 router = Router(name="basic")
 
 
-
 @router.message(CommandStart())
 async def start(message: Message) -> None:
-    await message.answer(M.START_GREETING + M.HELP)
+    await message.answer(M.START)
 
 
 @router.message(Command("help"))
-async def help_(message: Message) -> None:
-    await message.answer(M.HELP)
+async def help_(message: Message, app: AppState) -> None:
+    await message.answer(M.help_text(is_admin(message.from_user.id, app.settings)))

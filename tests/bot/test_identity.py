@@ -1,0 +1,34 @@
+"""Pochi's profile and '/' menus, which the bot sets itself at startup (Telegram's limits checked here)."""
+import re
+from pathlib import Path
+
+from vid_down.bot.identity import ADMIN_COMMANDS, DESCRIPTION, NAME, SHORT_DESCRIPTION, USER_COMMANDS
+
+ROUTES = "".join(p.read_text() for p in Path("vid_down/bot").glob("routes_*.py"))
+
+
+def test_telegram_limits():
+    assert 0 < len(NAME) <= 64
+    assert len(SHORT_DESCRIPTION) <= 120
+    assert len(DESCRIPTION) <= 512
+    for cmd, desc in USER_COMMANDS + ADMIN_COMMANDS:
+        assert re.fullmatch(r"[a-z0-9_]{1,32}", cmd) and 0 < len(desc) <= 256
+
+
+def test_boss_menu_is_the_user_menu_plus_boss_commands():
+    users = [c for c, _ in USER_COMMANDS]
+    boss = [c for c, _ in ADMIN_COMMANDS]
+    assert boss[:len(users)] == users
+    assert set(boss) - set(users) == {"users", "adduser", "removeuser", "channel", "cookies", "update"}
+    assert set(users) == {"start", "help", "settings", "info", "status", "trim", "convert"}
+
+
+def test_every_menu_command_exists():
+    for cmd, _ in ADMIN_COMMANDS:
+        if cmd == "start":
+            assert "CommandStart()" in ROUTES
+        elif cmd in ("trim", "convert"):
+            from vid_down.bot.parsing import parse_media_command
+            assert parse_media_command(f"/{cmd}")[0] == cmd
+        else:
+            assert f'Command("{cmd}")' in ROUTES, cmd

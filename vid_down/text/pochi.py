@@ -45,24 +45,30 @@ NO_LINK = "send me a link pwease :3 (or a video with /trim or /convert) /help fo
 WELCOME = ("kyaa~ hi bestie!! i'm pochi and u can use me now 💖\n\n"
            "send me a link to a video or post and i'll bring it right back~\n"
            "send /help to see everything i can do ✨")
-START_GREETING = "konnichiwa senpai~ i'm pochi! (≧▽≦) "
+START = ("konnichiwa senpai~ i'm pochi! 🐾\n"
+         "send me a link and i'll bring it right back ✨\n"
+         "tap /help to see everything i can do~")
 HELP = (
-    "send me a link and i'll fetch the video or photos~ 🐾\n\n"
-    "I work with YouTube, Instagram (posts, reels, stories), X, TikTok (videos and photo posts), Reddit, "
-    "Facebook, Erome, 4chan media and Twitch clips, plus lots of other sites.\n\n"
-    "Videos you send me:\n"
-    "• /trim 0:10-0:45 — cut a part (fast; may start up to ~2 s early)\n"
-    "• /trim exact 0:10-0:45 — frame-perfect cut (slower)\n"
-    "• /convert — turn any video into a normal MP4\n"
-    "Put the command in the video's caption, or reply to the video with it (videos up to 20 MB).\n\n"
-    "Telegram lets me send files up to 50 MB. For bigger videos I pick a smaller quality, "
-    "or squish them if I have to (that can take a few minutes).\n\n"
-    "/settings — your options (my personality, TikTok slideshow music, deleting your links)\n"
-    "/info — your stats\n"
-    "/status — the queue and Instagram status\n"
-    "/users, /adduser, /removeuser — the boss only: who can use me (or just share a contact)\n"
-    "/channel — the boss only: the channel the Share button posts to\n"
-    "/update — the boss only: get the newest version from GitHub and restart"
+    "🔗 links\n"
+    "send me a link and i'll fetch the video or photos~ tiktok, instagram (posts, reels, stories), x, reddit, "
+    "youtube, facebook, twitch clips, 4chan and lots more ✨\n\n"
+    "✂️ editing videos (up to 20 MB)\n"
+    "put the command in the video's caption, or reply to the video with it:\n"
+    "• /trim 0:10-0:45 — cut a part (fast)\n"
+    "• /trim exact 0:10-0:45 — perfect cut (slower)\n"
+    "• /convert — make it a normal mp4\n\n"
+    "📏 big videos\n"
+    "telegram only lets me send 50 MB, so i pick a smaller quality or squish it for u (can take a few minutes)\n\n"
+    "🎀 ur stuff\n"
+    "/settings — my personality, tiktok music, deleting ur links\n"
+    "/info — ur stats · /status — the line rn"
+)
+HELP_ADMIN = (
+    "👑 boss only\n"
+    "/users · /adduser · /removeuser — who can use me\n"
+    "/info name — someone's stats\n"
+    "/channel — where the share button posts\n"
+    "/cookies — site logins · /update — get the newest me"
 )
 
 # --- /settings --------------------------------------------------------------------------------

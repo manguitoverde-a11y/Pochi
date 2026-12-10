@@ -42,24 +42,30 @@ NO_LINK = "🔗 Send me a link (or a video with /trim or /convert). /help shows 
 WELCOME = ("👋 Welcome! I'm Pochi, and you can use me now.\n\n"
            "Send me a link to a video or post and I'll send it back to you.\n"
            "Send /help to see everything I can do.")
-START_GREETING = "👋 Hi, I'm Pochi. "
+START = ("👋 Hi, I'm Pochi.\n"
+         "Send me a link and I'll send the video back.\n"
+         "Tap /help to see everything I can do.")
 HELP = (
-    "Send me a link and I'll send back the video or photos.\n\n"
-    "Works with YouTube, Instagram (posts, reels, stories), X, TikTok (videos and photo posts), Reddit, "
-    "Facebook, Erome, 4chan media and Twitch clips, plus lots of other sites.\n\n"
-    "Videos you send me:\n"
-    "• /trim 0:10-0:45 — cut a part (fast; may start up to 2 s early)\n"
+    "🔗 Links\n"
+    "Send a link and I'll send back the video or photos. Works with TikTok, Instagram (posts, reels, stories), "
+    "X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more sites.\n\n"
+    "✂️ Editing videos (up to 20 MB)\n"
+    "Put the command in the video's caption, or reply to the video with it:\n"
+    "• /trim 0:10-0:45 — cut a part (fast)\n"
     "• /trim exact 0:10-0:45 — frame-perfect cut (slower)\n"
-    "• /convert — turn any video into a normal MP4\n"
-    "Put the command in the video's caption, or reply to the video with it (videos up to 20 MB).\n\n"
-    "Telegram lets me send files up to 50 MB. For bigger videos I pick a smaller quality, "
-    "or compress them if I have to (that can take a few minutes).\n\n"
-    "/settings — your options (personality, TikTok slideshow music, deleting your links)\n"
-    "/info — your stats\n"
-    "/status — the queue and Instagram status\n"
-    "/users, /adduser, /removeuser — admin only: who can use the bot (or just share a contact)\n"
-    "/channel — admin only: the channel the Share button posts to\n"
-    "/update — admin only: get the newest version from GitHub and restart"
+    "• /convert — turn it into a normal MP4\n\n"
+    "📏 Big videos\n"
+    "Telegram's limit is 50 MB, so I pick a smaller quality or compress the video (this can take a few minutes).\n\n"
+    "⚙️ Your things\n"
+    "/settings — personality, TikTok music, deleting your links\n"
+    "/info — your stats · /status — the queue"
+)
+HELP_ADMIN = (
+    "👑 Admin only\n"
+    "/users · /adduser · /removeuser — who can use the bot\n"
+    "/info name — someone's stats\n"
+    "/channel — where the Share button posts\n"
+    "/cookies — site logins · /update — get the newest version"
 )
 
 # --- /settings --------------------------------------------------------------------------------

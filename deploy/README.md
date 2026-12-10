@@ -65,7 +65,7 @@ systemctl --user status vid-down
 
 ### Personalities
 
-The bot is called **Pochi**. Each person picks how she talks with the 🎭 button in `/settings`: **Pochi (anime girl)**, the default, or **Normal** (plain, short messages). All the wording lives in `vid_down/text/pochi.py` and `vid_down/text/normal.py`. Edit the lines there, but keep the `{placeholders}`. Both files must have the same message names, and the tests check that. To show "Pochi" in Telegram chats, change the bot's display name in @BotFather (`/setname`).
+The bot is called **Pochi**. Each person picks how she talks with the 🎭 button in `/settings`: **Pochi (anime girl)**, the default, or **Normal** (plain, short messages). All the wording lives in `vid_down/text/pochi.py` and `vid_down/text/normal.py`. Edit the lines there, but keep the `{placeholders}`. Both files must have the same message names, and the tests check that. The bot sets its own name, bio, description and "/" menus every time it starts, from `vid_down/bot/identity.py`. Friends see their 7 commands, and you see those plus the 6 boss commands. Only the profile picture needs @BotFather (`/setuserpic`). To see someone's stats, tap their name under your `/info` card, or send `/info Ana`.
 
 ### Reading the console
 

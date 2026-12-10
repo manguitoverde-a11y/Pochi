@@ -155,6 +155,7 @@ async def amain() -> None:
                                   cookies, ram_line(settings.ram_scratch, settings.overflow_dir, ram_ok),
                                   channel[1] if channel else None):
             log.info("%s", line)
+        await apply_identity(bot, settings.admin_id)
         notice = await db.kv_get("restart_notice")
         if notice:
             await db.kv_set("restart_notice", "")
@@ -180,6 +181,27 @@ async def amain() -> None:
 
 RESTART = {"wanted": False}
 RESTART_CODE = 75   # non-zero, so the service's Restart=on-failure starts the new version
+
+
+async def apply_identity(bot: Bot, admin_id: int) -> None:
+    """Pochi's name, bio, description and '/' menus (bot/identity.py). Only changed text is sent:
+    Telegram rate-limits renames, and this runs on every start."""
+    from aiogram.types import BotCommand, BotCommandScopeChat, BotCommandScopeDefault
+    from .bot import identity as I
+    try:
+        if (await bot.get_my_name()).name != I.NAME:
+            await bot.set_my_name(name=I.NAME)
+        if (await bot.get_my_short_description()).short_description != I.SHORT_DESCRIPTION:
+            await bot.set_my_short_description(short_description=I.SHORT_DESCRIPTION)
+        if (await bot.get_my_description()).description != I.DESCRIPTION:
+            await bot.set_my_description(description=I.DESCRIPTION)
+        await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in I.USER_COMMANDS],
+                                  scope=BotCommandScopeDefault())
+        await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in I.ADMIN_COMMANDS],
+                                  scope=BotCommandScopeChat(chat_id=admin_id))
+        log.info("Profile and command menus are up to date")
+    except Exception as e:   # never block startup over cosmetics (e.g. rename rate limit)
+        log.warning("Could not update the bot profile/menus: %s", e)
 
 
 def main() -> None:

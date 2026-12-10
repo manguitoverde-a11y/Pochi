@@ -43,6 +43,11 @@ def speaking(persona: str | None):
         persona_var.reset(token)
 
 
+def help_text(is_admin: bool) -> str:
+    p = current()
+    return p.HELP + ("\n\n" + p.HELP_ADMIN if is_admin else "")
+
+
 def queued(pos: int, ig_wait_min: int | None = None) -> str:
     p = current()
     return p.QUEUED_IG.format(pos=pos, mins=ig_wait_min) if ig_wait_min else p.QUEUED.format(pos=pos)
