@@ -2,7 +2,7 @@
 for the profile picture. Friends see USER_COMMANDS; the boss sees ADMIN_COMMANDS in their own chat."""
 from __future__ import annotations
 
-NAME = "Pochi 🐾"
+NAME = "Pochi 💕"
 
 # The "about" line on the profile (Telegram: 120 characters max).
 SHORT_DESCRIPTION = "ur lil video fetcher 🎀 send a link from tiktok, insta, x, reddit, youtube & more and i'll bring it back~"
