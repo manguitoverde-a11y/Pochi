@@ -35,7 +35,7 @@ async def self_update(runner, repo: Path, python: Path, timeout: float = 600) ->
     try:
         old = (await git("rev-parse", "HEAD")).stdout.strip()
         if (await git("fetch", "--quiet", "origin")).returncode != 0:
-            return UpdateResult(False, "Couldn't reach GitHub. Check the Pi's internet and its deploy key.")
+            return UpdateResult(False, "Couldn't reach GitHub. Check the Pi's internet connection.")
         dirty = [line[3:] for line in (await git("status", "--porcelain", "--untracked-files=no")).stdout.splitlines()
                  if line.strip()]
         if dirty:

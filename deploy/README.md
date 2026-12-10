@@ -108,26 +108,17 @@ The bot confirms and sends them a welcome message. If Telegram doesn't allow tha
 
 Send `/update` to the bot. It fetches the newest code from GitHub and updates yt-dlp and gallery-dl. It tells you what changed, then restarts itself and says "Back online" when it's ready. It waits if a download is still running. It only ever moves forward to GitHub's version: if a file was edited on the Pi, it stops and tells you which one.
 
-The steps below are a one-time setup that turns `~/vid-down` into a copy of the GitHub repo. Your `.venv`, env file, cookies and database stay where they are. Replace `YOUR_USER/vid-down` with the real repo name.
+One-time setup: turn `~/vid-down` into a copy of the GitHub repo. Your `.venv`, env file, cookies and database stay where they are.
 
-1. Give the Pi a read-only key for the repo:
-   ```
-   ssh-keygen -t ed25519 -f ~/.ssh/vid_down_deploy -N "" -C "vid-down pi"
-   cat ~/.ssh/vid_down_deploy.pub
-   ```
-   Copy the line it prints. On GitHub, go to the repo's **Settings → Deploy keys → Add deploy key**, paste the line, and leave "Allow write access" unchecked.
-2. Tell ssh to use that key for GitHub:
-   ```
-   printf 'Host github.com\n  IdentityFile ~/.ssh/vid_down_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
-   ssh -T git@github.com    # type "yes" once; it should say "successfully authenticated"
-   ```
-3. Turn the folder into a copy of the repo:
-   ```
-   cd ~/vid-down
-   git init -q && git remote add origin git@github.com:YOUR_USER/vid-down.git
-   git fetch origin && git checkout -f -B main --track origin/main
-   systemctl --user restart vid-down
-   ```
+```
+sudo apt install -y git
+cd ~/vid-down
+git init -q && git remote add origin https://github.com/manguitoverde-a11y/Pochi.git
+git fetch origin && git checkout -f -B main --track origin/main
+systemctl --user restart vid-down
+```
+
+The repo is public, so the Pi needs no password or key. If you ever make it private, the Pi needs a read-only key first. Run `ssh-keygen -t ed25519 -f ~/.ssh/vid_down_deploy -N ""` and add `~/.ssh/vid_down_deploy.pub` under the repo's **Settings → Deploy keys**. Add `Host github.com` / `IdentityFile ~/.ssh/vid_down_deploy` to `~/.ssh/config`. Then switch the remote with `git -C ~/vid-down remote set-url origin git@github.com:manguitoverde-a11y/Pochi.git`.
 
 From then on, `/update` is all you need. You can also run `git -C ~/vid-down pull` and then `systemctl --user restart vid-down` by hand. The bot restarts by exiting with code 75, and the service's `Restart=on-failure` starts it again. On Windows there's no service, so start it again yourself.
 
