@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS user_prefs (user_id INTEGER, key TEXT, value TEXT, PR
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS shares (token TEXT PRIMARY KEY, user_id INTEGER, files TEXT, caption TEXT,
   created_at REAL, shared INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS v1_users (user_id INTEGER PRIMARY KEY, first_seen REAL, last_seen REAL,
+  requests INTEGER, downloads INTEGER, videos INTEGER, images INTEGER, bytes INTEGER, imported_at REAL);
+CREATE TABLE IF NOT EXISTS v1_stats (user_id INTEGER, site TEXT, successes INTEGER, PRIMARY KEY (user_id, site));
 CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message TEXT, stderr_tail TEXT, created_at REAL);
 """
 
@@ -166,8 +169,13 @@ class Database:
             f"ON CONFLICT(user_id, site) DO UPDATE SET {col}={col}+1", (user_id, site))
 
     async def stats_for(self, user_id: int) -> dict[str, tuple[int, int]]:
+        """v2's counts plus any imported from the old bot."""
         rows = await self.fetchall("SELECT site, successes, failures FROM stats WHERE user_id=?", (user_id,))
-        return {r["site"]: (r["successes"], r["failures"]) for r in rows}
+        out = {r["site"]: (r["successes"], r["failures"]) for r in rows}
+        for r in await self.fetchall("SELECT site, successes FROM v1_stats WHERE user_id=?", (user_id,)):
+            ok, failed = out.get(r["site"], (0, 0))
+            out[r["site"]] = (ok + r["successes"], failed)
+        return out
 
     # users (/info)
     async def user_seen(self, user_id: int, now: float, request: bool = False, name: str | None = None) -> None:
@@ -189,8 +197,32 @@ class Database:
             (user_id, videos, images, others, nbytes))
 
     async def user_profile(self, user_id: int) -> dict | None:
+        """v2's numbers plus any imported from the old bot (earliest first-seen, latest last-seen)."""
         row = await self.fetchone("SELECT * FROM users WHERE user_id=?", (user_id,))
-        return dict(row) if row else None
+        v1 = await self.fetchone("SELECT * FROM v1_users WHERE user_id=?", (user_id,))
+        if not v1:
+            return dict(row) if row else None
+        p = dict(row) if row else {"user_id": user_id, "name": None}
+        for k in ("requests", "downloads", "videos", "images", "bytes"):
+            p[k] = (p.get(k) or 0) + (v1[k] or 0)
+        firsts = [t for t in (p.get("first_seen"), v1["first_seen"]) if t]
+        lasts = [t for t in (p.get("last_seen"), v1["last_seen"]) if t]
+        p["first_seen"] = min(firsts) if firsts else None
+        p["last_seen"] = max(lasts) if lasts else None
+        return p
+
+    async def v1_import(self, s) -> None:
+        """Store one person's old-bot stats (bot.v1_import.V1Stats). Importing again replaces, never adds."""
+        def work(conn):
+            conn.execute("INSERT OR REPLACE INTO v1_users VALUES (?,?,?,?,?,?,?,?,strftime('%s','now'))",
+                         (s.user_id, s.first_seen, s.last_seen, s.requests, s.downloads, s.videos, s.images,
+                          s.bytes))
+            conn.execute("DELETE FROM v1_stats WHERE user_id=?", (s.user_id,))
+            conn.executemany("INSERT INTO v1_stats VALUES (?,?,?)",
+                             [(s.user_id, site, n) for site, n in s.services.items()])
+            conn.execute("INSERT INTO users(user_id, name) VALUES (?,?) "
+                         "ON CONFLICT(user_id) DO UPDATE SET name=COALESCE(name, excluded.name)", (s.user_id, s.name))
+        await self.transaction(work)
 
     # allowed users (added by the admin from Telegram)
     async def allowed_add(self, user_id: int, name: str, added_by: int, now: float) -> None:

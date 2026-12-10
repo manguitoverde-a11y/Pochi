@@ -63,7 +63,7 @@ HELP = (
 HELP_ADMIN = (
     "👑 Admin only\n"
     "/users · /adduser · /removeuser — who can use the bot\n"
-    "/info name — someone's stats\n"
+    "/info name — someone's stats (send their old stats.json to add their v1 numbers)\n"
     "/channel — where the Share button posts\n"
     "/cookies — site logins · /update — get the newest version"
 )

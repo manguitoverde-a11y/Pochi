@@ -20,6 +20,7 @@ from .access import is_admin
 from ..delivery.aiogram_api import keyboard
 from .info import INFO_TTL_S, find_people, format_info, people, people_buttons
 from .parsing import parse_media_command
+from .v1_import import MAX_BYTES as V1_MAX_BYTES, V1ImportError, import_summary, parse_v1_stats
 from .state import AppState
 from .status import StatusSnapshot, format_status
 
@@ -93,6 +94,34 @@ async def cookies_doc(message: Message, app: AppState) -> None:
         await message.answer(M.NO_LINK)
         return
     await _install(message, app)
+
+
+def _is_json_doc(m: Message) -> bool:
+    return bool(m.document) and (m.document.file_name or "").lower().endswith(".json")
+
+
+@router.message(F.document, _is_json_doc)
+async def v1_stats_doc(message: Message, app: AppState) -> None:
+    """The boss sends an old-bot stats.json: those numbers are added to that person's /info."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    doc = message.document
+    if doc.file_size and doc.file_size > V1_MAX_BYTES:
+        await message.answer("That file is too big to be a stats file.")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        path = await app.api.download_file(doc.file_id, Path(tmp) / "stats.json")
+        data = await asyncio.to_thread(path.read_bytes)
+    try:
+        people_in_file = parse_v1_stats(data)
+    except V1ImportError as e:
+        await message.answer(f"❌ {e.message}")
+        return
+    for s in people_in_file:
+        await app.db.v1_import(s)
+    log.info("Imported old-bot stats for %d user(s)", len(people_in_file))
+    await message.answer(import_summary(people_in_file, app.access.is_allowed))
 
 
 @router.message(Command("status"))
