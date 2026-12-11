@@ -1,8 +1,94 @@
-# vid-down v2
+# Pochi 💕
 
-Personal Telegram bot that downloads videos and images from links and sends them back.
-Built for a Raspberry Pi 5, using Telegram's regular Bot API (files up to 50 MB).
+> *kyaa~ i'm pochi! send me a link and i'll fetch the video or photos for u ✨*
 
-- Install and run: [`deploy/README.md`](deploy/README.md)
-- Design: [`docs/superpowers/specs/`](docs/superpowers/specs/)
-- Tests: `pytest -q`
+Pochi is a private Telegram bot that grabs videos, photos and sounds from social media and sends them straight back into the chat, ready to watch, save or forward. She lives on a Raspberry Pi 5 and talks like a soft anime e-girl (unless you'd rather she didn't).
+
+---
+
+## 🔗 Send a link, get the media
+
+| | What Pochi brings back |
+|---|---|
+| **TikTok** | Videos, photo slideshows (with the song if you want it) |
+| **Instagram** | Posts, reels, carousels and stories |
+| **X** | Videos, GIFs and photos |
+| **Reddit** | Videos, images and galleries, with the subreddit in the caption |
+| **YouTube** | Videos and Shorts |
+| **Facebook** | Videos and reels |
+| **4chan** | Thread media, with the thread title |
+| **Twitch** | Clips |
+| **…and more** | Hundreds of other sites through yt-dlp and gallery-dl |
+
+Albums arrive as albums, and every file gets a short caption saying where it came from.
+
+## 🎧 More than downloads
+
+- **`/audio`**: just the sound of any video, as an MP3, from a link or a video you already have
+- **`/trim 0:10-0:45`**: cut the part you want, fast or frame-perfect
+- **`/convert`**: turn any video into a normal MP4 that plays everywhere
+- **📢 Share button**: post anything you got straight to your Telegram channel with one tap
+
+## 📏 Smart about big videos
+
+Telegram bots can only send 50 MB. Pochi first looks for a smaller quality that fits, and only compresses the video as a last resort. While she works, a little progress bar keeps you posted:
+
+```
+grabbing it rn hehe ✨
+▰▰▰▰▱▱▱▱▱▱ 42%
+```
+
+Every video is quietly re-packed to play smoothly on phones and in WhatsApp. Mono or one-sided audio gets fixed so it comes out of both ears, while real stereo is kept as it is.
+
+## 🎀 Two personalities
+
+Each person picks how Pochi talks to them in `/settings`:
+
+| Moment | Pochi (default) | Normal |
+|---|---|---|
+| In line | ur #2 in line, wait for Pochi ok? 🥺 | 🕒 You're #2 in line. |
+| Squeezing a big video | it's sooo big… squishing it smol for u (っ˘ω˘ς) | 📦 Making it smaller than 50 MB. |
+| Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | That post was deleted or is private. |
+| No link | send me a link pwease :3 | 🔗 Send me a link. |
+
+## ⚙️ Your settings, your way
+
+- 🎭 **Personality**: Pochi or Normal
+- 🙈 **Spoiler blur**: photos and videos stay blurred until tapped
+- 🎵 **TikTok slideshow music**: on or off
+- 🧹 **Delete my link once it's delivered**: on by default
+
+## 🔒 Private by design
+
+- **Friends only.** Pochi only talks to people the boss lets in.
+- **No history.** Links are never stored. Finished jobs are deleted, and links are scrubbed from the logs.
+- **Clean file names.** Everything arrives as `POCHI6V0HNZ.mp4`, so nothing in the name points back to the post.
+- **Safe links only.** Links to private or local networks are refused.
+
+## 📊 Stats
+
+`/info` shows a personal card: downloads, videos, images, total size and favorite sites. The boss can open anyone's card, and can carry over their numbers from the old bot.
+
+## 👑 For the boss
+
+- **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back
+- **Easy invites**: add friends by sharing their contact, and Pochi greets them
+- **Cookies**: refresh site logins by sending the file
+- **Instagram on a leash**: pacing, a daily budget and automatic cool-downs keep the account safe
+- **Self-managed profile**: Pochi sets her own name, bio and command menus. Friends see their commands, and the boss sees the extra ones.
+- **A console you can read**:
+
+```
+21:54:05  INFO   6V0HNZ  ==> New job: TikTok link from Ana
+21:54:17  INFO   6V0HNZ  Uploading 1 file (3.2 MB) to Telegram...
+21:54:19  INFO   6V0HNZ  <== Done in 14 s
+```
+
+## 🧰 Under the hood
+
+- **Language:** Python 3.11+ with aiogram 3
+- **Downloads:** yt-dlp and gallery-dl
+- **Video and audio:** ffmpeg
+- **Storage:** SQLite
+- **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
+- **Tests:** 426 automated tests
