@@ -2,3 +2,4 @@ aiogram>=3.13,<4
 yt-dlp[default,curl-cffi]
 gallery-dl
 colorlog
+streamlink>=7.0

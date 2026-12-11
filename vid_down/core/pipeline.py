@@ -12,6 +12,7 @@ from ..delivery.telegram import PermanentSendError, SentFile, TelegramApi, deliv
 from ..engines.common import DiskFull
 from ..logging import job_id_var
 from ..delivery.naming import pochi_names
+from ..engines.streamlink import live_caption, record_live
 from ..processors.audio_only import extract_audio
 from ..text import messages as M
 from ..processors.convert import convert
@@ -180,6 +181,8 @@ class Pipeline:
                              progress=progress)
             if job.kind == "link":
                 await self._link(job, ctx, report)
+            elif job.kind == "live":
+                await self._live(job, ctx, report)
             else:
                 await self._media(job, ctx, report)
         finally:
@@ -201,7 +204,7 @@ class Pipeline:
     async def _after_delivery(self, job: Job, files: list, caption: str, message_ids: list[int]) -> None:
         if self.d.sharing is not None:
             await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
-        if job.kind == "link" and await self._pref(job, "delete_link"):
+        if job.kind in ("link", "live") and await self._pref(job, "delete_link"):
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
                 await self._safe(self.d.api.delete(job.chat_id, job.message_id))
 
@@ -263,6 +266,31 @@ class Pipeline:
                                           result.caption, self.d.clock())
         await self._count(job, [i.kind for i in result.items], downloaded)
         await self._after_delivery(job, sent, result.caption, [f.message_id for f in sent if f.message_id])
+
+    async def _live(self, job: Job, ctx: JobContext, report) -> None:
+        """/live: record up to 3:30 of a stream, then send it like any video (squished if over 50 MB)."""
+        url, seconds = job.payload["url"], int(job.payload["seconds"])
+        await ensure_public(url, self.d.resolve or system_resolve)
+        await report("recording")
+        t0 = time.monotonic()
+
+        async def tick() -> None:   # streamlink shows no progress: estimate it from the clock
+            while True:
+                await asyncio.sleep(5)
+                if ctx.progress is not None:
+                    await ctx.progress(min(99.0, (time.monotonic() - t0) / seconds * 100))
+        ticker = asyncio.create_task(tick())
+        try:
+            src = await record_live(ctx.runner, url, ctx.workdir, seconds)
+        finally:
+            ticker.cancel()
+        log.info("Recorded %.0f s of a live stream (%s)", time.monotonic() - t0, _mb([src]))
+        await report("processing")
+        item = await make_telegram_ready(ctx, MediaItem(src, "video"))
+        caption = live_caption(url)
+        sent = await self._send(job, FetchResult([item], caption, "live"), report)
+        await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
+        await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
 
     async def _media(self, job: Job, ctx: JobContext, report) -> None:
         await report("downloading")

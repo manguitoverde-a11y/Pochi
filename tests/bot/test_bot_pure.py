@@ -181,3 +181,24 @@ def test_what_audio_uses():
     assert audio_source([], own_video=False, reply_video=True, reply_urls=["https://b"]) == "reply_video"
     assert audio_source([], own_video=False, reply_video=False, reply_urls=["https://b"]) == "reply_links"
     assert audio_source([], own_video=False, reply_video=False, reply_urls=[]) is None
+
+
+@pytest.mark.parametrize("args,expected", [
+    ("https://twitch.tv/x", ("https://twitch.tv/x", 210)),
+    ("https://twitch.tv/x 1:00", ("https://twitch.tv/x", 60)),
+    ("https://twitch.tv/x 45", ("https://twitch.tv/x", 45)),
+    ("https://twitch.tv/x 9:00", ("https://twitch.tv/x", 210)),     # capped at 3:30
+    ("2:00 https://twitch.tv/x", ("https://twitch.tv/x", 120)),
+])
+def test_live_args(args, expected):
+    from vid_down.bot.parsing import parse_live
+    assert parse_live(args) == expected
+
+
+@pytest.mark.parametrize("args", ["", "1:00", "https://twitch.tv/x 0:02", "https://twitch.tv/x abc"])
+def test_live_args_errors(args):
+    from vid_down.bot.parsing import parse_live
+    from vid_down.text import messages as M
+    with pytest.raises(ValueError) as e:
+        parse_live(args)
+    assert str(e.value) == M.LIVE_USAGE

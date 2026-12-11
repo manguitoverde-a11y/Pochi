@@ -40,3 +40,34 @@ def audio_source(urls: list[str], *, own_video: bool, reply_video: bool, reply_u
     if reply_urls:
         return "reply_links"
     return None
+
+
+_TIME = re.compile(r"^(?:(\d+):)?(\d+)(?::(\d+))?$")
+LIVE_MAX_S, LIVE_MIN_S = 210, 5
+
+
+def _seconds(token: str) -> int | None:
+    m = _TIME.match(token)
+    if not m:
+        return None
+    parts = [int(p) for p in m.groups() if p is not None]
+    total = 0
+    for p in parts:
+        total = total * 60 + p
+    return total
+
+
+def parse_live(args: str) -> tuple[str, int]:
+    """'/live <link> [m:ss]' -> (link, seconds), at most 3:30."""
+    from ..text.messages import LIVE_USAGE
+    url, seconds = None, LIVE_MAX_S
+    for token in (args or "").split():
+        if token.lower().startswith(("http://", "https://")) and url is None:
+            url = token
+        elif (s := _seconds(token)) is not None:
+            seconds = s
+        else:
+            raise ValueError(LIVE_USAGE)
+    if url is None or seconds < LIVE_MIN_S:
+        raise ValueError(LIVE_USAGE)
+    return url, min(seconds, LIVE_MAX_S)

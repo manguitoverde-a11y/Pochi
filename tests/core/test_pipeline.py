@@ -561,3 +561,53 @@ async def test_audio_and_video_of_the_same_link_are_cached_separately(env):
     await run(deps, link())                       # video cached under the link
     await run(deps, audio_link())                 # must not get the cached video back
     assert len(src.calls) == 2 and deps.api.sent[-1].endswith(".mp3")
+
+
+def live_job(seconds=60):
+    return Job(id="LIVE01", user_id=5, chat_id=5, message_id=1, kind="live",
+               payload={"url": "https://twitch.tv/somebody", "seconds": seconds}, site="live")
+
+
+async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
+    import subprocess
+    import vid_down.core.pipeline as pl
+    deps, src, tmp = env
+    seen = {}
+
+    async def fake_record(runner, url, workdir, seconds):
+        seen.update(url=url, seconds=seconds)
+        out = workdir / "live.ts"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
+                        "-f", "lavfi", "-i", "sine=duration=2", "-c:v", "libx264", "-c:a", "aac", "-shortest",
+                        "-f", "mpegts", str(out)], check=True)
+        return out
+    monkeypatch.setattr(pl, "record_live", fake_record)
+    await run(deps, live_job(60))
+    assert seen == {"url": "https://twitch.tv/somebody", "seconds": 60}
+    assert deps.api.sent == ["POCHILIVE01.mp4"] and deps.status.events[-1] == ("done",)
+    assert any(e == ("stage", "recording") for e in deps.status.events)
+
+
+async def test_offline_channel_says_not_live(env, monkeypatch):
+    import vid_down.core.pipeline as pl
+    from vid_down.core.errors import InvalidInput
+    deps, src, tmp = env
+
+    async def offline(runner, url, workdir, seconds):
+        raise InvalidInput(M.NOT_LIVE)
+    monkeypatch.setattr(pl, "record_live", offline)
+    await run(deps, live_job())
+    assert deps.status.events[-1] == ("failed", M.NOT_LIVE)
+
+
+async def test_live_links_to_private_networks_are_refused(env, monkeypatch):
+    import vid_down.core.pipeline as pl
+    deps, src, tmp = env
+    called = []
+
+    async def rec(*a):
+        called.append(a)
+    monkeypatch.setattr(pl, "record_live", rec)
+    job = live_job(); job.payload["url"] = "http://192.168.1.1/stream"
+    await run(deps, job)
+    assert not called and deps.status.events[-1] == ("failed", M.PRIVATE_NETWORK)

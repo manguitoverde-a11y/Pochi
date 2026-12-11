@@ -19,7 +19,7 @@ ACTIONS = {"downloading": "record_video_note", "processing": "record_video_note"
            "compressing": "record_video_note", "sending": "upload_video"}
 ACTION_INTERVAL_S = 4.0   # Telegram clears a chat action after ~5 s, so keep refreshing it
 
-STAGES = {"downloading": "DOWNLOADING", "processing": "PROCESSING", "sending": "SENDING",
+STAGES = {"downloading": "DOWNLOADING", "processing": "PROCESSING", "sending": "SENDING", "recording": "RECORDING",
           "compressing": "COMPRESSING"}   # message names, looked up in the person's personality
 
 
