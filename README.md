@@ -25,6 +25,7 @@ Albums arrive as albums, and every file gets a short caption saying where it cam
 ## 🎧 More than downloads
 
 - **`/audio`**: just the sound of any video, as an MP3, from a link or a video you already have
+- **`/live`**: record up to 3:30 of a live stream (Twitch, YouTube, Kick and more) and get it as a video
 - **`/trim 0:10-0:45`**: cut the part you want, fast or frame-perfect
 - **`/convert`**: turn any video into a normal MP4 that plays everywhere
 - **📢 Share button**: post anything you got straight to your Telegram channel with one tap
@@ -87,11 +88,11 @@ Each person picks how Pochi talks to them in `/settings`:
 ## 🧰 Under the hood
 
 - **Language:** Python 3.11+ with aiogram 3
-- **Downloads:** yt-dlp and gallery-dl
+- **Downloads:** yt-dlp and gallery-dl, plus streamlink for live streams
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
-- **Tests:** 426 automated tests
+- **Tests:** 448 automated tests
 
 ## 💕 Made by
 
