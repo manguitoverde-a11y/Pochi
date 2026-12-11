@@ -71,7 +71,7 @@ HELP = (
     "📏 big videos\n"
     "telegram only lets me send 50 MB, so i pick a smaller quality or squish it for u (can take a few minutes)\n\n"
     "🎀 ur stuff\n"
-    "/settings — my personality, spoiler blur, tiktok music, deleting ur links\n"
+    "/settings — my personality, spoiler blur, tiktok music, deleting ur links, milestone parties\n"
     "/info — ur stats · /status — the line rn"
 )
 HELP_ADMIN = (
@@ -88,6 +88,8 @@ HELP_ADMIN = (
 SETTINGS_TITLE = "ur settings~ tap to switch 🎀"
 PREF_TIKTOK_MUSIC = "Send TikTok slideshow music"
 PREF_SPOILER = "Blur pics & vids until tapped (spoiler)"
+PREF_MILESTONES = "Milestone parties 🎉"
+MILESTONE = "🎉 kyaa~ that was ur {n}th download with pochi!! thank u for hanging out with me 💕"
 PREF_DELETE_LINK = "Delete my link once it's delivered"
 SETTING_SAVED = "saved~ ✨"
 PERSONA_BUTTON = "🎭 Personality: {name}"

@@ -70,6 +70,7 @@ Each person picks how Pochi talks to them in `/settings`:
 - 🙈 **Spoiler blur**: photos and videos stay blurred until tapped
 - 🎵 **TikTok slideshow music**: on or off
 - 🧹 **Delete my link once it's delivered**: on by default
+- 🎉 **Milestone parties**: a little celebration at your 10th, 50th, 100th… download
 
 ## 🔒 Private by design
 
@@ -107,7 +108,7 @@ Each person picks how Pochi talks to them in `/settings`:
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
-- **Tests:** 512 automated tests
+- **Tests:** 514 automated tests
 
 ## 💕 Made by
 

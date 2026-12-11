@@ -68,7 +68,7 @@ HELP = (
     "📏 Big videos\n"
     "Telegram's limit is 50 MB, so I pick a smaller quality or compress the video (this can take a few minutes).\n\n"
     "⚙️ Your things\n"
-    "/settings — personality, spoiler blur, TikTok music, deleting your links\n"
+    "/settings — personality, spoiler blur, TikTok music, deleting your links, milestones\n"
     "/info — your stats · /status — the queue"
 )
 HELP_ADMIN = (
@@ -85,6 +85,8 @@ HELP_ADMIN = (
 SETTINGS_TITLE = "⚙️ Your settings. Tap one to change it:"
 PREF_TIKTOK_MUSIC = "Send TikTok slideshow music"
 PREF_SPOILER = "Blur photos and videos until tapped (spoiler)"
+PREF_MILESTONES = "Milestone messages"
+MILESTONE = "🎉 That was your {n}th download with Pochi."
 PREF_DELETE_LINK = "Delete my link once it's delivered"
 SETTING_SAVED = "Saved."
 PERSONA_BUTTON = "🎭 Personality: {name}"

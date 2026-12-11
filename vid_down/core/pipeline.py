@@ -26,7 +26,7 @@ from .models import FetchResult, Job, JobContext, MediaItem
 from .netguard import ensure_public, system_resolve
 from .metrics import BROKEN_AFTER, StageTimer, looks_broken
 from .progress import Throttle
-from .report import milestone_crossed
+from .report import USER_MILESTONES, milestone_crossed
 from .summary import describe_failure
 
 log = logging.getLogger(__name__)
@@ -376,6 +376,24 @@ class Pipeline:
             await self._broken_alert(job.site)
         if ok:
             await self._milestone()
+            await self._user_milestone(job)
+
+    async def _user_milestone(self, job: Job) -> None:
+        """🎉 for the person themselves at 10, 50, 100, … of their own downloads (old-bot numbers count;
+        milestones already passed before this existed are skipped). They can turn it off in /settings."""
+        if job.site == "local" or not await self._pref(job, "milestones"):
+            return
+        profile = await self.d.db.user_profile(job.user_id) or {}
+        total = int(profile.get("downloads") or 0)
+        key = f"milestone_user:{job.user_id}"
+        last = await self.d.db.kv_get(key)
+        if last is None:
+            await self.d.db.kv_set(key, str(milestone_crossed(0, total, USER_MILESTONES) or 0))
+            return
+        hit = milestone_crossed(int(last), total, USER_MILESTONES)
+        if hit:
+            await self.d.db.kv_set(key, str(hit))
+            await self.d.api.send_text(job.chat_id, M.MILESTONE.format(n=f"{hit:,}"))
 
     async def _milestone(self) -> None:
         """🎉 when the all-time total passes 100, 500, 1,000, … (each one announced once)."""

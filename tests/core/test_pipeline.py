@@ -81,6 +81,9 @@ class FakeApi:
     async def send_cached_group(self, chat_id, files, caption):
         self.cached += [f.file_id for f in files]
 
+    async def send_text(self, chat_id, text, reply_to=None):
+        self.texts = getattr(self, "texts", []) + [(chat_id, text)]
+
     async def edit_text(self, chat_id, message_id, text):
         self.edits = getattr(self, "edits", []) + [(message_id, text)]
 
@@ -762,3 +765,27 @@ async def test_milestones_are_announced_once_and_not_for_old_totals(env):
     await run(deps, j)                                                            # 501: nothing new
     party = [m for m in deps.notifier.msgs if "🎉" in m]
     assert len(party) == 1 and "500" in party[0]
+
+
+async def test_friends_get_their_own_milestones_in_their_personality(env):
+    from vid_down.text import normal
+    deps, src, tmp = env
+    deps.prefs = PrefsStub(persona="normal")
+    await deps.db.execute("INSERT INTO users(user_id, downloads) VALUES (5, 20)")   # already past 10
+    await run(deps, link())                                                         # 21: notes it, no party
+    assert not getattr(deps.api, "texts", [])
+    await deps.db.execute("UPDATE users SET downloads=49 WHERE user_id=5")
+    j = link("https://y/2"); j.id = "FRND02"
+    await run(deps, j)                                                              # 50 🎉
+    assert deps.api.texts == [(5, normal.MILESTONE.format(n="50"))]
+
+
+async def test_milestone_messages_can_be_turned_off(env):
+    deps, src, tmp = env
+    deps.prefs = PrefsStub(milestones=False)
+    await deps.db.execute("INSERT INTO users(user_id, downloads) VALUES (5, 5)")
+    await run(deps, link())
+    await deps.db.execute("UPDATE users SET downloads=9 WHERE user_id=5")
+    j = link("https://y/2"); j.id = "FRND03"
+    await run(deps, j)
+    assert not getattr(deps.api, "texts", [])

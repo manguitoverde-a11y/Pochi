@@ -88,8 +88,11 @@ def health_warnings(now: float, cookie_expiry: dict, sd_used_pct: float | None, 
     return out
 
 
-def milestone_crossed(before: int, after: int) -> int | None:
-    hit = [m for m in MILESTONES if before < m <= after]
+USER_MILESTONES = (10, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000)
+
+
+def milestone_crossed(before: int, after: int, steps=MILESTONES) -> int | None:
+    hit = [m for m in steps if before < m <= after]
     return hit[-1] if hit else None
 
 

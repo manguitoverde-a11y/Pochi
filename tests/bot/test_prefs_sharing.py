@@ -32,6 +32,7 @@ async def test_settings_view():
     assert rows == [[("⬜ " + M.PREF_TIKTOK_MUSIC, "pref:tiktok_music")],
                     [("✅ " + M.PREF_DELETE_LINK, "pref:delete_link")],
                     [("⬜ " + M.PREF_SPOILER, "pref:spoiler")],
+                    [("✅ " + M.PREF_MILESTONES, "pref:milestones")],
                     [("🎭 Personality: Pochi (anime girl)", "persona:next")]]
 
 

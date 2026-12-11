@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from ..text import messages as M
 
-DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False}
-LABELS = {"tiktok_music": "PREF_TIKTOK_MUSIC", "delete_link": "PREF_DELETE_LINK", "spoiler": "PREF_SPOILER"}   # message names
+DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True}
+LABELS = {"tiktok_music": "PREF_TIKTOK_MUSIC", "delete_link": "PREF_DELETE_LINK", "spoiler": "PREF_SPOILER", "milestones": "PREF_MILESTONES"}   # message names
 
 
 class Prefs:
@@ -36,7 +36,7 @@ class Prefs:
 
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT,
                   ig_budget: int | None = None) -> tuple[str, list[list[tuple[str, str]]]]:
-    rows = [[(("✅ " if values[k] else "⬜ ") + getattr(M, LABELS[k]), f"pref:{k}")] for k in DEFAULTS]
+    rows = [[(("✅ " if values.get(k, DEFAULTS[k]) else "⬜ ") + getattr(M, LABELS[k]), f"pref:{k}")] for k in DEFAULTS]
     rows.append([(M.PERSONA_BUTTON.format(name=M.PERSONA_NAMES.get(persona, persona)), "persona:next")])
     if ig_budget is not None:   # the boss only: how many Instagram downloads a day
         rows.append([("➖ 5", "igb:-5"), (f"📸 Insta: {ig_budget} a day", "noop"), ("➕ 5", "igb:+5")])
