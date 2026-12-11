@@ -92,3 +92,9 @@ Each person picks how Pochi talks to them in `/settings`:
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
 - **Tests:** 426 automated tests
+
+## 💕 Made by
+
+**Mango** ([manguitoverde-a11y](https://github.com/manguitoverde-a11y)) came up with Pochi: her look, her personality and every feature. Mango tests everything on the real Pi with real friends.
+
+Code written together with Claude.
