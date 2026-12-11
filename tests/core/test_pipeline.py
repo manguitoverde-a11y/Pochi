@@ -611,3 +611,19 @@ async def test_live_links_to_private_networks_are_refused(env, monkeypatch):
     job = live_job(); job.payload["url"] = "http://192.168.1.1/stream"
     await run(deps, job)
     assert not called and deps.status.events[-1] == ("failed", M.PRIVATE_NETWORK)
+
+
+@pytest.mark.parametrize("url", ["https://www.twitch.tv/somebody", "https://kick.com/somebody",
+                                 "https://m.twitch.tv/somebody/"])
+async def test_plain_channel_link_points_to_live(env, url):
+    deps, src, tmp = env
+    await run(deps, link(url, site="twitch_clips"))
+    assert deps.status.events[-1] == ("failed", M.TRY_LIVE) and src.calls == []
+
+
+def test_clip_and_vod_links_are_not_channels():
+    from vid_down.engines.streamlink import is_live_channel
+    assert is_live_channel("https://twitch.tv/somebody") and is_live_channel("https://kick.com/abc")
+    for url in ("https://twitch.tv/somebody/clip/Abc", "https://clips.twitch.tv/Abc", "https://twitch.tv/videos/123",
+                "https://twitch.tv/directory", "https://www.youtube.com/watch?v=x", "https://kick.com/abc/clips"):
+        assert not is_live_channel(url), url

@@ -12,7 +12,7 @@ from ..delivery.telegram import PermanentSendError, SentFile, TelegramApi, deliv
 from ..engines.common import DiskFull
 from ..logging import job_id_var
 from ..delivery.naming import pochi_names
-from ..engines.streamlink import live_caption, record_live
+from ..engines.streamlink import is_live_channel, live_caption, record_live
 from ..processors.audio_only import extract_audio
 from ..text import messages as M
 from ..processors.convert import convert
@@ -211,6 +211,8 @@ class Pipeline:
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
         url = job.payload["url"]
         await ensure_public(url, self.d.resolve or system_resolve)
+        if is_live_channel(url):
+            raise InvalidInput(M.TRY_LIVE)   # a channel page: only /live can record it
         source = self.d.router.route(url)
         audio = bool(job.payload.get("audio"))           # /audio link: just the sound, as an MP3
         key = source.normalize(url) + ("#audio" if audio else "")

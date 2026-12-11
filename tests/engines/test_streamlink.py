@@ -5,25 +5,45 @@ import pytest
 
 from vid_down.core.errors import InvalidInput, ToolFailed, Unsupported
 from vid_down.engines.runner import RunResult
-from vid_down.engines.streamlink import QUALITY, live_argv, record_live
+from vid_down.engines.streamlink import live_argv, pick_quality, record_live
 from vid_down.text import messages as M
 
 pytestmark = pytest.mark.anyio
 
 
-def test_argv_stops_after_the_duration_and_prefers_720p():
-    argv = live_argv("streamlink", "https://twitch.tv/x", Path("/w/live.ts"), 210)
-    assert argv[0] == "streamlink" and argv[-2:] == ["https://twitch.tv/x", QUALITY]
+def test_argv_stops_after_the_duration():
+    argv = live_argv("streamlink", "https://twitch.tv/x", Path("/w/live.ts"), 210, "480p")
+    assert argv[0] == "streamlink" and argv[-2:] == ["https://twitch.tv/x", "480p"]
     assert argv[argv.index("--stream-segmented-duration") + 1] == "210"
     assert argv[argv.index("-o") + 1] == "/w/live.ts" and "--force" in argv
-    assert QUALITY.startswith("720p,")
+
+
+@pytest.mark.parametrize("names,expected", [
+    (["160p", "360p", "480p", "720p60", "1080p60", "audio_only", "worst", "best"], "720p60"),
+    (["160p", "480p", "720p", "720p60", "1080p60", "best"], "720p"),         # same height: 30 fps is half the size
+    (["160p", "360p", "480p", "best"], "480p"),                              # no 720p: best below it
+    (["1080p60", "best", "worst"], "1080p60"),                               # only source: take it (squished later)
+    (["936p60", "1080p60", "best"], "936p60"),                               # nothing <=720: smallest above
+    (["160p", "1080p60", "best"], "1080p60"),                                # 160p is too blurry to be worth it
+    (["live", "best", "worst"], "best"),                                     # no heights: let streamlink choose
+])
+def test_quality_fits_the_stream(names, expected):
+    assert pick_quality(names) == expected
+
+
+STREAMS = RunResult(0, '{"streams": {"480p": {}, "720p60": {}, "best": {}}}', "")
 
 
 class Runner:
-    def __init__(self, result, write=True):
-        self.result, self.write, self.argv = result, write, None
+    """First call: streamlink --json (the list of qualities). Second: the recording."""
+
+    def __init__(self, result, write=True, listing=STREAMS):
+        self.result, self.write, self.listing, self.calls = result, write, listing, []
 
     async def run(self, argv, *, timeout, stage, cwd=None, on_output=None):
+        self.calls.append(argv)
+        if "--json" in argv:
+            return self.listing
         self.argv, self.timeout = argv, timeout
         if self.write:
             Path(argv[argv.index("-o") + 1]).write_bytes(b"ts data")
@@ -33,7 +53,18 @@ class Runner:
 async def test_recording_returns_the_file_and_allows_enough_time(tmp_path):
     r = Runner(RunResult(0, "", ""))
     out = await record_live(r, "https://twitch.tv/x", tmp_path, 210)
-    assert out.read_bytes() == b"ts data" and r.timeout > 210
+    assert out.read_bytes() == b"ts data" and r.timeout > 210 and r.argv[-1] == "720p60"
+
+
+@pytest.mark.parametrize("listing,error,message", [
+    (RunResult(1, '{"error": "No playable streams found on this URL: https://twitch.tv/x"}', ""), InvalidInput, M.NOT_LIVE),
+    (RunResult(1, '{"error": "No plugin can handle URL: https://example.com"}', ""), Unsupported, M.UNSUPPORTED),
+])
+async def test_offline_or_unknown_is_found_before_recording(tmp_path, listing, error, message):
+    r = Runner(RunResult(0, "", ""), listing=listing)
+    with pytest.raises(error) as e:
+        await record_live(r, "https://twitch.tv/x", tmp_path, 60)
+    assert e.value.user_message == message and len(r.calls) == 1
 
 
 @pytest.mark.parametrize("stderr,error,message", [
