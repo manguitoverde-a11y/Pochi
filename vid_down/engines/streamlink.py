@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 import logging
 import re
 from pathlib import Path
@@ -9,9 +10,17 @@ from urllib.parse import urlparse
 
 from ..core.errors import InvalidInput, ToolFailed, Unsupported
 from ..text import messages as M
+from ..text.captions import caption_for_url
 from .runner import resolve_binary
 
 log = logging.getLogger(__name__)
+
+
+@dataclass
+class LiveRecording:
+    path: Path
+    author: str | None = None   # the streamer, as the site names them
+    title: str | None = None    # the stream's title
 
 TARGET_HEIGHT, MIN_HEIGHT = 720, 360   # best quality up to 720p; below 360p isn't worth watching
 MAX_SECONDS = 210                   # 3:30
@@ -49,7 +58,7 @@ def _raise_for(text: str) -> None:
         raise InvalidInput(M.NOT_LIVE)
 
 
-async def record_live(runner, url: str, workdir: Path, seconds: int) -> Path:
+async def record_live(runner, url: str, workdir: Path, seconds: int) -> LiveRecording:
     exe = resolve_binary("streamlink")
     listing = await runner.run([exe, "--json", url], timeout=60, stage="downloading", cwd=workdir)
     try:
@@ -69,18 +78,24 @@ async def record_live(runner, url: str, workdir: Path, seconds: int) -> Path:
         raise ToolFailed("streamlink", r.tail())
     if not out.exists() or out.stat().st_size == 0:
         raise InvalidInput(M.NOT_LIVE)
-    return out
+    meta = data.get("metadata") or {}
+    return LiveRecording(out, meta.get("author") or None, meta.get("title") or None)
 
 
-_HOSTS = {"twitch.tv": "Twitch", "youtube.com": "YouTube", "youtu.be": "YouTube", "kick.com": "Kick",
-          "tiktok.com": "TikTok", "facebook.com": "Facebook", "x.com": "X", "twitter.com": "X"}
+def _name_in_link(url: str) -> str | None:
+    """twitch.tv/<name>, kick.com/<name>, tiktok.com/@<name>/live, youtube.com/@<name>/live."""
+    parts = [p for p in urlparse(url).path.split("/") if p]
+    if not parts:
+        return None
+    first = parts[0]
+    if first.startswith("@"):
+        return first[1:]
+    return first if len(parts) == 1 and first.lower() not in _NOT_CHANNELS else None
 
 
-def live_caption(url: str) -> str:
-    """'🔴 Twitch live' - short, and without the link."""
-    host = (urlparse(url).hostname or "").lower().removeprefix("www.").removeprefix("m.")
-    name = next((v for k, v in _HOSTS.items() if host == k or host.endswith("." + k)), None)
-    return f"🔴 {name} live" if name else "🔴 Live"
+def live_caption(url: str, author: str | None = None, title: str | None = None) -> str:
+    """🟪 <b>streamer</b> • LIVE, then the stream's title. Never the link."""
+    return caption_for_url(url, who=author or _name_in_link(url), text=title, badge="LIVE")
 
 
 _NOT_CHANNELS = {"videos", "directory", "settings", "search", "downloads", "p", "jobs", "login", "signup",

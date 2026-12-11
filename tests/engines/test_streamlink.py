@@ -31,7 +31,8 @@ def test_quality_fits_the_stream(names, expected):
     assert pick_quality(names) == expected
 
 
-STREAMS = RunResult(0, '{"streams": {"480p": {}, "720p60": {}, "best": {}}}', "")
+STREAMS = RunResult(0, '{"metadata": {"author": "Somebody_TV", "title": "late night chill <3"}, '
+                       '"streams": {"480p": {}, "720p60": {}, "best": {}}}', "")
 
 
 class Runner:
@@ -52,8 +53,9 @@ class Runner:
 
 async def test_recording_returns_the_file_and_allows_enough_time(tmp_path):
     r = Runner(RunResult(0, "", ""))
-    out = await record_live(r, "https://twitch.tv/x", tmp_path, 210)
-    assert out.read_bytes() == b"ts data" and r.timeout > 210 and r.argv[-1] == "720p60"
+    rec = await record_live(r, "https://twitch.tv/x", tmp_path, 210)
+    assert rec.path.read_bytes() == b"ts data" and r.timeout > 210 and r.argv[-1] == "720p60"
+    assert (rec.author, rec.title) == ("Somebody_TV", "late night chill <3")
 
 
 @pytest.mark.parametrize("listing,error,message", [
@@ -84,9 +86,14 @@ async def test_nothing_recorded_means_not_live(tmp_path):
     assert e.value.user_message == M.NOT_LIVE
 
 
-@pytest.mark.parametrize("url,caption", [
-    ("https://www.twitch.tv/somebody", "🔴 Twitch live"), ("https://youtube.com/live/abc", "🔴 YouTube live"),
-    ("https://kick.com/x", "🔴 Kick live"), ("https://example.org/tv", "🔴 Live")])
-def test_caption_names_the_site_without_the_link(url, caption):
+@pytest.mark.parametrize("url,author,title,caption", [
+    ("https://www.twitch.tv/somebody", "Somebody", "chill", "🟪 <b>Somebody</b> • <code>LIVE</code>\n<i>chill</i>"),
+    ("https://www.twitch.tv/somebody", None, None, "🟪 <b>somebody</b> • <code>LIVE</code>"),   # name from the link
+    ("https://kick.com/streamerx", None, "gg", "🟩 <b>streamerx</b> • <code>LIVE</code>\n<i>gg</i>"),
+    ("https://www.tiktok.com/@dancer/live", None, None, "🎵 <b>@dancer</b> • <code>LIVE</code>"),
+    ("https://youtube.com/live/abc", "Chill Beats", None, "🔴 <b>Chill Beats</b> • <code>LIVE</code>"),
+    ("https://example.org/tv", None, None, "🛸 <code>example.org</code> • <code>LIVE</code>"),
+])
+def test_live_caption_shows_who_is_streaming(url, author, title, caption):
     from vid_down.engines.streamlink import live_caption
-    assert live_caption(url) == caption
+    assert live_caption(url, author, title) == caption

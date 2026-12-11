@@ -20,7 +20,17 @@ Pochi is a private Telegram bot that grabs videos, photos and sounds from social
 | **Twitch** | Clips |
 | **…and more** | Hundreds of other sites through yt-dlp and gallery-dl |
 
-Albums arrive as albums, and every file gets a short caption saying where it came from.
+Albums arrive as albums, and every file gets a tidy two-line caption: who posted it, then what they said.
+
+```
+🎵 @mangofan
+pov: your cat hears the fridge open
+
+🟪 somebody • LIVE
+late night chill <3
+```
+
+Every platform has its own emoji and layout, kept in one easy-to-edit list. Sites without their own style get 🛸 and their domain, until the boss gives them one with `/label`.
 
 ## 🎧 More than downloads
 
@@ -38,6 +48,8 @@ Telegram bots can only send 50 MB. Pochi first looks for a smaller quality that 
 grabbing it rn hehe ✨
 ▰▰▰▰▱▱▱▱▱▱ 42%
 ```
+
+Pochi's status at the top of the chat changes with what she's doing: *typing…* while she checks a link, *recording video…* while downloading, *recording a video message…* during lives, *recording voice…* for `/audio`, and *choosing a sticker…* while she squishes a big video.
 
 Every video is quietly re-packed to play smoothly on phones and in WhatsApp. Mono or one-sided audio gets fixed so it comes out of both ears, while real stereo is kept as it is.
 
@@ -75,8 +87,11 @@ Each person picks how Pochi talks to them in `/settings`:
 - **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back
 - **Easy invites**: add friends by sharing their contact, and Pochi greets them
 - **Cookies**: refresh site logins by sending the file
-- **Instagram on a leash**: pacing, a daily budget (adjustable from `/settings`) and automatic cool-downs keep the account safe. When Instagram needs a rest, links wait in line with an estimated time instead of being turned away.
+- **Instagram on a leash**: pacing, a daily budget (adjustable from `/settings`) and automatic cool-downs keep the account safe. When Instagram needs a rest, links wait in line with a clock time (*"should arrive around 19:42"*) that stays up to date, while every other link keeps flowing.
 - **Self-managed profile**: Pochi sets her own name, bio and command menus. Friends see their commands, and the boss sees the extra ones.
+- **`/perf`**: how each site is doing, with average and slowest times, success rate, cache hits and new sites spotted
+- **Weekly report**: every Sunday at 8 pm, Pochi's week in numbers, plus heads-ups about cookies, storage and the Pi's temperature (`/report` shows it any time)
+- **Early warnings**: a message right away when a site fails three times in a row, plus a little party for every download milestone 🎉
 - **A console you can read**:
 
 ```
@@ -92,7 +107,7 @@ Each person picks how Pochi talks to them in `/settings`:
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
-- **Tests:** 474 automated tests
+- **Tests:** 512 automated tests
 
 ## 💕 Made by
 

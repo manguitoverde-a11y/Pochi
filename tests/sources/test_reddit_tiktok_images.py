@@ -96,7 +96,7 @@ async def test_reddit_image_post_via_json_not_gallerydl(tmp_path, db, monkeypatc
     res = await Reddit().fetch("https://www.reddit.com/r/pics/comments/1abc/my_dog/", ctx.workdir, ctx)
     assert [i.kind for i in res.items] == ["photo"] and res.items[0].path.suffix == ".jpg"
     assert [c[0] for c in runner.calls] == ["yt-dlp"]                      # gallery-dl never needed
-    assert res.caption == "`🟧 Reddit | pics`\n`✉ My dog`"
+    assert res.caption == "🟧 <b>r/pics</b>\n<i>My dog</i>"
 
 
 @pytest.mark.anyio
@@ -163,7 +163,7 @@ async def test_tiktok_photo_link_goes_straight_to_gallerydl(tmp_path, db):
     res = await TikTok().fetch("https://www.tiktok.com/@dancer/photo/9?lang=en", ctx.workdir, ctx)
     assert [c[0] for c in runner.calls] == ["gallery-dl"]
     assert [i.kind for i in res.items] == ["photo", "photo", "audio"]
-    assert res.caption == "`📲 TikTok @dancer\n✉: my trip`"
+    assert res.caption == "🎵 <b>@dancer</b>\n<i>my trip</i>"
 
 
 @pytest.mark.anyio

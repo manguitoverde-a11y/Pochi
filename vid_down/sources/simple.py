@@ -8,7 +8,7 @@ import logging
 from ..core.errors import NotFound, ToolFailed, Unsupported
 from ..core.models import FetchResult
 from ..engines import reddit_api
-from ..text.captions import EROME, FACEBOOK, REDDIT, TIKTOK, build_caption, reddit_caption
+from ..text.captions import caption, caption_who
 from .base import (BaseSource, existing, first_info, gallerydl_call, host_in, items_from, run_with_fallback,
                    why, ytdlp_call)
 from ..engines import ytdlp
@@ -17,9 +17,15 @@ log = logging.getLogger(__name__)
 _SHOWABLE = ("video", "photo", "animation")
 
 
+
+def reddit_caption(subreddit, title) -> str:
+    """🟧 r/sub on the first line, the post title on the second."""
+    return caption("reddit", name=f"r/{subreddit}" if subreddit else None, text=title)
+
+
 class TikTok(BaseSource):
     """Videos via yt-dlp; photo posts (slideshows) via gallery-dl, which yt-dlp doesn't support."""
-    name, label, engine, fallback = "tiktok", TIKTOK, "yt-dlp", "gallery-dl"
+    name, style, engine, fallback = "tiktok", "tiktok", "yt-dlp", "gallery-dl"
 
     def matches(self, url):
         return host_in(url, "tiktok.com")
@@ -31,7 +37,7 @@ class TikTok(BaseSource):
         info = first_info(output)
         author = info.get("author") if isinstance(info.get("author"), dict) else {}
         who = info.get("uploader") or author.get("uniqueId") or info.get("author_name")
-        return build_caption(self.label, f"@{who}" if who else None, info.get("title") or info.get("desc"))
+        return caption_who("tiktok", who, info.get("title") or info.get("desc"))
 
     def _result(self, out):
         return FetchResult(items_from(out), self.caption(out), self.name)
@@ -83,7 +89,7 @@ def subreddit_of(info: dict, url: str) -> str | None:
 
 
 class Reddit(BaseSource):
-    name, label, engine, fallback = "reddit", REDDIT, "yt-dlp", "gallery-dl"
+    name, style, engine, fallback = "reddit", "reddit", "yt-dlp", "gallery-dl"
     cookie_site = "reddit"
     impersonate = True   # Reddit's "blocked by network security" check rejects non-browser clients
 
@@ -123,19 +129,19 @@ class Reddit(BaseSource):
 
 
 class Facebook(BaseSource):
-    name, label, engine = "facebook", FACEBOOK, "yt-dlp"
+    name, style, engine = "facebook", "facebook", "yt-dlp"
 
     def matches(self, url):
         return host_in(url, "facebook.com", "fb.watch", "fb.com")
 
     def caption(self, output):
         info = first_info(output)   # v1: "post by <name>" (no @) and the description
-        return build_caption(self.label, info.get("uploader") or info.get("channel"),
+        return caption_who("facebook", info.get("uploader") or info.get("channel"),
                              info.get("description") or info.get("title"))
 
 
 class Erome(BaseSource):
-    name, label, engine = "erome", EROME, "gallery-dl"
+    name, style, engine = "erome", "erome", "gallery-dl"
 
     def matches(self, url):
         return host_in(url, "erome.com")
@@ -143,5 +149,5 @@ class Erome(BaseSource):
     def caption(self, output):
         info = first_info(output)
         user = info.get("user") or info.get("uploader")
-        return build_caption(self.label, f"@{user}" if user else None,
+        return caption_who("erome", user,
                              info.get("description") or info.get("title"))

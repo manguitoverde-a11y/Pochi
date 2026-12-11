@@ -11,7 +11,7 @@ from ..core.errors import NotFound, ToolFailed
 from ..core.models import FetchResult, JobContext, MediaItem, kind_for_path
 from ..engines import gallerydl, ytdlp
 from ..engines.common import EngineOutput, finish
-from ..text.captions import GENERIC, build_caption
+from ..text.captions import caption_who
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ def existing(path: Path) -> Path | None:
 
 class BaseSource:
     name = "base"
-    label = GENERIC
+    style = "other"            # caption style key (text/captions.py PLATFORM_STYLES)
     engine = "yt-dlp"          # "yt-dlp" | "gallery-dl"
     fallback: str | None = None
     cookie_site: str | None = None   # use <secrets>/<site>.cookies.txt for both engines when it exists
@@ -112,7 +112,7 @@ class BaseSource:
         info = first_info(output)
         who = info.get("uploader") or info.get("uploader_id") or info.get("channel")
         title = info.get("title") or info.get("description")
-        return build_caption(self.label, f"@{who}" if who else None, title)
+        return caption_who(self.style, who, title)
 
     def caption_for(self, output: EngineOutput, url: str) -> str:
         """Hook for sources that also need the link to build their caption."""

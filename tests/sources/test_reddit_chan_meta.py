@@ -30,7 +30,7 @@ def test_subreddit_fallback_chain_like_v1(info, url, expected):
 
 def test_reddit_caption_uses_the_link_when_tools_dont_say():
     out = EngineOutput([Path("a.mp4")], [{"title": "The father saw"}])
-    assert Reddit().caption_for(out, URL) == "`🟧 Reddit | WeirdThingsToLearn`\n`✉ The father saw`"
+    assert Reddit().caption_for(out, URL) == "🟧 <b>r/WeirdThingsToLearn</b>\n<i>The father saw</i>"
 
 
 CATALOG = [{"page": 1, "threads": [
@@ -90,7 +90,7 @@ async def test_chan_caption_like_v1_with_original_name_and_thread(tmp_path, db, 
                "https://a.4cdn.org/wsg/thread/2.json": THREAD2})
     ctx = make_ctx(tmp_path, db, FakeRunner(), http=api)
     res = await Chan().fetch("https://i.4cdn.org/wsg/1700001000000.webm", ctx.workdir, ctx)
-    assert res.caption == "`funny cat.webm \n✉:From wsg - Webm thread`"
+    assert res.caption == "🍀 <b>/wsg/</b>\n<i>Webm thread</i>"
     assert "https://a.4cdn.org/wsg/thread/3.json" not in api.calls      # thread 3 started after the upload
 
 
@@ -99,7 +99,7 @@ async def test_chan_falls_back_to_board_when_thread_not_found(tmp_path, db, monk
     monkeypatch.setattr(chan_mod, "API_DELAY_S", 0)
     ctx = make_ctx(tmp_path, db, FakeRunner(), http=Api({}))          # API unreachable
     res = await Chan().fetch("https://i.4cdn.org/wsg/1700001000000.webm", ctx.workdir, ctx)
-    assert res.caption == "`1700001000000.webm \n✉:From wsg`" and res.items
+    assert res.caption == "🍀 <b>/wsg/</b>" and res.items
 
 
 def test_microsecond_file_names_like_4chan_uses_now():

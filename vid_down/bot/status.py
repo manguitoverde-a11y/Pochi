@@ -14,12 +14,21 @@ from ..text import messages as M
 log = logging.getLogger(__name__)
 
 # v1's "rich presence": the chat header shows what the bot is doing.
-ACTIONS = {"downloading": "record_video_note", "processing": "record_video_note",
-           "compressing": "record_video_note", "sending": "upload_video"}
+# What shows at the top of the chat while Pochi works ("recording video…", "choosing a sticker…", ...).
+ACTIONS = {"checking": "typing", "downloading": "record_video", "processing": "record_video",
+           "recording": "record_video_note", "compressing": "choose_sticker", "sending": "upload_video",
+           "sending_photo": "upload_photo", "sending_audio": "upload_voice", "sending_document": "upload_document"}
+AUDIO_ACTIONS = {"downloading": "record_voice", "processing": "record_voice"}   # /audio jobs
+
+
+def action_for(stage: str, job: Job) -> str | None:
+    is_audio = job.kind == "audio" or bool((job.payload or {}).get("audio"))
+    return (AUDIO_ACTIONS.get(stage) if is_audio else None) or ACTIONS.get(stage)
 ACTION_INTERVAL_S = 4.0   # Telegram clears a chat action after ~5 s, so keep refreshing it
 
 STAGES = {"downloading": "DOWNLOADING", "processing": "PROCESSING", "sending": "SENDING", "recording": "RECORDING",
-          "compressing": "COMPRESSING"}   # message names, looked up in the person's personality
+          "compressing": "COMPRESSING", "sending_photo": "SENDING", "sending_audio": "SENDING",
+          "sending_document": "SENDING", "checking": "WORKING"}   # message names, looked up in the person's personality
 
 
 def queued_text(position: int, ig_wait_s: float | None) -> str:
@@ -100,7 +109,7 @@ class ChatStatusReporter:
             await asyncio.sleep(self.interval)
 
     def _set_action(self, job: Job, stage: str) -> None:
-        action = ACTIONS.get(stage)
+        action = action_for(stage, job)
         if action is None:
             return
         self._action[job.id] = action
@@ -129,6 +138,8 @@ class ChatStatusReporter:
     async def waiting(self, job: Job, text: str) -> None:
         """Back in line (Instagram is resting): show when it should come."""
         await self.stop(job)
+        with contextlib.suppress(Exception):
+            await self.api.send_chat_action(job.chat_id, "find_location")   # looking for a way in 🗺️
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, text)
 

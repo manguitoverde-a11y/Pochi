@@ -49,20 +49,15 @@ def help_text(is_admin: bool) -> str:
 
 
 def queue_message(pos: int, ig_wait_s: float | None, now: float) -> str:
-    """'#2 in line', '#2 · insta in ~10m', or for long Instagram rests the clock time it should arrive."""
+    """'#2 in line', or for Instagram the clock time it should arrive ('around 19:42')."""
     import math
     import time as _time
     p = current()
     if not ig_wait_s:
         return p.QUEUED.format(pos=pos)
-    if ig_wait_s >= 3600:
-        return p.QUEUED_IG_AT.format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(now + ig_wait_s)))
-    return p.QUEUED_IG.format(pos=pos, mins=max(1, math.ceil(ig_wait_s / 60)))
+    eta = math.ceil((now + ig_wait_s) / 60) * 60   # round up to the next minute
+    return p.QUEUED_IG_AT.format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(eta)))
 
-
-def queued(pos: int, ig_wait_min: int | None = None) -> str:
-    p = current()
-    return p.QUEUED_IG.format(pos=pos, mins=ig_wait_min) if ig_wait_min else p.QUEUED.format(pos=pos)
 
 
 def queued_exact(pos: int) -> str:

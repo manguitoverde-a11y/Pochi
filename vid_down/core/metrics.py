@@ -1,0 +1,119 @@
+"""Pochi's own performance numbers.
+
+Every finished job leaves one small record: site, job type, worked or not (and why not, in plain words),
+seconds spent downloading / processing / uploading, size in and out, squished or not, cache hit or not.
+No links and no user IDs - only the domain, and only for sites without their own downloader.
+Records are kept 90 days and feed /perf, the weekly report and the "site looks broken" alert."""
+from __future__ import annotations
+
+import statistics
+import time
+from dataclasses import dataclass
+from typing import Callable
+
+from .errors import display
+
+RETENTION_DAYS = 90
+BROKEN_AFTER = 3     # this many failures in a row for one site -> tell the boss
+
+GROUPS = {"downloading": "download_s", "recording": "download_s", "processing": "process_s",
+          "compressing": "process_s", "sending": "upload_s", "sending_photo": "upload_s",
+          "sending_audio": "upload_s", "sending_document": "upload_s"}
+
+
+class StageTimer:
+    """Adds up how long a job spends in each step (checking/queue time isn't counted)."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self.clock = clock
+        self._sums = {"download_s": 0.0, "process_s": 0.0, "upload_s": 0.0}
+        self._current: str | None = None
+        self._since = clock()
+        self.compressed = False
+
+    def enter(self, stage: str) -> None:
+        self.stop()
+        self._current, self._since = stage, self.clock()
+        if stage == "compressing":
+            self.compressed = True
+
+    def stop(self) -> None:
+        if self._current in GROUPS:
+            self._sums[GROUPS[self._current]] += self.clock() - self._since
+        self._current = None
+
+    def totals(self) -> dict[str, float]:
+        return {k: round(v, 1) for k, v in self._sums.items()}
+
+
+@dataclass
+class SiteSummary:
+    site: str
+    jobs: int
+    ok: int
+    avg_s: float          # jobs that worked, end to end
+    slowest_s: float
+    cache_hits: int
+    compressed: int
+    bytes_in: int
+    bytes_out: int
+
+    @property
+    def success_pct(self) -> int:
+        return round(100 * self.ok / self.jobs) if self.jobs else 0
+
+
+def summarize(rows) -> list[SiteSummary]:
+    by_site: dict[str, list] = {}
+    for r in rows:
+        by_site.setdefault(r["site"], []).append(r)
+    out = []
+    for site, rs in by_site.items():
+        times = [r["total_s"] for r in rs if r["ok"]]
+        out.append(SiteSummary(site, len(rs), sum(1 for r in rs if r["ok"]),
+                               round(statistics.fmean(times), 1) if times else 0.0, max(times, default=0.0),
+                               sum(1 for r in rs if r["cache_hit"]), sum(1 for r in rs if r["compressed"]),
+                               sum(r["bytes_in"] or 0 for r in rs), sum(r["bytes_out"] or 0 for r in rs)))
+    return sorted(out, key=lambda s: (-s.jobs, s.site))
+
+
+def new_sites(rows) -> list[tuple[str, int, int]]:
+    """(domain, times used, times it worked) for sites with no downloader of their own."""
+    seen: dict[str, list[int]] = {}
+    for r in rows:
+        if r["domain"]:
+            n = seen.setdefault(r["domain"], [0, 0])
+            n[0] += 1
+            n[1] += 1 if r["ok"] else 0
+    return sorted(((d, n[0], n[1]) for d, n in seen.items()), key=lambda x: (-x[1], x[0]))
+
+
+def looks_broken(recent_newest_first) -> bool:
+    rs = list(recent_newest_first)[:BROKEN_AFTER]
+    return len(rs) == BROKEN_AFTER and not any(r["ok"] for r in rs)
+
+
+def _secs(s: float) -> str:
+    return f"{s:.0f} s" if s < 90 else f"{s / 60:.1f} min"
+
+
+def gb(n: int) -> str:
+    return f"{n / 1e9:.2f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
+
+
+def format_perf(summary: list[SiteSummary], days: int, sites=None) -> str:
+    if not summary:
+        return f"📈 Performance, last {days} days\n\nNo jobs yet."
+    lines = [f"📈 Performance, last {days} days", ""]
+    for s in summary:
+        name = "Other sites" if s.site == "generic" else display(s.site)
+        extra = []
+        if s.cache_hits:
+            extra.append(f"{s.cache_hits} from cache")
+        if s.compressed:
+            extra.append(f"{s.compressed} squished")
+        lines.append(f"{name}: {s.jobs} jobs · {s.success_pct}% ok · avg {_secs(s.avg_s)} · slowest {_secs(s.slowest_s)}"
+                     + (f" · {', '.join(extra)}" if extra else ""))
+    if sites:
+        lines += ["", "🛸 Other sites seen:"] + [f"{d}: {n}× ({ok} worked)" for d, n, ok in sites[:10]]
+    return "\n".join(lines)

@@ -15,6 +15,7 @@ from ..delivery.naming import pochi_names
 from ..engines.streamlink import is_live_channel, live_caption, record_live
 from ..processors.audio_only import extract_audio
 from ..text import messages as M
+from ..text.captions import host_of
 from ..processors.convert import convert
 from ..processors.probe import probe
 from ..processors.telegram_ready import make_telegram_ready
@@ -23,7 +24,9 @@ from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, To
                      bug_message, display)
 from .models import FetchResult, Job, JobContext, MediaItem
 from .netguard import ensure_public, system_resolve
+from .metrics import BROKEN_AFTER, StageTimer, looks_broken
 from .progress import Throttle
+from .report import milestone_crossed
 from .summary import describe_failure
 
 log = logging.getLogger(__name__)
@@ -86,6 +89,8 @@ class Pipeline:
         # Two lanes (a live recording doesn't hold up normal links), but the heavy ffmpeg step
         # (re-packing, squishing, MP3) only ever runs once at a time so the Pi isn't overloaded.
         self.heavy = asyncio.Lock()
+        self._eta_shown: dict[str, str] = {}   # last Instagram wait message shown per job
+        self._facts: dict[str, dict] = {}       # per running job: timer, cache hit, sizes (for job_metrics)
 
     # ---- one job -------------------------------------------------------
     async def run(self, job: Job) -> None:
@@ -97,7 +102,9 @@ class Pipeline:
         what = f"{display(job.site)} link" if job.kind == "link" else f"/{job.kind}"
         log.info("==> New job: %s from %s", what, who)   # never the link itself
         stage = {"name": "start"}
-        ok, err_text = False, None
+        facts = self._facts[job.id] = {"timer": StageTimer(), "cache_hit": False, "bytes_in": 0, "bytes_out": 0,
+                                       "files": 0, "domain": None}
+        ok, err_text, failure = False, None, None
         cancelled = requeued = False
         try:
             try:
@@ -122,6 +129,7 @@ class Pipeline:
                 requeued = True   # Instagram wants a rest: keep the link and try later
                 await self._back_in_line(job, started)
             else:
+                failure = describe_failure(e)
                 err_text = e.user_message
                 log.warning("<== Failed after %.0f s (while %s): %s", time.monotonic() - started, stage["name"],
                             describe_failure(e))
@@ -137,6 +145,7 @@ class Pipeline:
             log.info("job interrupted by shutdown")
             raise
         except Exception as e:  # a bug
+            failure = "a bug"
             err_text = bug_message(job.id)
             log.exception("<== Failed after %.0f s (while %s): a bug, details below", time.monotonic() - started,
                           stage["name"])
@@ -146,7 +155,9 @@ class Pipeline:
             stop = getattr(self.d.status, "stop", None)   # end the chat action even on shutdown
             if stop is not None:
                 await self._safe(stop(job))
+            facts = self._facts.pop(job.id, facts)
             if not cancelled and not requeued:
+                await self._safe(self._measure(job, ok, failure, time.monotonic() - started, facts))
                 await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
                 await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
             spoiler_var.reset(blur)
@@ -192,6 +203,8 @@ class Pipeline:
         try:
             async def report(name: str) -> None:
                 stage["name"] = name
+                if job.id in self._facts:
+                    self._facts[job.id]["timer"].enter(name)
                 await self._safe(self.d.status.stage(job, name))
 
             throttle = Throttle()
@@ -235,10 +248,13 @@ class Pipeline:
 
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
         url = job.payload["url"]
+        await report("checking")
         await ensure_public(url, self.d.resolve or system_resolve)
         if is_live_channel(url):
             raise InvalidInput(M.TRY_LIVE)   # a channel page: only /live can record it
         source = self.d.router.route(url)
+        if source.name == "generic":
+            self._fact(job, domain=host_of(url))   # sites without their own downloader: remember the domain
         audio = bool(job.payload.get("audio"))           # /audio link: just the sound, as an MP3
         key = source.normalize(url) + ("#audio" if audio else "")
         music = await self._pref(job, "tiktok_music") if source.name == "tiktok" and not audio else True
@@ -255,6 +271,7 @@ class Pipeline:
                 if not music and slideshow:
                     sent_files = [f for f in sent_files if f.kind != "audio"]
                 log.info("Cache hit: re-sending %s already on Telegram", _plural(len(sent_files), "file"))
+                self._fact(job, cache_hit=True, files=len(sent_files))
                 await report("sending")
                 try:
                     ids = await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
@@ -309,14 +326,15 @@ class Pipeline:
                     await ctx.progress(min(99.0, (time.monotonic() - t0) / seconds * 100))
         ticker = asyncio.create_task(tick())
         try:
-            src = await record_live(ctx.runner, url, ctx.workdir, seconds)
+            rec = await record_live(ctx.runner, url, ctx.workdir, seconds)
         finally:
             ticker.cancel()
+        src = rec.path
         log.info("Recorded %.0f s of a live stream (%s)", time.monotonic() - t0, _mb([src]))
         await report("processing")
         async with self.heavy:
             item = await make_telegram_ready(ctx, MediaItem(src, "video"))
-        caption = live_caption(url)
+        caption = live_caption(url, rec.author, rec.title)
         sent = await self._send(job, FetchResult([item], caption, "live"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
@@ -340,20 +358,70 @@ class Pipeline:
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
 
+    def _fact(self, job: Job, **kw) -> None:
+        if job.id in self._facts:
+            self._facts[job.id].update(kw)
+
+    async def _measure(self, job: Job, ok: bool, failure: str | None, total_s: float, facts: dict) -> None:
+        """Save this job's timing record, and tell the boss if its site keeps failing."""
+        timer = facts["timer"]
+        timer.stop()
+        kind = "audio" if job.payload.get("audio") else job.kind
+        await self.d.db.metric_add(dict(
+            finished_at=self.d.clock(), site=job.site, kind=kind, ok=int(ok), total_s=round(total_s, 1),
+            **timer.totals(), bytes_in=facts["bytes_in"], bytes_out=facts["bytes_out"],
+            compressed=int(timer.compressed), cache_hit=int(facts["cache_hit"]), files=facts["files"],
+            error=None if ok else failure, domain=facts["domain"]))
+        if not ok and job.site not in ("local", "live"):
+            await self._broken_alert(job.site)
+        if ok:
+            await self._milestone()
+
+    async def _milestone(self) -> None:
+        """🎉 when the all-time total passes 100, 500, 1,000, … (each one announced once)."""
+        total = await self.d.db.total_downloads()
+        last = await self.d.db.kv_get("milestone")
+        if last is None:   # first time: note where we are, so old totals don't trigger a fake party
+            await self.d.db.kv_set("milestone", str(milestone_crossed(0, total) or 0))
+            return
+        hit = milestone_crossed(int(last), total)
+        if hit:
+            await self.d.db.kv_set("milestone", str(hit))
+            log.info("Milestone: %d downloads", hit)
+            await self.d.notifier.admin(f"🎉 pochi just delivered her {hit:,}th download!! thank u for "
+                                        f"keeping me busy, boss~ 💕")
+
+    async def _broken_alert(self, site: str) -> None:
+        if not looks_broken(await self.d.db.metrics_recent(site, BROKEN_AFTER)):
+            return
+        key, now = f"broken_alert:{site}", self.d.clock()
+        last = await self.d.db.kv_get(key)
+        if last and now - float(last) < 6 * 3600:   # at most one alert per site every 6 hours
+            return
+        await self.d.db.kv_set(key, str(now))
+        log.warning("%s failed %d times in a row", display(site), BROKEN_AFTER)
+        await self.d.notifier.admin(f"⚠️ {display(site)} failed {BROKEN_AFTER} times in a row. The site may have "
+                                    f"changed: try /update, and if it keeps happening, check /perf.")
+
     async def _count(self, job: Job, kinds: list[str], nbytes: int) -> None:
         """Per-user totals for /info (v1's videos/images sent and total downloaded)."""
+        self._fact(job, bytes_in=nbytes)
         videos = sum(k in ("video", "animation") for k in kinds)
         images = sum(k == "photo" for k in kinds)
         await self._safe(self.d.db.user_delivered(job.user_id, videos=videos, images=images,
                                                   others=len(kinds) - videos - images, nbytes=nbytes))
 
     async def _send(self, job: Job, result: FetchResult, report) -> list:
-        await report("sending")
+        kinds = {i.kind for i in result.items}
+        await report("sending_photo" if kinds == {"photo"} else "sending_audio" if kinds == {"audio"}
+                     else "sending_document" if kinds == {"document"} else "sending")
         log.info("Uploading %s (%s) to Telegram...", _plural(len(result.items), "file"),
                  _mb(i.path for i in result.items))
         for item, new in zip(result.items, pochi_names(job.id, [i.path for i in result.items])):
             if item.path != new:          # POCHI<JOBID>: nothing in the file name points back to the post
                 item.path = item.path.rename(new)
+        self._fact(job, bytes_out=sum(i.path.stat().st_size for i in result.items if i.path.exists()),
+                   files=len(result.items))
         t0 = time.monotonic()
         sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), self.d.settings.timeout_send_s)
         log.info("Uploaded in %.0f s", time.monotonic() - t0)
@@ -364,6 +432,34 @@ class Pipeline:
         if job.site == "instagram":
             return await self.d.ig_guard.is_ready()
         return True
+
+    async def refresh_ig_waits(self) -> int:
+        """Keep every waiting Instagram link's 'should arrive around …' message current. Returns edits made."""
+        edits = 0
+        jobs = await self.d.queue.queued_for_site("instagram")
+        running = await self.d.queue.waiting_for_site("instagram") - len(jobs)
+        alive = {j.id for j in jobs}
+        self._eta_shown = {k: v for k, v in self._eta_shown.items() if k in alive}
+        for i, job in enumerate(jobs):
+            if not job.status_message_id:
+                continue
+            wait = await self.d.ig_guard.estimated_wait(ahead=i + running)
+            pos = await self.d.queue.position(job.id) or 1
+            with M.speaking(await self._persona(job)):
+                text = M.queue_message(pos, wait, self.d.clock())
+            if self._eta_shown.get(job.id) == text or not await self.d.queue.is_queued(job.id):
+                continue
+            self._eta_shown[job.id] = text
+            await self._safe(self.d.api.edit_text(job.chat_id, job.status_message_id, text))
+            edits += 1
+        return edits
+
+    async def eta_loop(self, stop: asyncio.Event, every_s: float = 120) -> None:
+        while not stop.is_set():
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=every_s)
+            except asyncio.TimeoutError:
+                await self._safe(self.refresh_ig_waits())
 
     def ready_for(self, lane: str):
         """'live' takes only /live jobs; 'main' takes everything else."""

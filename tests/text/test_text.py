@@ -1,6 +1,6 @@
 import re
 
-from vid_down.text.captions import INSTAGRAM, YOUTUBE, build_caption, clip
+from vid_down.text.captions import caption, clip
 from vid_down.text.urls import extract_urls
 
 
@@ -22,17 +22,15 @@ def test_bare_domain_ignored():
 
 
 def test_caption_hostile_text():
-    c = build_caption(YOUTUBE, "a`b\\c", "x_*[]()~>#+-=|{}.!" + "y" * 5000)
-    assert c.startswith("`") and c.endswith("`") and len(c) <= 1024
-    inner = c[1:-1]
-    assert "\\`" in inner and "\\\\" in inner
-    assert not re.search(r"(?<!\\)`", inner)
+    c = caption("youtube", name="a<b>&c", text="</i><script>x_*[]" + "y" * 5000)
+    assert len(c) <= 1024 and "<script>" not in c and "&lt;/i&gt;&lt;script&gt;" in c
+    assert re.fullmatch(r"🔴 <b>[^<]*</b>\n<i>[^<]*</i>", c)
 
 
 def test_caption_no_title_one_line():
-    c = build_caption(INSTAGRAM, "@user")
+    c = caption("instagram", handle="user")
     assert "\n" not in c and "@user" in c
 
 
 def test_clip():
-    assert clip(None) == "" and clip("a\n\n b") == "a b" and clip("x" * 50) == "x" * 40 + "..."
+    assert clip(None) == "" and clip("a\n\n b") == "a b" and clip("x" * 50) == "x" * 42 + "…"

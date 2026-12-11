@@ -89,6 +89,14 @@ class JobQueue:
         await self.db.execute("UPDATE jobs SET status='queued', updated_at=? WHERE id=?", (self.clock(), job_id))
         self.wakeup.set()
 
+    async def queued_for_site(self, site: str) -> list[Job]:
+        rows = await self.db.fetchall("SELECT * FROM jobs WHERE site=? AND status='queued' ORDER BY seq", (site,))
+        return [_row_to_job(r) for r in rows]
+
+    async def is_queued(self, job_id: str) -> bool:
+        row = await self.db.fetchone("SELECT status FROM jobs WHERE id=?", (job_id,))
+        return bool(row) and row["status"] == "queued"
+
     async def waiting_for_site(self, site: str) -> int:
         row = await self.db.fetchone("SELECT COUNT(*) n FROM jobs WHERE site=? AND status IN ('queued','running')",
                                      (site,))

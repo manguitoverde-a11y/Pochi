@@ -38,7 +38,7 @@ def test_messages_follow_the_active_persona():
         assert Unsupported().user_message == normal.UNSUPPORTED
         assert TooLarge(1).user_message == normal.TOO_BIG.format(limit=50)
         assert stage_text("downloading") == normal.DOWNLOADING
-        assert M.queued(3) == normal.QUEUED.format(pos=3)
+        assert M.queue_message(3, None, 0) == normal.QUEUED.format(pos=3)
     assert M.NOT_FOUND == pochi.NOT_FOUND
 
 
@@ -99,5 +99,5 @@ def test_queue_message_short_and_long_instagram_waits(persona):
     now = _t.mktime((2026, 12, 10, 13, 0, 0, 0, 0, -1))
     with M.speaking(persona):
         assert M.queue_message(3, None, now) == M.QUEUED.format(pos=3)
-        assert M.queue_message(2, 600, now) == M.QUEUED_IG.format(pos=2, mins=10)
+        assert M.queue_message(2, 600, now) == M.QUEUED_IG_AT.format(pos=2, time="13:10")   # always a clock time
         assert M.queue_message(2, 90 * 60, now) == M.QUEUED_IG_AT.format(pos=2, time="14:30")

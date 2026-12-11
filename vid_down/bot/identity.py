@@ -32,4 +32,7 @@ ADMIN_COMMANDS = USER_COMMANDS + [
     ("channel", "the share channel 📢"),
     ("cookies", "update site logins 🍪"),
     ("update", "get the newest me 🔄"),
+    ("perf", "how each site is doing 📈"),
+    ("report", "my week in numbers 📊"),
+    ("label", "give a site its own caption 🏷️"),
 ]

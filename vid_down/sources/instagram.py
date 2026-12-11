@@ -6,22 +6,22 @@ from pathlib import Path
 from ..core.errors import Unsupported
 from ..core.models import FetchResult, JobContext
 from ..engines import gallerydl
-from ..text.captions import INSTAGRAM, INSTAGRAM_STORY, build_caption
+from ..text.captions import caption
 from .base import BaseSource, existing, first_info, host_in, items_from, path_parts
 
 _KINDS = {"p": "p", "reel": "reel", "reels": "reel", "tv": "tv"}
 
 
 def instagram_caption(user: str | None, description: str | None, story: bool) -> str:
-    """v1: posts show @user and the description; stories show only the @user."""
+    """Posts: 📸 Post • @user + the description. Stories: 📸 Story • @user."""
     if story:
-        return build_caption(INSTAGRAM_STORY, f"@{user}" if user else None)
-    return build_caption(INSTAGRAM, f"@{user}" if user else None, description)
+        return caption("instagram_story", handle=user)
+    return caption("instagram", handle=user, text=description)
 
 
 class Instagram(BaseSource):
     name = "instagram"
-    label = INSTAGRAM
+    style = "instagram"
     engine = "gallery-dl"
 
     def matches(self, url: str) -> bool:

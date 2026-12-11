@@ -71,3 +71,25 @@ def parse_live(args: str) -> tuple[str, int]:
     if url is None or seconds < LIVE_MIN_S:
         raise ValueError(LIVE_USAGE)
     return url, min(seconds, LIVE_MAX_S)
+
+
+LABEL_USAGE = ("Use /label site emoji name, e.g. /label vimeo.com 🟦 Vimeo\n"
+               "or /label vimeo.com off to remove it.")
+
+
+def parse_label(args: str) -> tuple[str, str | None, str | None]:
+    """'/label vimeo.com 🟦 Vimeo' -> ('vimeo.com', '🟦', 'Vimeo'); '... off' -> (domain, None, None)."""
+    from urllib.parse import urlparse
+    parts = (args or "").split()
+    if len(parts) < 2:
+        raise ValueError(LABEL_USAGE)
+    raw = parts[0]
+    host = urlparse(raw if "://" in raw else "https://" + raw).hostname or ""
+    host = host.lower().removeprefix("www.")
+    if "." not in host:
+        raise ValueError(LABEL_USAGE)
+    if len(parts) == 2 and parts[1].lower() == "off":
+        return host, None, None
+    if len(parts) < 3:
+        raise ValueError(LABEL_USAGE)
+    return host, parts[1], " ".join(parts[2:])[:25]

@@ -202,7 +202,7 @@ async def test_youtube_caption(tmp_path, db):
         {"abc.mp4": "v", "abc.info.json": json.dumps({"uploader": "Chan", "title": "Hello"})}))
     ctx = make_ctx(tmp_path, db, runner)
     res = await YouTube().fetch("https://youtu.be/abc", ctx.workdir, ctx)
-    assert res.caption == "`🔴 YouTube @Chan\n✉: Hello`"
+    assert res.caption == "🔴 <b>Chan</b>\n<i>Hello</i>"
 
 
 @pytest.mark.anyio

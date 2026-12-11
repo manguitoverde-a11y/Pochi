@@ -5,12 +5,11 @@ from pathlib import Path
 
 from ..core.errors import Unsupported
 from ..core.models import FetchResult, JobContext
-from ..text.captions import TWITCH
 from .base import BaseSource, host_in, path_parts
 
 
 class TwitchClips(BaseSource):
-    name, label = "twitch_clips", TWITCH
+    name, style = "twitch_clips", "twitch"
 
     def matches(self, url: str) -> bool:
         return host_in(url, "twitch.tv")

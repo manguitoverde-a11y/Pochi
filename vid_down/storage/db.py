@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS shares (token TEXT PRIMARY KEY, user_id INTEGER, file
 CREATE TABLE IF NOT EXISTS v1_users (user_id INTEGER PRIMARY KEY, first_seen REAL, last_seen REAL,
   requests INTEGER, downloads INTEGER, videos INTEGER, images INTEGER, bytes INTEGER, imported_at REAL);
 CREATE TABLE IF NOT EXISTS v1_stats (user_id INTEGER, site TEXT, successes INTEGER, PRIMARY KEY (user_id, site));
+CREATE TABLE IF NOT EXISTS job_metrics (id INTEGER PRIMARY KEY AUTOINCREMENT, finished_at REAL, site TEXT,
+  kind TEXT, ok INTEGER, total_s REAL, download_s REAL, process_s REAL, upload_s REAL, bytes_in INTEGER,
+  bytes_out INTEGER, compressed INTEGER, cache_hit INTEGER, files INTEGER, error TEXT, domain TEXT);
+CREATE INDEX IF NOT EXISTS job_metrics_time ON job_metrics(finished_at);
 CREATE TABLE IF NOT EXISTS errors (job_id TEXT, stage TEXT, type TEXT, message TEXT, stderr_tail TEXT, created_at REAL);
 """
 
@@ -242,6 +246,35 @@ class Database:
 
     async def pref_set(self, user_id: int, key: str, value: str) -> None:
         await self.execute("INSERT OR REPLACE INTO user_prefs VALUES (?,?,?)", (user_id, key, value))
+
+    # ---- performance records (core/metrics.py): no links, no user IDs -------------------------------
+    METRIC_FIELDS = ("finished_at", "site", "kind", "ok", "total_s", "download_s", "process_s", "upload_s",
+                     "bytes_in", "bytes_out", "compressed", "cache_hit", "files", "error", "domain")
+
+    async def metric_add(self, m: dict) -> None:
+        cols = self.METRIC_FIELDS
+        await self.execute(f"INSERT INTO job_metrics({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                           tuple(m.get(c) for c in cols))
+
+    async def metrics_since(self, t: float) -> list:
+        return await self.fetchall("SELECT * FROM job_metrics WHERE finished_at>=? ORDER BY finished_at", (t,))
+
+    async def metrics_recent(self, site: str, n: int) -> list:
+        return await self.fetchall("SELECT * FROM job_metrics WHERE site=? ORDER BY finished_at DESC, id DESC LIMIT ?",
+                                   (site, n))
+
+    async def total_downloads(self) -> int:
+        """Everything Pochi ever delivered, old-bot numbers included."""
+        a = await self.fetchone("SELECT COALESCE(SUM(downloads), 0) n FROM users")
+        b = await self.fetchone("SELECT COALESCE(SUM(downloads), 0) n FROM v1_users")
+        return int(a["n"]) + int(b["n"])
+
+    async def metrics_prune(self, before: float) -> None:
+        await self.execute("DELETE FROM job_metrics WHERE finished_at<?", (before,))
+
+    async def kv_prefix(self, prefix: str) -> dict[str, str]:
+        rows = await self.fetchall("SELECT key, value FROM kv WHERE key LIKE ?", (prefix + "%",))
+        return {r["key"]: r["value"] for r in rows}
 
     async def kv_get(self, key: str) -> str | None:
         row = await self.fetchone("SELECT value FROM kv WHERE key=?", (key,))

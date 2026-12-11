@@ -14,13 +14,16 @@ from aiogram.types import CallbackQuery, Message
 
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
+from ..core.metrics import RETENTION_DAYS, format_perf, new_sites, summarize
+from ..core.report import build_weekly
 from ..core.updater import self_update, update_reply
+from ..text.captions import set_custom_label
 from ..text import messages as M
 from .access import is_admin
 from .autodelete import delete_later
 from ..delivery.aiogram_api import keyboard
 from .info import INFO_TTL_S, find_people, format_info, people, people_buttons
-from .parsing import parse_media_command
+from .parsing import parse_label, parse_media_command
 from .v1_import import MAX_BYTES as V1_MAX_BYTES, V1ImportError, import_summary, parse_v1_stats
 from .state import AppState
 from .status import StatusSnapshot, format_status
@@ -123,6 +126,44 @@ async def v1_stats_doc(message: Message, app: AppState) -> None:
         await app.db.v1_import(s)
     log.info("Imported old-bot stats for %d user(s)", len(people_in_file))
     await message.answer(import_summary(people_in_file, app.access.is_allowed))
+
+
+@router.message(Command("perf"))
+async def perf_cmd(message: Message, app: AppState, command: CommandObject) -> None:
+    """The boss: how each site has been doing (default last 7 days, '/perf 30' for 30)."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    arg = (command.args or "").strip()
+    days = min(int(arg), RETENTION_DAYS) if arg.isdigit() and int(arg) > 0 else 7
+    rows = await app.db.metrics_since(time.time() - days * 86400)
+    await message.answer(format_perf(summarize(rows), days, new_sites(rows)))
+
+
+@router.message(Command("report"))
+async def report_cmd(message: Message, app: AppState) -> None:
+    """The boss: the weekly report right now (it also comes by itself on Sundays at 8 pm)."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    await message.answer(await build_weekly(app.settings, app.db, time.time()))
+
+
+@router.message(Command("label"))
+async def label_cmd(message: Message, app: AppState, command: CommandObject) -> None:
+    """The boss: give a site its own caption emoji and name (/label vimeo.com 🟦 Vimeo)."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    try:
+        domain, emoji, name = parse_label(command.args or "")
+    except ValueError as e:
+        await message.answer(str(e))
+        return
+    set_custom_label(domain, emoji, name)
+    await app.db.kv_set(f"label:{domain}", f"{emoji}|{name}" if emoji else None)
+    await message.answer(f"✅ {domain} captions now start with {emoji} {name}" if emoji
+                         else f"✅ {domain} is back to the default 🛸 caption")
 
 
 @router.message(Command("status"))

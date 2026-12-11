@@ -35,6 +35,9 @@ from .guards.instagram import InstagramGuard
 from .guards.session import SessionState
 from .logging import setup_logging
 from .banner import cookie_line, ram_line, startup_lines
+from .text.captions import set_custom_label
+from .core.metrics import RETENTION_DAYS
+from .core.report import build_weekly, due_week_key
 from .guards.cookies import parse_cookie_file
 from .storage.db import Database
 
@@ -75,10 +78,27 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
             await db.errors_prune(now - 14 * DAY)
             await db.shares_prune(now - 7 * DAY)
             await db.budget_prune("instagram", now - 2 * DAY)
+            await db.metrics_prune(now - RETENTION_DAYS * DAY)
         except Exception:
             log.exception("daily maintenance failed")
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=DAY)
+
+
+async def weekly(settings: Settings, db: Database, notifier: AdminNotifier, stop: asyncio.Event) -> None:
+    """Sunday 8 pm: Pochi's week in numbers, to the boss (once per week, even across restarts)."""
+    while not stop.is_set():
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=60)
+        now = time.time()
+        key = due_week_key(now)
+        try:
+            if key and await db.kv_get("weekly_sent") != key:
+                await db.kv_set("weekly_sent", key)
+                await notifier.admin(await build_weekly(settings, db, now))
+                log.info("Weekly report sent (%s)", key)
+        except Exception:
+            log.exception("weekly report failed")
 
 
 async def amain() -> None:
@@ -156,6 +176,9 @@ async def amain() -> None:
                                   channel[1] if channel else None):
             log.info("%s", line)
         await apply_identity(bot, settings.admin_id)
+        for key, value in (await db.kv_prefix("label:")).items():   # the boss's /label captions
+            emoji, _, name = value.partition("|")
+            set_custom_label(key.removeprefix("label:"), emoji, name)
         notice = await db.kv_get("restart_notice")
         if notice:
             await db.kv_set("restart_notice", "")
@@ -166,16 +189,18 @@ async def amain() -> None:
     stop = asyncio.Event()
     worker = asyncio.create_task(pipeline.worker_loop(stop), name="worker")
     live_worker = asyncio.create_task(pipeline.worker_loop(stop, lane="live"), name="live-worker")
+    etas = asyncio.create_task(pipeline.eta_loop(stop), name="instagram-eta")
     maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
+    report = asyncio.create_task(weekly(settings, db, notifier, stop), name="weekly")
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
     finally:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        for t in (worker, live_worker, maint):
+        for t in (worker, live_worker, etas, maint, report):
             t.cancel()
-        await asyncio.gather(worker, live_worker, maint, return_exceptions=True)
+        await asyncio.gather(worker, live_worker, etas, maint, report, return_exceptions=True)
         await db.close()
         await bot.session.close()
 

@@ -3,8 +3,7 @@ from __future__ import annotations
 
 # --- status message (edited in place while a job runs) ---------------------------------------------
 QUEUED = "🕒 You're #{pos} in line."
-QUEUED_IG = "🕒 #{pos} in line. Instagram starts in about {mins} min."
-QUEUED_IG_AT = "🕒 #{pos} in line. Instagram is resting; your link is saved and should arrive around {time}."
+QUEUED_IG_AT = "🕒 #{pos} in line. Instagram needs a break; your link is saved and should arrive around {time}."
 QUEUED_EXACT = "✂️ #{pos} in line. Exact cuts are slow, hang on."
 DOWNLOADING = "⬇️ Downloading..."
 PROCESSING = "⚙️ Processing..."
@@ -77,7 +76,9 @@ HELP_ADMIN = (
     "/users · /adduser · /removeuser — who can use the bot\n"
     "/info name — someone's stats (send their old stats.json to add their v1 numbers)\n"
     "/channel — where the Share button posts\n"
-    "/cookies — site logins · /update — get the newest version"
+    "/cookies — site logins · /update — get the newest version\n"
+    "/perf — how each site is doing · /report — the week in numbers\n"
+    "/label — give a site its own caption"
 )
 
 # --- /settings --------------------------------------------------------------------------------

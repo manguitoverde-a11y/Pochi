@@ -8,7 +8,7 @@ from ..core.models import FetchResult, JobContext
 from ..engines import gallerydl, ytdlp
 from ..engines.common import EngineOutput, finish
 from ..guards.session import detect_session_death
-from ..text.captions import X, build_caption
+from ..text.captions import caption_who
 from .base import BaseSource, existing, first_info, host_in, items_from, path_parts, run_with_fallback
 
 SITE = "x"
@@ -16,7 +16,7 @@ SITE = "x"
 
 class Twitter(BaseSource):
     name = "twitter"
-    label = X
+    style = "x"
 
     def matches(self, url: str) -> bool:
         return host_in(url, "x.com", "twitter.com", "fxtwitter.com", "vxtwitter.com", "fixupx.com")
@@ -66,4 +66,4 @@ class Twitter(BaseSource):
         author = info.get("author") if isinstance(info.get("author"), dict) else {}
         who = author.get("name") or info.get("uploader_id") or info.get("uploader")
         title = info.get("content") or info.get("description") or info.get("title")
-        return build_caption(X, f"@{who}" if who else None, title)
+        return caption_who("x", who, title)

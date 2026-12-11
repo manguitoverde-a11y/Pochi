@@ -6,8 +6,7 @@ from __future__ import annotations
 
 # --- status message (edited in place while a job runs) ---------------------------------------------
 QUEUED = "ur #{pos} in line, wait for Pochi ok? 🥺"
-QUEUED_IG = "#{pos} in line~ insta in ~{mins}m, it's being shy (｡•́︿•̀｡)"
-QUEUED_IG_AT = "#{pos} in line~ insta is resting so i'll keep ur link and send it around {time} ⏰"
+QUEUED_IG_AT = "#{pos} in line~ insta needs a lil break, ur link is saved and should arrive around {time} ⏰"
 QUEUED_EXACT = "#{pos} in line~ exact cuts take a bit, pinky promise it's worth it ✂️"
 DOWNLOADING = "grabbing it rn hehe ✨"
 PROCESSING = "making it all pretty for u nya~ 🎀"
@@ -80,7 +79,9 @@ HELP_ADMIN = (
     "/users · /adduser · /removeuser — who can use me\n"
     "/info name — someone's stats (send me their old stats.json to add their v1 numbers)\n"
     "/channel — where the share button posts\n"
-    "/cookies — site logins · /update — get the newest me"
+    "/cookies — site logins · /update — get the newest me\n"
+    "/perf — how each site is doing · /report — my week in numbers\n"
+    "/label — give a site its own caption"
 )
 
 # --- /settings --------------------------------------------------------------------------------

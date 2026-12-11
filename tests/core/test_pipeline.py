@@ -68,6 +68,7 @@ class FakeApi:
     async def send_one(self, chat_id, item, caption, as_document=False):
         from vid_down.delivery.telegram import spoiler_var
         self.sent.append(item.path.name)
+        self.captions = getattr(self, "captions", []) + [caption]
         self.spoilers = getattr(self, "spoilers", []) + [spoiler_var.get()]
         return SentFile(item.kind, "FID")
 
@@ -79,6 +80,9 @@ class FakeApi:
 
     async def send_cached_group(self, chat_id, files, caption):
         self.cached += [f.file_id for f in files]
+
+    async def edit_text(self, chat_id, message_id, text):
+        self.edits = getattr(self, "edits", []) + [(message_id, text)]
 
     async def delete(self, chat_id, message_id):
         pass
@@ -151,7 +155,7 @@ async def test_success_cleans_up_and_caches(env):
     deps, src, tmp = env
     await run(deps, link())
     assert job_dirs(tmp) == [] and deps.status.events[-1] == ("done",)
-    assert ("stage", "sending") in deps.status.events
+    assert ("stage", "sending_photo") in deps.status.events
     assert await deps.db.cache_get("https://y/1") == ([{"kind": "photo", "file_id": "FID"}], "cap")
     assert await deps.db.stats_for(5) == {"youtube": (1, 0)}
     assert await deps.queue.counts() == (0, 0)
@@ -583,11 +587,13 @@ async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
                         "-f", "lavfi", "-i", "sine=duration=2", "-c:v", "libx264", "-c:a", "aac", "-shortest",
                         "-f", "mpegts", str(out)], check=True)
-        return out
+        from vid_down.engines.streamlink import LiveRecording
+        return LiveRecording(out, "Somebody", "late stream")
     monkeypatch.setattr(pl, "record_live", fake_record)
     await run(deps, live_job(60))
     assert seen == {"url": "https://twitch.tv/somebody", "seconds": 60}
     assert deps.api.sent == ["POCHILIVE01.mp4"] and deps.status.events[-1] == ("done",)
+    assert deps.api.captions[-1] == "🟪 <b>Somebody</b> • <code>LIVE</code>\n<i>late stream</i>"
     assert any(e == ("stage", "recording") for e in deps.status.events)
 
 
@@ -690,3 +696,69 @@ async def test_instagram_gives_up_after_many_tries(env):
     claimed = await deps.queue.claim_next(lambda j: asyncio.sleep(0, True))
     await Pipeline(deps).run(claimed)
     assert deps.status.events[-1][0] == "failed"
+
+
+async def test_waiting_instagram_messages_get_a_fresh_arrival_time(env):
+    from vid_down.core.errors import SiteCoolingDown
+    deps, src, tmp = env
+    p = Pipeline(deps)
+    for n in (1, 2):
+        j = link(f"https://instagram.com/p/{n}", site="instagram"); j.id = f"IG000{n}"; j.status_message_id = 100 + n
+        await deps.queue.enqueue(j)
+    with pytest.raises(SiteCoolingDown):
+        await deps.ig_guard.inspect("Please wait a few minutes before you try again")
+    assert await p.refresh_ig_waits() == 2
+    assert [m for m, _ in deps.api.edits] == [101, 102]
+    assert all("around" in t for _, t in deps.api.edits)
+    assert await p.refresh_ig_waits() == 0                     # nothing changed: no edits
+    await deps.queue.claim_next(lambda j: asyncio.sleep(0, True))
+    deps.clock.advance(3600)
+    await p.refresh_ig_waits()
+    assert 101 not in [m for m, _ in deps.api.edits[2:]]       # already downloading: left alone
+
+
+async def test_photos_are_sent_with_the_photo_state(env):
+    deps, src, tmp = env
+    await run(deps, link())                          # FakeSource sends one photo
+    stages = [e[1] for e in deps.status.events if e[0] == "stage"]
+    assert stages[0] == "checking" and "sending_photo" in stages
+
+
+async def test_every_job_leaves_a_timing_record_without_links_or_names(env):
+    deps, src, tmp = env
+    await run(deps, link("https://y/secret-link"))
+    [m] = await deps.db.metrics_since(0)
+    assert m["site"] == "youtube" and m["ok"] == 1 and m["files"] == 1 and m["total_s"] >= 0
+    assert "secret" not in str(dict(m)) and "user" not in " ".join(m.keys())
+
+
+async def test_failed_job_records_the_reason(env):
+    deps, src, tmp = env
+    src.behaviour = [NotFound]
+    await run(deps, link())
+    [m] = await deps.db.metrics_since(0)
+    assert m["ok"] == 0 and m["error"]
+
+
+async def test_boss_hears_when_a_site_keeps_failing_but_only_once(env):
+    deps, src, tmp = env
+    src.behaviour = [NotFound] * 4
+    for n in range(4):
+        j = link(f"https://y/{n}"); j.id = f"BRK00{n}"
+        await run(deps, j)
+    alerts = [m for m in deps.notifier.msgs if "times in a row" in m]
+    assert len(alerts) == 1 and "YouTube" in alerts[0] and "/update" in alerts[0]
+
+
+async def test_milestones_are_announced_once_and_not_for_old_totals(env):
+    deps, src, tmp = env
+    await deps.db.execute("INSERT INTO users(user_id, downloads) VALUES (9, 120)")   # old totals already past 100
+    await run(deps, link())                                                       # first job: only notes the total
+    assert not [m for m in deps.notifier.msgs if "🎉" in m]
+    await deps.db.execute("UPDATE users SET downloads=498 WHERE user_id=9")
+    j = link("https://y/2"); j.id = "MILE02"
+    await run(deps, j)                                                            # 498 + 2 = 500
+    j = link("https://y/3"); j.id = "MILE03"
+    await run(deps, j)                                                            # 501: nothing new
+    party = [m for m in deps.notifier.msgs if "🎉" in m]
+    assert len(party) == 1 and "500" in party[0]

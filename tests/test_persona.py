@@ -12,7 +12,7 @@ from vid_down.text import messages as M
 
 def test_queue_and_stages():
     assert queued_text(2, None) == "ur #2 in line, wait for Pochi ok? 🥺"
-    assert queued_text(2, 170) == "#2 in line~ insta in ~3m, it's being shy (｡•́︿•̀｡)"
+    assert queued_text(2, 170).startswith("#2 in line~ insta needs a lil break") and "around " in queued_text(2, 170)
     assert M.queued_exact(1) == "#1 in line~ exact cuts take a bit, pinky promise it's worth it ✂️"
     assert stage_text("downloading") == "grabbing it rn hehe ✨"
     assert stage_text("processing") == "making it all pretty for u nya~ 🎀"

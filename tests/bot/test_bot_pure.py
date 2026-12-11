@@ -24,7 +24,7 @@ def test_media_target_error():
 
 def test_queued_text():
     assert queued_text(2, None) == "ur #2 in line, wait for Pochi ok? 🥺"
-    assert queued_text(2, 170) == "#2 in line~ insta in ~3m, it's being shy (｡•́︿•̀｡)"
+    assert queued_text(2, 170).startswith("#2 in line~ insta needs a lil break") and "around " in queued_text(2, 170)
 
 
 def test_stage_text():
@@ -100,14 +100,14 @@ class ActionApi(Api):
 
 
 @pytest.mark.anyio
-async def test_presence_shows_v1_actions_and_keeps_them_alive():
+async def test_presence_shows_chat_actions_and_keeps_them_alive():
     import asyncio
     api = ActionApi()
     r = ChatStatusReporter(api, action_interval=0.05)
     j = Job(id="P", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
     await r.stage(j, "downloading")
     await asyncio.sleep(0.18)
-    assert api.actions.count("record_video_note") >= 3          # refreshed, not sent once
+    assert api.actions.count("record_video") >= 3               # refreshed, not sent once
     await r.stage(j, "sending")
     await asyncio.sleep(0.08)
     assert api.actions[-1] == "upload_video"
@@ -202,3 +202,48 @@ def test_live_args_errors(args):
     with pytest.raises(ValueError) as e:
         parse_live(args)
     assert str(e.value) == M.LIVE_USAGE
+
+
+def test_chat_states_change_with_what_pochi_is_doing():
+    from vid_down.bot.status import action_for
+    from vid_down.core.models import Job
+    link = Job(id="A", user_id=1, chat_id=1, message_id=1, kind="link", payload={"url": "u"}, site="x")
+    audio_link = Job(id="B", user_id=1, chat_id=1, message_id=1, kind="link", payload={"url": "u", "audio": True},
+                     site="x")
+    audio_cmd = Job(id="C", user_id=1, chat_id=1, message_id=1, kind="audio", payload={}, site="local")
+    live = Job(id="D", user_id=1, chat_id=1, message_id=1, kind="live", payload={}, site="live")
+    assert action_for("checking", link) == "typing"
+    assert action_for("downloading", link) == "record_video"
+    assert action_for("downloading", audio_link) == "record_voice"
+    assert action_for("processing", audio_cmd) == "record_voice"
+    assert action_for("recording", live) == "record_video_note"
+    assert action_for("compressing", link) == "choose_sticker"
+    assert action_for("sending", link) == "upload_video"
+    assert action_for("sending_photo", link) == "upload_photo"
+    assert action_for("sending_audio", audio_link) == "upload_voice"
+    assert action_for("sending_document", link) == "upload_document"
+
+
+def test_every_sending_step_has_text():
+    from vid_down.bot.status import stage_text
+    from vid_down.text import messages as M
+    for s in ("sending_photo", "sending_audio", "sending_document", "checking"):
+        assert stage_text(s) in (M.SENDING, M.WORKING)
+
+
+@pytest.mark.parametrize("args,expected", [
+    ("vimeo.com 🟦 Vimeo", ("vimeo.com", "🟦", "Vimeo")),
+    ("https://www.Example.TV/watch 🎬 Example TV", ("example.tv", "🎬", "Example TV")),
+    ("vimeo.com off", ("vimeo.com", None, None)),
+])
+def test_label_command(args, expected):
+    from vid_down.bot.parsing import parse_label
+    assert parse_label(args) == expected
+
+
+@pytest.mark.parametrize("args", ["", "vimeo.com", "vimeo.com 🟦", "notadomain 🟦 X"])
+def test_label_command_errors(args):
+    from vid_down.bot.parsing import LABEL_USAGE, parse_label
+    with pytest.raises(ValueError) as e:
+        parse_label(args)
+    assert str(e.value) == LABEL_USAGE

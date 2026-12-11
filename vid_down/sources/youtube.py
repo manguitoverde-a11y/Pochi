@@ -6,13 +6,12 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from ..core.errors import Unsupported
 from ..core.models import FetchResult, JobContext
-from ..text.captions import YOUTUBE
 from .base import BaseSource, host_in, path_parts
 
 
 class YouTube(BaseSource):
     name = "youtube"
-    label = YOUTUBE
+    style = "youtube"
 
     def matches(self, url: str) -> bool:
         return host_in(url, "youtube.com", "youtu.be", "youtube-nocookie.com")

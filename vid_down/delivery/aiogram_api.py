@@ -16,18 +16,14 @@ from .download_errors import map_download_error
 from .telegram import PermanentSendError, SentFile, TransientSendError, spoiler_kwargs
 
 log = logging.getLogger(__name__)
-MDV2 = "MarkdownV2"
+CAPTION_MODE = "HTML"   # captions are built as Telegram HTML (text/captions.py)
 
 
 def upload(path: Path) -> FSInputFile:
     return FSInputFile(Path(path), filename=Path(path).name)
 
 
-def plain(caption: str | None) -> str | None:
-    if caption is None:
-        return None
-    text = caption.strip("`")
-    return re.sub(r"\\(.)", r"\1", text)
+from ..text.captions import plain   # noqa: E402  (HTML caption -> the same words without tags)
 
 
 def translate(e: Exception) -> Exception:
@@ -76,7 +72,7 @@ class AiogramApi:
     async def _with_caption(self, fn, caption: str | None):
         """Call fn(caption, parse_mode); if Telegram can't parse the caption, resend it as plain text."""
         try:
-            return await fn(caption, MDV2 if caption else None)
+            return await fn(caption, CAPTION_MODE if caption else None)
         except TelegramBadRequest as e:
             if caption and "parse entities" in str(e).lower():
                 log.warning("caption rejected by Telegram, resending as plain text")
