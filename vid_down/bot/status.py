@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-import math
 import time
 from dataclasses import dataclass, field
 
@@ -23,12 +22,8 @@ STAGES = {"downloading": "DOWNLOADING", "processing": "PROCESSING", "sending": "
           "compressing": "COMPRESSING"}   # message names, looked up in the person's personality
 
 
-def _mins(seconds: float) -> int:
-    return max(1, math.ceil(seconds / 60))
-
-
 def queued_text(position: int, ig_wait_s: float | None) -> str:
-    return M.queued(position, _mins(ig_wait_s) if ig_wait_s else None)
+    return M.queue_message(position, ig_wait_s, time.time())
 
 
 def progress_bar(pct: float, cells: int = 10) -> str:
@@ -130,6 +125,12 @@ class ChatStatusReporter:
         self._set_action(job, stage)
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, f"{stage_text(stage)}\n{progress_bar(pct)}")
+
+    async def waiting(self, job: Job, text: str) -> None:
+        """Back in line (Instagram is resting): show when it should come."""
+        await self.stop(job)
+        if job.status_message_id:
+            await self.api.edit_text(job.chat_id, job.status_message_id, text)
 
     async def done(self, job: Job) -> None:
         await self.stop(job)

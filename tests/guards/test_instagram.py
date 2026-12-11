@@ -59,7 +59,7 @@ async def test_budget_cap(db, clock):
     g = guard(db, clock, ig_daily_budget=3, ig_min_gap_s=0, ig_max_gap_s=0)
     for _ in range(3):
         await g.begin_job(); await g.end_request(); clock.advance(1)
-    assert (await g.status()).state == "budget" and await g.is_ready()
+    assert (await g.status()).state == "budget" and not await g.is_ready()   # waits in line
     with pytest.raises(SiteCoolingDown):
         await g.begin_job()
     clock.advance(24 * 3600)
@@ -148,3 +148,46 @@ def test_detectors():
     assert not detect_session_death("x", "HTTP Error 404")
     assert detect_session_death("instagram", "redirect to login page")
     assert detect_rate_limit("Too Many Requests") and not detect_rate_limit("fine")
+
+
+async def test_resting_or_over_budget_jobs_wait_instead_of_failing(db, clock):
+    g = guard(db, clock, ig_daily_budget=1)
+    assert await g.is_ready()
+    await g.begin_job()
+    await g.end_request()
+    clock.advance(10_000)                          # pacing gap over, but the day's 1 download is used
+    assert (await g.status()).state == "budget"
+    assert not await g.is_ready()                  # the job stays in line
+    clock.advance(86_400)
+    assert await g.is_ready()
+
+
+async def test_cooling_down_also_waits(db, clock):
+    g = guard(db, clock)
+    with pytest.raises(SiteCoolingDown):
+        await g.inspect("Please wait a few minutes before you try again")
+    assert not await g.is_ready()
+
+
+async def test_expired_session_does_not_wait(db, clock):
+    g = guard(db, clock)
+    await g.sessions.mark_needs_cookies("instagram")
+    assert await g.is_ready()                      # let it through so it fails and the boss is told
+
+
+async def test_estimate_counts_the_rest_and_the_links_ahead(db, clock):
+    g = guard(db, clock, ig_min_gap_s=60, ig_max_gap_s=180)
+    assert await g.estimated_wait(ahead=0) is None            # free right now
+    assert await g.estimated_wait(ahead=2) == 240             # 2 links ahead x ~2 min gap
+    with pytest.raises(SiteCoolingDown):
+        await g.inspect("Please wait a few minutes before you try again")
+    until = (await g.status()).until
+    assert await g.estimated_wait(ahead=1) == pytest.approx(until - clock() + 120)
+
+
+async def test_boss_can_change_the_daily_budget(db, clock):
+    g = guard(db, clock)
+    assert await g.daily_budget() == 40
+    assert await g.set_daily_budget(60) == 60
+    assert await guard(db, clock).daily_budget() == 60        # saved, survives restarts
+    assert await g.set_daily_budget(1000) == 200 and await g.set_daily_budget(0) == 5   # kept sensible

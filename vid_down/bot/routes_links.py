@@ -55,7 +55,9 @@ async def enqueue_links(message: Message, app: AppState, urls: list[str], audio:
         job = Job(id=new_job_id(), user_id=message.from_user.id, chat_id=message.chat.id,
                   message_id=message.message_id, kind="link", payload=payload, site=source.name)
         queued, running = await app.queue.counts()
-        wait = await app.ig_guard.estimated_wait() if source.name == "instagram" else None
+        wait = None
+        if source.name == "instagram":   # Instagram's rest + a pacing gap per Instagram link ahead
+            wait = await app.ig_guard.estimated_wait(ahead=await app.queue.waiting_for_site("instagram"))
         status = await message.reply(queued_text(queued + running + 1, wait))
         job.status_message_id = status.message_id
         await app.queue.enqueue(job)

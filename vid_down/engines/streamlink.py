@@ -88,8 +88,10 @@ _NOT_CHANNELS = {"videos", "directory", "settings", "search", "downloads", "p", 
 
 
 def is_live_channel(url: str) -> bool:
-    """twitch.tv/<name> or kick.com/<name>: a channel page, which only /live can record."""
+    """twitch.tv/<name>, kick.com/<name> or tiktok.com/@<name>/live: a live page, which only /live can record."""
     u = urlparse(url)
     host = (u.hostname or "").lower().removeprefix("www.").removeprefix("m.")
     parts = [p for p in u.path.split("/") if p]
+    if host == "tiktok.com":   # tiktok.com/@name/live
+        return len(parts) == 2 and parts[0].startswith("@") and parts[1].lower() == "live"
     return host in ("twitch.tv", "kick.com") and len(parts) == 1 and parts[0].lower() not in _NOT_CHANNELS

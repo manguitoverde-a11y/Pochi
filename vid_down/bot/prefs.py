@@ -34,7 +34,10 @@ class Prefs:
         return new
 
 
-def settings_view(values: dict[str, bool], persona: str = M.DEFAULT) -> tuple[str, list[list[tuple[str, str]]]]:
+def settings_view(values: dict[str, bool], persona: str = M.DEFAULT,
+                  ig_budget: int | None = None) -> tuple[str, list[list[tuple[str, str]]]]:
     rows = [[(("✅ " if values[k] else "⬜ ") + getattr(M, LABELS[k]), f"pref:{k}")] for k in DEFAULTS]
     rows.append([(M.PERSONA_BUTTON.format(name=M.PERSONA_NAMES.get(persona, persona)), "persona:next")])
+    if ig_budget is not None:   # the boss only: how many Instagram downloads a day
+        rows.append([("➖ 5", "igb:-5"), (f"📸 Insta: {ig_budget} a day", "noop"), ("➕ 5", "igb:+5")])
     return M.SETTINGS_TITLE, rows

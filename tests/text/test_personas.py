@@ -91,3 +91,13 @@ def test_boss_commands_only_in_the_boss_help(persona):
     assert all(c in admin for c in boss) and admin.startswith(friend)
     for c in ("/trim", "/convert", "/settings", "/info", "/status"):
         assert c in friend
+
+
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
+def test_queue_message_short_and_long_instagram_waits(persona):
+    import time as _t
+    now = _t.mktime((2026, 12, 10, 13, 0, 0, 0, 0, -1))
+    with M.speaking(persona):
+        assert M.queue_message(3, None, now) == M.QUEUED.format(pos=3)
+        assert M.queue_message(2, 600, now) == M.QUEUED_IG.format(pos=2, mins=10)
+        assert M.queue_message(2, 90 * 60, now) == M.QUEUED_IG_AT.format(pos=2, time="14:30")

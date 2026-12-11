@@ -18,11 +18,28 @@ log = logging.getLogger(__name__)
 router = Router(name="settings")
 
 
+async def _view(app: AppState, uid: int, persona: str | None = None):
+    """The /settings menu for this person; the boss also gets the Instagram daily limit."""
+    budget = await app.ig_guard.daily_budget() if is_admin(uid, app.settings) else None
+    return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid), ig_budget=budget)
+
+
 @router.message(Command("settings"))
 async def settings_cmd(message: Message, app: AppState) -> None:
-    uid = message.from_user.id
-    text, rows = settings_view(await app.prefs.all(uid), await app.prefs.persona(uid))
+    text, rows = await _view(app, message.from_user.id)
     await message.answer(text, reply_markup=keyboard(rows))
+
+
+@router.callback_query(F.data.startswith("igb:"))
+async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    step = int(cb.data.split(":", 1)[1])
+    n = await app.ig_guard.set_daily_budget(await app.ig_guard.daily_budget() + step)
+    _, rows = await _view(app, cb.from_user.id)
+    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
+    await cb.answer(f"Instagram: {n} downloads a day")
 
 
 @router.callback_query(F.data.startswith("pref:"))
@@ -32,7 +49,7 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         return
     await app.prefs.toggle(cb.from_user.id, key)
-    _, rows = settings_view(await app.prefs.all(cb.from_user.id), await app.prefs.persona(cb.from_user.id))
+    _, rows = await _view(app, cb.from_user.id)
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
     await cb.answer(M.SETTING_SAVED)
 
@@ -45,7 +62,7 @@ async def next_persona(cb: CallbackQuery, app: AppState) -> None:
         return
     persona = await app.prefs.next_persona(uid)
     with M.speaking(persona):   # redraw the menu in the new voice right away
-        text, rows = settings_view(await app.prefs.all(uid), persona)
+        text, rows = await _view(app, uid, persona)
         await cb.message.edit_text(text, reply_markup=keyboard(rows))
         await cb.answer(M.SETTING_SAVED)
 

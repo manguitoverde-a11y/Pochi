@@ -25,7 +25,7 @@ Albums arrive as albums, and every file gets a short caption saying where it cam
 ## 🎧 More than downloads
 
 - **`/audio`**: just the sound of any video, as an MP3, from a link or a video you already have
-- **`/live`**: record up to 3:30 of a live stream (Twitch, YouTube, Kick and more) and get it as a video
+- **`/live`**: record up to 3:30 of a live stream (Twitch, YouTube, TikTok and more) and get it as a video. Lives record in their own lane, so other links don't have to wait.
 - **`/trim 0:10-0:45`**: cut the part you want, fast or frame-perfect
 - **`/convert`**: turn any video into a normal MP4 that plays everywhere
 - **📢 Share button**: post anything you got straight to your Telegram channel with one tap
@@ -75,7 +75,7 @@ Each person picks how Pochi talks to them in `/settings`:
 - **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back
 - **Easy invites**: add friends by sharing their contact, and Pochi greets them
 - **Cookies**: refresh site logins by sending the file
-- **Instagram on a leash**: pacing, a daily budget and automatic cool-downs keep the account safe
+- **Instagram on a leash**: pacing, a daily budget (adjustable from `/settings`) and automatic cool-downs keep the account safe. When Instagram needs a rest, links wait in line with an estimated time instead of being turned away.
 - **Self-managed profile**: Pochi sets her own name, bio and command menus. Friends see their commands, and the boss sees the extra ones.
 - **A console you can read**:
 
@@ -92,7 +92,7 @@ Each person picks how Pochi talks to them in `/settings`:
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
-- **Tests:** 448 automated tests
+- **Tests:** 474 automated tests
 
 ## 💕 Made by
 

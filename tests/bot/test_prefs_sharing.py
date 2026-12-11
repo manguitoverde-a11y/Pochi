@@ -124,3 +124,13 @@ async def test_share_checks_permission_and_expiry(db):
     token = api.calls[0][3][0][0][1].split(":", 1)[1]
     assert await s.share(token, 42) == (M.SHARE_NOT_ALLOWED, False)
     assert await s.share("nope", ADMIN) == (M.SHARE_EXPIRED, False)
+
+
+def test_boss_settings_have_the_instagram_limit():
+    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, ig_budget=40)
+    assert rows[-1] == [("➖ 5", "igb:-5"), ("📸 Insta: 40 a day", "noop"), ("➕ 5", "igb:+5")]
+
+
+def test_friends_never_see_the_instagram_limit():
+    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
+    assert not any(cb.startswith("igb:") for row in rows for _, cb in row)

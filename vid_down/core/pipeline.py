@@ -19,7 +19,8 @@ from ..processors.convert import convert
 from ..processors.probe import probe
 from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
-from .errors import InvalidInput, SessionExpired, TimedOut, ToolFailed, UserFacingError, bug_message, display
+from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, UserFacingError,
+                     bug_message, display)
 from .models import FetchResult, Job, JobContext, MediaItem
 from .netguard import ensure_public, system_resolve
 from .progress import Throttle
@@ -76,9 +77,15 @@ class Deps:
     sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
 
 
+IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
+
+
 class Pipeline:
     def __init__(self, deps: Deps):
         self.d = deps
+        # Two lanes (a live recording doesn't hold up normal links), but the heavy ffmpeg step
+        # (re-packing, squishing, MP3) only ever runs once at a time so the Pi isn't overloaded.
+        self.heavy = asyncio.Lock()
 
     # ---- one job -------------------------------------------------------
     async def run(self, job: Job) -> None:
@@ -91,7 +98,7 @@ class Pipeline:
         log.info("==> New job: %s from %s", what, who)   # never the link itself
         stage = {"name": "start"}
         ok, err_text = False, None
-        cancelled = False
+        cancelled = requeued = False
         try:
             try:
                 async with asyncio.timeout(self.d.settings.timeout_job_s):
@@ -111,16 +118,20 @@ class Pipeline:
             log.info("<== Done in %.0f s", time.monotonic() - started)
             await self._safe(self.d.status.done(job))
         except UserFacingError as e:
-            err_text = e.user_message
-            log.warning("<== Failed after %.0f s (while %s): %s", time.monotonic() - started, stage["name"],
-                        describe_failure(e))
-            log.debug("failure detail: %s %s", type(e).__name__, e.log_detail)
-            await self._record_error(job, stage["name"], e, e.log_detail)
-            if isinstance(e, SessionExpired) and e.first_detection:
-                await self._safe(self.d.notifier.admin(
-                    f"⚠️ {display(e.site)} session expired. Send a new cookies.txt with /cookies "
-                    f"(as a document)."))
-            await self._safe(self.d.status.failed(job, e.user_message))
+            if isinstance(e, SiteCoolingDown) and self._can_wait(job):
+                requeued = True   # Instagram wants a rest: keep the link and try later
+                await self._back_in_line(job, started)
+            else:
+                err_text = e.user_message
+                log.warning("<== Failed after %.0f s (while %s): %s", time.monotonic() - started, stage["name"],
+                            describe_failure(e))
+                log.debug("failure detail: %s %s", type(e).__name__, e.log_detail)
+                await self._record_error(job, stage["name"], e, e.log_detail)
+                if isinstance(e, SessionExpired) and e.first_detection:
+                    await self._safe(self.d.notifier.admin(
+                        f"⚠️ {display(e.site)} session expired. Send a new cookies.txt with /cookies "
+                        f"(as a document)."))
+                await self._safe(self.d.status.failed(job, e.user_message))
         except asyncio.CancelledError:
             cancelled = True  # shutdown: leave the job "running" so recover() requeues it once
             log.info("job interrupted by shutdown")
@@ -135,12 +146,26 @@ class Pipeline:
             stop = getattr(self.d.status, "stop", None)   # end the chat action even on shutdown
             if stop is not None:
                 await self._safe(stop(job))
-            if not cancelled:
+            if not cancelled and not requeued:
                 await self._safe(self.d.queue.finish(job.id, ok=ok, error=err_text))
                 await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
             spoiler_var.reset(blur)
             M.persona_var.reset(voice)
             job_id_var.reset(token)
+
+    def _can_wait(self, job: Job) -> bool:
+        return job.site == "instagram" and job.kind == "link" and job.attempts < IG_MAX_TRIES
+
+    async def _back_in_line(self, job: Job, started: float) -> None:
+        await self.d.queue.requeue(job.id)
+        pos = await self.d.queue.position(job.id) or 1
+        ahead = max(0, await self.d.queue.waiting_for_site("instagram") - 1)
+        wait = await self.d.ig_guard.estimated_wait(ahead=ahead)
+        log.info("<== Instagram needs a rest: back in line after %.0f s (try %d of %d)",
+                 time.monotonic() - started, job.attempts, IG_MAX_TRIES)
+        waiting = getattr(self.d.status, "waiting", None)
+        if waiting is not None:
+            await self._safe(waiting(job, M.queue_message(pos, wait, self.d.clock())))
 
     async def _who(self, job: Job) -> str:
         try:
@@ -252,14 +277,15 @@ class Pipeline:
             log.info("Leaving out the slideshow music (this person's setting)")
         await report("processing")
         t0 = time.monotonic()
-        if audio:
-            result.items = [await extract_audio(ctx, it) if it.kind in ("video", "animation") else it
-                            for it in result.items if it.kind in ("video", "animation", "audio")]
-            if not result.items:
-                raise InvalidInput(M.NO_AUDIO)
-            result.cache_keys = [k + "#audio" for k in result.cache_keys]
-        else:
-            result.items = [await make_telegram_ready(ctx, it) for it in result.items]
+        async with self.heavy:
+            if audio:
+                result.items = [await extract_audio(ctx, it) if it.kind in ("video", "animation") else it
+                                for it in result.items if it.kind in ("video", "animation", "audio")]
+                if not result.items:
+                    raise InvalidInput(M.NO_AUDIO)
+                result.cache_keys = [k + "#audio" for k in result.cache_keys]
+            else:
+                result.items = [await make_telegram_ready(ctx, it) for it in result.items]
         log.info("Processed in %.0f s -> %s", time.monotonic() - t0, _mb(i.path for i in result.items))
         sent = await self._send(job, result, report)
         if self.d.settings.cache_enabled and sent:
@@ -288,7 +314,8 @@ class Pipeline:
             ticker.cancel()
         log.info("Recorded %.0f s of a live stream (%s)", time.monotonic() - t0, _mb([src]))
         await report("processing")
-        item = await make_telegram_ready(ctx, MediaItem(src, "video"))
+        async with self.heavy:
+            item = await make_telegram_ready(ctx, MediaItem(src, "video"))
         caption = live_caption(url)
         sent = await self._send(job, FetchResult([item], caption, "live"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
@@ -299,14 +326,15 @@ class Pipeline:
         src = await self.d.api.download_file(job.payload["file_id"], ctx.workdir / "input")
         log.info("Downloaded input video from Telegram (%s)", _mb([src]))
         await report("processing")
-        if job.kind == "audio":
-            item = await extract_audio(ctx, MediaItem(src, "video"))
-        elif job.kind == "trim":
-            info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
-            p = job.payload
-            item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration, info=info)
-        else:
-            item = await convert(ctx, src)
+        async with self.heavy:
+            if job.kind == "audio":
+                item = await extract_audio(ctx, MediaItem(src, "video"))
+            elif job.kind == "trim":
+                info = await probe(ctx.runner, src, timeout=ctx.settings.timeout_probe_s)
+                p = job.payload
+                item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration, info=info)
+            else:
+                item = await convert(ctx, src)
         caption = ""   # like v1: edited videos come back without a caption
         sent = await self._send(job, FetchResult([item], caption, "local"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
@@ -337,11 +365,18 @@ class Pipeline:
             return await self.d.ig_guard.is_ready()
         return True
 
-    async def worker_loop(self, stop: asyncio.Event) -> None:
-        log.info("worker started")
+    def ready_for(self, lane: str):
+        """'live' takes only /live jobs; 'main' takes everything else."""
+        async def ready(job: Job) -> bool:
+            return ((job.kind == "live") == (lane == "live")) and await self._is_ready(job)
+        return ready
+
+    async def worker_loop(self, stop: asyncio.Event, lane: str = "main") -> None:
+        log.info("worker started (%s lane)", lane)
+        ready = self.ready_for(lane)
         while not stop.is_set():
             try:
-                job = await self.d.queue.claim_next(self._is_ready)
+                job = await self.d.queue.claim_next(ready)
             except Exception:
                 log.exception("queue error")
                 job = None
@@ -353,4 +388,4 @@ class Pipeline:
                 await asyncio.wait_for(self.d.queue.wakeup.wait(), timeout=5)
             except asyncio.TimeoutError:
                 pass
-        log.info("worker stopped")
+        log.info("worker stopped (%s lane)", lane)

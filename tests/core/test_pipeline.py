@@ -91,6 +91,9 @@ class FakeStatus:
     async def stage(self, job, stage):
         self.events.append(("stage", stage))
 
+    async def waiting(self, job, text):
+        self.events.append(("waiting", text))
+
     async def done(self, job):
         self.events.append(("done",))
 
@@ -624,6 +627,66 @@ async def test_plain_channel_link_points_to_live(env, url):
 def test_clip_and_vod_links_are_not_channels():
     from vid_down.engines.streamlink import is_live_channel
     assert is_live_channel("https://twitch.tv/somebody") and is_live_channel("https://kick.com/abc")
+    assert is_live_channel("https://www.tiktok.com/@somebody/live") and is_live_channel("https://tiktok.com/@a.b/live/")
     for url in ("https://twitch.tv/somebody/clip/Abc", "https://clips.twitch.tv/Abc", "https://twitch.tv/videos/123",
-                "https://twitch.tv/directory", "https://www.youtube.com/watch?v=x", "https://kick.com/abc/clips"):
+                "https://twitch.tv/directory", "https://www.youtube.com/watch?v=x", "https://kick.com/abc/clips",
+                "https://www.tiktok.com/@somebody/video/123", "https://www.tiktok.com/@somebody"):
         assert not is_live_channel(url), url
+
+
+async def test_lanes_split_live_from_everything_else(env):
+    deps, src, tmp = env
+    p = Pipeline(deps)
+    await deps.queue.enqueue(live_job())
+    await deps.queue.enqueue(link())
+    main = await deps.queue.claim_next(p.ready_for("main"))
+    live = await deps.queue.claim_next(p.ready_for("live"))
+    assert main.kind == "link" and live.kind == "live"
+    assert await deps.queue.claim_next(p.ready_for("main")) is None
+
+
+async def test_heavy_ffmpeg_work_never_runs_twice_at_once(env):
+    deps, src, tmp = env
+    p = Pipeline(deps)
+    inside, peak = 0, 0
+
+    async def heavy():
+        nonlocal inside, peak
+        async with p.heavy:
+            inside += 1
+            peak = max(peak, inside)
+            await asyncio.sleep(0.02)
+            inside -= 1
+    await asyncio.gather(heavy(), heavy(), heavy())
+    assert peak == 1
+
+
+class RateLimitedSource(FakeSource):
+    """Instagram says 'slow down' in the middle of the download."""
+
+    async def fetch(self, url, workdir, ctx):
+        self.calls.append(workdir)
+        await ctx.ig_guard.inspect("Please wait a few minutes before you try again")
+
+
+async def test_instagram_rate_limit_puts_the_job_back_in_line(env):
+    deps, src, tmp = env
+    deps.router = Router([RateLimitedSource("instagram")])
+    job = link("https://instagram.com/p/x", site="instagram")
+    await run(deps, job)
+    row = await deps.db.fetchone("SELECT status FROM jobs WHERE id=?", (job.id,))
+    assert row["status"] == "queued"                                   # kept, not failed
+    kind, text = deps.status.events[-1]
+    assert kind == "waiting" and "#1" in text
+    assert not any(e[0] == "failed" for e in deps.status.events)
+
+
+async def test_instagram_gives_up_after_many_tries(env):
+    deps, src, tmp = env
+    deps.router = Router([RateLimitedSource("instagram")])
+    job = link("https://instagram.com/p/x", site="instagram")
+    await deps.queue.enqueue(job)
+    await deps.db.execute("UPDATE jobs SET attempts=5 WHERE id=?", (job.id,))
+    claimed = await deps.queue.claim_next(lambda j: asyncio.sleep(0, True))
+    await Pipeline(deps).run(claimed)
+    assert deps.status.events[-1][0] == "failed"

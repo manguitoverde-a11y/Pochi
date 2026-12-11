@@ -7,6 +7,7 @@ from __future__ import annotations
 # --- status message (edited in place while a job runs) ---------------------------------------------
 QUEUED = "ur #{pos} in line, wait for Pochi ok? 🥺"
 QUEUED_IG = "#{pos} in line~ insta in ~{mins}m, it's being shy (｡•́︿•̀｡)"
+QUEUED_IG_AT = "#{pos} in line~ insta is resting so i'll keep ur link and send it around {time} ⏰"
 QUEUED_EXACT = "#{pos} in line~ exact cuts take a bit, pinky promise it's worth it ✂️"
 DOWNLOADING = "grabbing it rn hehe ✨"
 PROCESSING = "making it all pretty for u nya~ 🎀"

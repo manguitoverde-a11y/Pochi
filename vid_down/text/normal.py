@@ -4,6 +4,7 @@ from __future__ import annotations
 # --- status message (edited in place while a job runs) ---------------------------------------------
 QUEUED = "🕒 You're #{pos} in line."
 QUEUED_IG = "🕒 #{pos} in line. Instagram starts in about {mins} min."
+QUEUED_IG_AT = "🕒 #{pos} in line. Instagram is resting; your link is saved and should arrive around {time}."
 QUEUED_EXACT = "✂️ #{pos} in line. Exact cuts are slow, hang on."
 DOWNLOADING = "⬇️ Downloading..."
 PROCESSING = "⚙️ Processing..."

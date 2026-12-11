@@ -84,6 +84,16 @@ class JobQueue:
                                      "AND status IN ('queued','running')", (chat_id, message_id, exclude))
         return row[0]
 
+    async def requeue(self, job_id: str) -> None:
+        """Back in line, keeping its place (Instagram asked for a rest mid-download)."""
+        await self.db.execute("UPDATE jobs SET status='queued', updated_at=? WHERE id=?", (self.clock(), job_id))
+        self.wakeup.set()
+
+    async def waiting_for_site(self, site: str) -> int:
+        row = await self.db.fetchone("SELECT COUNT(*) n FROM jobs WHERE site=? AND status IN ('queued','running')",
+                                     (site,))
+        return row["n"] if row else 0
+
     async def counts(self) -> tuple[int, int]:
         rows = await self.db.fetchall("SELECT status, COUNT(*) n FROM jobs WHERE status IN ('queued','running') "
                                       "GROUP BY status")

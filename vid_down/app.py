@@ -165,6 +165,7 @@ async def amain() -> None:
         log.exception("Could not reach Telegram at startup (will keep retrying)")
     stop = asyncio.Event()
     worker = asyncio.create_task(pipeline.worker_loop(stop), name="worker")
+    live_worker = asyncio.create_task(pipeline.worker_loop(stop, lane="live"), name="live-worker")
     maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
@@ -172,9 +173,9 @@ async def amain() -> None:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        for t in (worker, maint):
+        for t in (worker, live_worker, maint):
             t.cancel()
-        await asyncio.gather(worker, maint, return_exceptions=True)
+        await asyncio.gather(worker, live_worker, maint, return_exceptions=True)
         await db.close()
         await bot.session.close()
 

@@ -20,6 +20,10 @@ SITE = "instagram"
 DAY = 24 * 3600
 
 
+BUDGET_KEY = "ig_daily_budget"
+BUDGET_MIN, BUDGET_MAX = 5, 200
+
+
 @dataclass
 class IgStatus:
     state: Literal["ok", "waiting", "cooling", "budget", "needs_cookies"]
@@ -43,14 +47,26 @@ class InstagramGuard:
             return IgStatus("needs_cookies", None, len(used))
         if st.cooldown_until > now:
             return IgStatus("cooling", st.cooldown_until, len(used))
-        if len(used) >= self.settings.ig_daily_budget:
+        if len(used) >= await self.daily_budget():
             return IgStatus("budget", used[0] + DAY, len(used))
         if st.next_ok_at > now:
             return IgStatus("waiting", st.next_ok_at, len(used))
         return IgStatus("ok", None, len(used))
 
     async def is_ready(self) -> bool:
-        return (await self.status()).state != "waiting"
+        """Instagram links wait in line while Instagram rests (pacing, cool-down, daily budget).
+        An expired session goes through, so the job fails and the boss is told."""
+        return (await self.status()).state not in ("waiting", "cooling", "budget")
+
+    async def daily_budget(self) -> int:
+        saved = await self.db.kv_get(BUDGET_KEY)
+        return int(saved) if saved and saved.isdigit() else self.settings.ig_daily_budget
+
+    async def set_daily_budget(self, n: int) -> int:
+        n = max(BUDGET_MIN, min(BUDGET_MAX, int(n)))
+        await self.db.kv_set(BUDGET_KEY, str(n))
+        log.info("Instagram daily budget set to %d", n)
+        return n
 
     def _raise_for(self, s: IgStatus) -> None:
         if s.state == "needs_cookies":
@@ -90,9 +106,14 @@ class InstagramGuard:
                         st.cooldown_until, st.strikes)
             raise SiteCoolingDown(SITE, st.cooldown_until, now)
 
-    async def estimated_wait(self) -> float | None:
+    async def estimated_wait(self, ahead: int = 0) -> float | None:
+        """Seconds until a new Instagram link would start: Instagram's rest, plus a pacing gap for every
+        Instagram link already in line. None when it can start right away."""
         s = await self.status()
-        return max(0.0, s.until - self.clock()) if s.state == "waiting" and s.until else None
+        rest = max(0.0, s.until - self.clock()) if s.state in ("waiting", "cooling", "budget") and s.until else 0.0
+        gap = (self.settings.ig_min_gap_s + self.settings.ig_max_gap_s) / 2
+        total = rest + ahead * gap
+        return total or None
 
     async def resolve_share(self, url: str, http) -> str:
         s = await self.status()
