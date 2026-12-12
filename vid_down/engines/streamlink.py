@@ -23,7 +23,7 @@ class LiveRecording:
     title: str | None = None    # the stream's title
 
 TARGET_HEIGHT, MIN_HEIGHT = 720, 360   # best quality up to 720p; below 360p isn't worth watching
-MAX_SECONDS = 210                   # 3:30
+MAX_SECONDS = 150                   # 2:30
 STARTUP_S = 120                     # finding the stream, ads, the last segment
 
 

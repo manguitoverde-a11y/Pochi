@@ -1,4 +1,4 @@
-"""/live: record up to 3:30 of a live stream with streamlink."""
+"""/live: record up to 2:30 of a live stream with streamlink."""
 from pathlib import Path
 
 import pytest
@@ -97,3 +97,14 @@ async def test_nothing_recorded_means_not_live(tmp_path):
 def test_live_caption_shows_who_is_streaming(url, author, title, caption):
     from vid_down.engines.streamlink import live_caption
     assert live_caption(url, author, title) == caption
+
+
+def test_live_recordings_max_out_at_two_and_a_half_minutes():
+    import re
+    from pathlib import Path as P
+    from vid_down.bot.parsing import LIVE_MAX_S
+    from vid_down.engines import streamlink
+    assert LIVE_MAX_S == streamlink.MAX_SECONDS == 150
+    texts = "".join(P(f"vid_down/{f}").read_text(encoding="utf-8") for f in
+                    ("text/pochi.py", "text/normal.py", "text/robot.py", "text/alien.py", "bot/identity.py"))
+    assert "3:" + "30" not in texts and "2:30" in texts

@@ -318,7 +318,7 @@ class Pipeline:
         await self._after_delivery(job, sent, result.caption, [f.message_id for f in sent if f.message_id])
 
     async def _live(self, job: Job, ctx: JobContext, report) -> None:
-        """/live: record up to 3:30 of a stream, then send it like any video (squished if over 50 MB)."""
+        """/live: record up to 2:30 of a stream, then send it like any video (squished if over 50 MB)."""
         url, seconds = job.payload["url"], int(job.payload["seconds"])
         self._extend(job, seconds + self.d.settings.timeout_live_extra_s)   # recording + time to finish
         await ensure_public(url, self.d.resolve or system_resolve)
