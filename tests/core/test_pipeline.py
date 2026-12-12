@@ -860,3 +860,25 @@ async def test_edit_command_message_is_deleted_after_delivery_too(env, monkeypat
               payload={"file_id": "F", "file_size": 10}, site="local")
     await run(deps, job)
     assert deps.api.deleted == [7]
+
+
+async def test_your_own_video_replied_to_is_deleted_too(env, monkeypatch):
+    """/trim as a reply to a video you uploaded: both go once the result arrives (Pochi's own videos stay)."""
+    deps, src, tmp = env
+    import vid_down.core.pipeline as pl
+    deps.api = DeletingApi()
+
+    async def fake_download(file_id, dest):
+        dest.write_bytes(b"x")
+        return dest
+    deps.api.download_file = fake_download
+
+    async def fake_convert(ctx, path):
+        out = path.with_name("c.mp4"); out.write_bytes(b"y")
+        return MediaItem(out, "video")
+    monkeypatch.setattr(pl, "convert", fake_convert)
+    deps.prefs = PrefsStub(delete_link=True)
+    job = Job(id="CONV02", user_id=5, chat_id=5, message_id=7, kind="convert",
+              payload={"file_id": "F", "file_size": 10, "source_message_id": 6}, site="local")
+    await run(deps, job)
+    assert sorted(deps.api.deleted) == [6, 7]

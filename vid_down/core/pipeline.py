@@ -250,6 +250,8 @@ class Pipeline:
         if await self._pref(job, "delete_link"):   # the link, or the message with /trim, /convert or /audio
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
                 await self._safe(self.d.api.delete(job.chat_id, job.message_id))
+            if job.payload.get("source_message_id"):   # /trim as a reply to a video they uploaded themselves
+                await self._safe(self.d.api.delete(job.chat_id, job.payload["source_message_id"]))
 
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
         url = job.payload["url"]
@@ -339,7 +341,7 @@ class Pipeline:
         log.info("Recorded %.0f s of a live stream (%s)", time.monotonic() - t0, _mb([src]))
         await report("processing")
         async with self.heavy:
-            item = await make_telegram_ready(ctx, MediaItem(src, "video"), max_duration=seconds)
+            item = await make_telegram_ready(ctx, MediaItem(src, "video"), max_duration=rec.max_seconds or seconds)
         caption = live_caption(url, rec.author, rec.title)
         sent = await self._send(job, FetchResult([item], caption, "live"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)

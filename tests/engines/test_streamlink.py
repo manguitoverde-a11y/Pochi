@@ -108,3 +108,46 @@ def test_live_recordings_max_out_at_two_minutes():
     texts = "".join(P(f"vid_down/{f}").read_text(encoding="utf-8") for f in
                     ("text/pochi.py", "text/normal.py", "text/robot.py", "text/alien.py", "bot/identity.py"))
     assert "3:" + "30" not in texts and "2:" + "30" not in texts and "max 2:00" in texts
+
+
+TIKTOK = RunResult(0, '{"metadata": {"author": "someone"}, "streams": {"h264_ao": {}, "h265_ld": {}, "h265_sd": {}, '
+                      '"h264_hd": {}, "h265_hd": {}, "h265_origin": {}, "worst": {}, "best": {}}}', "")
+
+
+def test_tiktok_lives_record_the_h264_version():
+    # H.265 would have to be slowly converted on the Pi; h264_ao is audio only
+    assert pick_quality(["h264_ao", "h265_ld", "h265_sd", "h264_hd", "h265_hd", "h265_origin", "worst", "best"]) == "h264_hd"
+    assert pick_quality(["h264_sd", "h265_hd", "best"]) == "h264_sd"
+
+
+class Continuous(Runner):
+    """A TikTok-style stream: one continuous stream, so streamlink never stops by itself."""
+
+    async def run(self, argv, *, timeout, stage, cwd=None, on_output=None):
+        if "--json" in argv:
+            return self.listing
+        self.argv, self.timeout = argv, timeout
+        if self.write:
+            Path(argv[argv.index("-o") + 1]).write_bytes(b"flv data")
+        from vid_down.core.errors import TimedOut
+        raise TimedOut(stage, minutes=timeout / 60)
+
+
+async def test_continuous_streams_are_stopped_on_time_and_kept(tmp_path):
+    r = Continuous(None, listing=TIKTOK)
+    rec = await record_live(r, "https://www.tiktok.com/@someone/live", tmp_path, 120)
+    assert rec.path.read_bytes() == b"flv data"            # the recording is kept, not thrown away
+    assert r.timeout <= 150                                 # stopped soon after 2:00, not at 4:00
+    assert rec.max_seconds == r.timeout                     # how long it can be (for squishing)
+
+
+async def test_continuous_stream_that_never_started_still_fails(tmp_path):
+    from vid_down.core.errors import TimedOut
+    with pytest.raises(TimedOut):
+        await record_live(Continuous(None, write=False, listing=TIKTOK), "https://www.tiktok.com/@x/live", tmp_path, 120)
+
+
+async def test_chunked_streams_still_stop_by_themselves(tmp_path):
+    r = Runner(RunResult(0, "", ""))
+    rec = await record_live(r, "https://twitch.tv/x", tmp_path, 120)
+    assert rec.max_seconds == 120 and "--stream-segmented-duration" in r.argv

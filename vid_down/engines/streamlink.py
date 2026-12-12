@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
-from ..core.errors import InvalidInput, ToolFailed, Unsupported
+from ..core.errors import InvalidInput, TimedOut, ToolFailed, Unsupported
 from ..text import messages as M
 from ..text.captions import caption_for_url
 from .runner import resolve_binary
@@ -21,18 +21,32 @@ class LiveRecording:
     path: Path
     author: str | None = None   # the streamer, as the site names them
     title: str | None = None    # the stream's title
+    max_seconds: float = 0      # the longest it can be (what we asked for, plus the start-up on continuous streams)
 
 TARGET_HEIGHT, MIN_HEIGHT = 720, 360   # best quality up to 720p; below 360p isn't worth watching
 MAX_SECONDS = 120                   # 2:00
 STARTUP_S = 120                     # finding the stream, ads, the last segment
+CONTINUOUS_STARTUP_S = 20           # TikTok-style streams: connecting takes a few seconds
+TIKTOK_ORDER = ("hd", "sd", "origin", "uhd", "ld")   # h264_hd is about 720p; H.265 would need slow converting
 
 
 _QUALITY = re.compile(r"^(\d+)p(\d+)?$")
 
 
+def is_continuous(names) -> bool:
+    """TikTok-style qualities (h264_hd, h265_sd...) are one continuous stream: streamlink can't stop it by
+    itself after a set time (that only works on chunked streams like Twitch's 720p60, 480p...)."""
+    return not any(_QUALITY.match(n) for n in names) and any(n.startswith(("h264_", "h265_")) for n in names)
+
+
 def pick_quality(names) -> str:
     """The stream's own qualities -> the one to record: the highest up to 720p (30 fps before 60 at the same
-    height), else the smallest above 720p, else whatever streamlink calls 'best'."""
+    height), else the smallest above 720p, else whatever streamlink calls 'best'. TikTok: its H.264 version."""
+    names = list(names)
+    h264 = {n.removeprefix("h264_"): n for n in names if n.startswith("h264_") and n != "h264_ao"}
+    for level in TIKTOK_ORDER:
+        if level in h264:
+            return h264[level]
     sizes = []
     for name in names:
         m = _QUALITY.match(name)
@@ -71,15 +85,28 @@ async def record_live(runner, url: str, workdir: Path, seconds: int) -> LiveReco
     quality = pick_quality((data.get("streams") or {}).keys())
     log.info("Live stream qualities: %s -> recording %s", ", ".join(data.get("streams") or {}) or "?", quality)
     out = workdir / "live.ts"
-    r = await runner.run(live_argv(exe, url, out, seconds, quality),
-                         timeout=seconds + STARTUP_S, stage="downloading", cwd=workdir)
+    meta = data.get("metadata") or {}
+    if is_continuous((data.get("streams") or {}).keys()):
+        # streamlink won't stop by itself: stop it ourselves and keep what it recorded
+        limit = seconds + CONTINUOUS_STARTUP_S
+        try:
+            r = await runner.run(live_argv(exe, url, out, seconds, quality), timeout=limit, stage="downloading",
+                                 cwd=workdir)
+        except TimedOut:
+            if not out.exists() or out.stat().st_size == 0:
+                raise
+            log.info("Stopped the continuous stream after %d s", limit)
+            return LiveRecording(out, meta.get("author") or None, meta.get("title") or None, limit)
+    else:
+        r = await runner.run(live_argv(exe, url, out, seconds, quality),
+                             timeout=seconds + STARTUP_S, stage="downloading", cwd=workdir)
     _raise_for((r.stderr or "") + (r.stdout or ""))
     if r.returncode != 0:
         raise ToolFailed("streamlink", r.tail())
     if not out.exists() or out.stat().st_size == 0:
         raise InvalidInput(M.NOT_LIVE)
-    meta = data.get("metadata") or {}
-    return LiveRecording(out, meta.get("author") or None, meta.get("title") or None)
+    return LiveRecording(out, meta.get("author") or None, meta.get("title") or None,
+                         seconds + (CONTINUOUS_STARTUP_S if is_continuous((data.get("streams") or {}).keys()) else 0))
 
 
 def _name_in_link(url: str) -> str | None:

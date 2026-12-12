@@ -64,7 +64,9 @@ async def media_command(message: Message, app: AppState) -> None:
     if vid is None:
         await message.reply(M.AUDIO_USAGE if cmd == "audio" else media_target_error(False))
         return
-    await queue_edit(message, app, cmd, args, vid)
+    own = reply if (video_of(message) is None and video_of(reply) is not None and reply.from_user is not None
+                    and not reply.from_user.is_bot) else None   # a reply to a video they uploaded: it goes too
+    await queue_edit(message, app, cmd, args, vid, source_message_id=own.message_id if own else None)
 
 
 def _lone_video(m: Message) -> bool:
@@ -87,7 +89,8 @@ async def lone_video(message: Message, app: AppState) -> None:
     await message.reply(M.NO_LINK)
 
 
-async def queue_edit(message: Message, app: AppState, cmd: str, args: str, vid: tuple[str, int | None]) -> None:
+async def queue_edit(message: Message, app: AppState, cmd: str, args: str, vid: tuple[str, int | None],
+                     source_message_id: int | None = None) -> None:
     """Queue /trim, /convert or /audio on a video (the status message replies to `message`)."""
     file_id, size = vid
     limit = app.settings.max_download_bytes
@@ -96,6 +99,8 @@ async def queue_edit(message: Message, app: AppState, cmd: str, args: str, vid: 
         await message.reply(M.EDIT_TOO_BIG.format(limit=round(limit / 1e6)))
         return
     payload: dict = {"file_id": file_id, "file_size": size}
+    if source_message_id:
+        payload["source_message_id"] = source_message_id
     if cmd == "trim":
         try:
             spec = parse_trim(args)
