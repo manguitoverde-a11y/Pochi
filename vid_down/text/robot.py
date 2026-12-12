@@ -548,18 +548,6 @@ MILESTONE = (
     "RECORD_UPDATED: {n} extractions completed. Pochi-Bot uptime optimal.",
 )
 
-SETTING_SAVED = (
-    "CONFIG_SAVED.",
-    "STATE_UPDATED.",
-    "PARAM_LOCKED.",
-    "WRITTEN_TO_ROM.",
-    "SETTING_STORED.",
-    "MATRIX_UPDATED.",
-    "MEMORY_COMMITTED.",
-    "VALUE_SAVED.",
-    "REGISTRY_SET.",
-    "CONFIG_COMMITTED.",
-)
 
 SHARE_PROMPT = (
     "BROADCAST_QUERY: Transmit payload to {channel}?",
@@ -684,20 +672,8 @@ HELP_ADMIN = (
     "/backup — copy of the data banks (send it back to restore)"
 )
 
-# --- /settings --------------------------------------------------------------------------------
-SETTINGS_TITLE = "⚙️ CONFIG_PANEL: User parameters"
-SETTINGS_HINT = "Tap a switch to set it ON 🟢 or OFF ⚪."
-SETTINGS_GUIDE = ("🎵 Music on TikTok photo posts\n"
-                  "🧹 Delete your link after delivery\n"
-                  "🙈 Blur photos and videos until tapped\n"
-                  "🎉 Milestone reports (10th, 50th, 100th… download)\n"
-                  "🎭 How the bot talks to you")
-PREF_TIKTOK_MUSIC = "🎵 TikTok music"
-PREF_SPOILER = "🙈 Spoiler blur"
-PREF_MILESTONES = "🎉 Milestones"
-PREF_DELETE_LINK = "🧹 Delete my link"
+# --- progress bar --------------------------------------------------------------------------------
 PROGRESS_ON, PROGRESS_OFF = "█", "░"   # the progress bar
-PERSONA_BUTTON = "🎭 Talks like: {name}"
 
 # --- sharing to the linked channel ---------------------------------------------------------------
 SHARE_BUTTON = "📢 Share to {channel}"

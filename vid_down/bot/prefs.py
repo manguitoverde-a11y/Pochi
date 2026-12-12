@@ -8,7 +8,18 @@ import time
 from ..text import messages as M
 
 DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True}
-LABELS = {"tiktok_music": "PREF_TIKTOK_MUSIC", "delete_link": "PREF_DELETE_LINK", "spoiler": "PREF_SPOILER", "milestones": "PREF_MILESTONES"}   # message names
+# The settings menu is plain for everyone: personalities are for downloads.
+LABELS = {"tiktok_music": "🎵 TikTok music", "delete_link": "🧹 Delete my link", "spoiler": "🙈 Spoiler blur",
+          "milestones": "🎉 Milestones"}
+TITLE = "⚙️ Your settings"
+HINT = "Tap a switch to turn it on 🟢 or off ⚪."
+GUIDE = ("🎵 Music on TikTok photo posts\n"
+         "🧹 Delete your link after delivery\n"
+         "🙈 Blur photos and videos until tapped\n"
+         "🎉 A note at your 10th, 50th, 100th…\n"
+         "🎭 How Pochi talks during downloads")
+PERSONA_BUTTON = "🎭 Talks like: {name}"
+SAVED = "Saved."
 
 
 ROTATION = ("pochi", "robot", "alien")   # 🎲 Daily personality picks from these (never Normal)
@@ -86,14 +97,14 @@ def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bo
                   daily: bool = False) -> tuple[str, list[list[tuple[str, str]]]]:
     """One switch per row (name + 🟢 on / ⚪ off), what each one does spelled out above, then the
     personality. The boss also gets a button to their own page."""
-    rows = [[(f"{getattr(M, LABELS[k])}  {ON if values.get(k, DEFAULTS[k]) else OFF}", f"pref:{k}")]
+    rows = [[(f"{LABELS[k]}  {ON if values.get(k, DEFAULTS[k]) else OFF}", f"pref:{k}")]
             for k in DEFAULTS]
     name = M.PERSONA_NAMES.get(persona, persona)
-    label = f"🎲 Today: {name}" if daily and persona != "normal" else M.PERSONA_BUTTON.format(name=name)
+    label = f"🎲 Today: {name}" if daily and persona != "normal" else PERSONA_BUTTON.format(name=name)
     rows.append([(label, "persona:next")])
     if is_boss:
         rows.append([("👑 Boss settings ›", "boss:open")])
-    return f"{M.SETTINGS_TITLE}\n{M.SETTINGS_HINT}\n\n{M.SETTINGS_GUIDE}", rows
+    return f"{TITLE}\n{HINT}\n\n{GUIDE}", rows
 
 
 def boss_view(budget: int, used: int, daily: bool = False) -> tuple[str, list[list[tuple[str, str]]]]:

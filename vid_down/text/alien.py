@@ -549,18 +549,6 @@ MILESTONE = (
     '🌌 {n} downloads with Pochi. You have been upgraded from specimen to friend.',
 )
 
-SETTING_SAVED = (
-    'Saved 🌌',
-    'Noted.',
-    "Recorded in the ship's log 👽",
-    'Settings updated 🔭',
-    'Done, Human 🛸',
-    'Saved. ⌇⏃⎐⟒⎅.',
-    'Logged 👽',
-    'Your preference has been noted 📡',
-    'Updated.',
-    'Confirmed 🛸',
-)
 
 SHARE_PROMPT = (
     '📢 Share this to {channel}?',
@@ -686,20 +674,8 @@ HELP_ADMIN = (
     "/backup — a copy of our data (send it back to restore it)"
 )
 
-# --- /settings --------------------------------------------------------------------------------
-SETTINGS_TITLE = "⚙️ Your settings, Human"
-SETTINGS_HINT = "Tap a switch to turn it on 🟢 or off ⚪."
-SETTINGS_GUIDE = ("🎵 Music on TikTok photo posts\n"
-                  "🧹 We delete your link after delivery\n"
-                  "🙈 Photos and videos stay blurred until tapped\n"
-                  "🎉 A note at your 10th, 50th, 100th… download\n"
-                  "🎭 How we speak to you")
-PREF_TIKTOK_MUSIC = "🎵 TikTok music"
-PREF_SPOILER = "🙈 Spoiler blur"
-PREF_MILESTONES = "🎉 Milestones"
-PREF_DELETE_LINK = "🧹 Delete my link"
+# --- progress bar --------------------------------------------------------------------------------
 PROGRESS_ON, PROGRESS_OFF = "🛸", "🌑"   # the progress bar
-PERSONA_BUTTON = "🎭 Talks like: {name}"
 
 # --- sharing to the linked channel ---------------------------------------------------------------
 SHARE_BUTTON = "📢 Share to {channel}"

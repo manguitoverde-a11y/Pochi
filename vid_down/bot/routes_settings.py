@@ -11,7 +11,7 @@ from ..delivery.aiogram_api import keyboard
 from ..delivery.telegram import PermanentSendError, TransientSendError
 from ..text import messages as M
 from .access import is_admin
-from .prefs import DEFAULTS, boss_view, settings_view
+from .prefs import DEFAULTS, SAVED, boss_view, settings_view
 from .state import AppState
 
 log = logging.getLogger(__name__)
@@ -81,7 +81,7 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
     await app.prefs.toggle(cb.from_user.id, key)
     _, rows = await _view(app, cb.from_user.id)
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
-    await cb.answer(M.SETTING_SAVED)
+    await cb.answer(SAVED)
 
 
 @router.callback_query(F.data == "persona:next")
@@ -94,7 +94,7 @@ async def next_persona(cb: CallbackQuery, app: AppState) -> None:
     with M.speaking(persona):   # redraw the menu in the new voice right away
         text, rows = await _view(app, uid, persona)
         await cb.message.edit_text(text, reply_markup=keyboard(rows))
-        await cb.answer(M.SETTING_SAVED)
+        await cb.answer(SAVED)
 
 
 @router.callback_query(F.data.startswith("share:"))

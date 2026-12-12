@@ -156,7 +156,7 @@ POOLED = ["QUEUED", "QUEUED_IG_AT", "QUEUED_EXACT", "DOWNLOADING", "PROCESSING",
           "PRIVATE_NETWORK", "BUG", "TELEGRAM_REFUSED", "INTERRUPTED", "TRIM_USAGE", "TRIM_ORDER", "TRIM_PAST_END",
           "NO_VIDEO_TO_EDIT", "NOT_A_VIDEO", "EDIT_TOO_BIG", "TRY_LIVE", "NOT_LIVE", "LIVE_USAGE", "NO_AUDIO",
           "AUDIO_TOO_LONG", "AUDIO_USAGE", "PRIVATE_BOT", "UNKNOWN_COMMAND", "NO_LINK", "WELCOME", "START",
-          "MILESTONE", "SETTING_SAVED", "SHARE_PROMPT", "SHARED", "SHARE_ALREADY", "SHARE_EXPIRED",
+          "MILESTONE", "SHARE_PROMPT", "SHARED", "SHARE_ALREADY", "SHARE_EXPIRED",
           "SHARE_NOT_ALLOWED", "SHARE_FAILED", "SHARE_NO_CHANNEL"]
 
 
@@ -250,3 +250,21 @@ def test_alien_glyphs_never_replace_the_meaning():
         for line in (v if isinstance(v, tuple) else (v,)):
             words = re.findall(r"[A-Za-z]{3,}", re.sub(r"\{\w+\}", "", line))
             assert len(words) >= 1, (k, line)
+
+
+def test_settings_menu_is_plain_for_everyone():
+    """Personalities are for downloads; the settings menu reads the same (plain) in all of them."""
+    from vid_down.bot import prefs
+    values = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True}
+    views = []
+    for persona in M.ORDER:
+        with M.speaking(persona):
+            views.append(settings_view(values, persona="pochi"))
+    assert all(v == views[0] for v in views)
+    text, rows = views[0]
+    assert text.startswith("⚙️ Your settings") and "uwu" not in text and "~" not in text
+    assert rows[0] == [("🎵 TikTok music  ⚪", "pref:tiktok_music")]
+    assert prefs.SAVED == "Saved."
+    for mod in (pochi, normal, robot, alien):   # the menu's words live in prefs.py now, not per personality
+        for key in ("SETTINGS_TITLE", "SETTINGS_GUIDE", "PREF_SPOILER", "PERSONA_BUTTON", "SETTING_SAVED"):
+            assert not hasattr(mod, key), (mod.__name__, key)

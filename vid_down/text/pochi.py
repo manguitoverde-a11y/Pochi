@@ -533,17 +533,7 @@ HELP_ADMIN = (
     "/backup — a copy of my data (send it back to restore it)"
 )
 
-# --- /settings --------------------------------------------------------------------------------
-SETTINGS_TITLE = "⚙️ ur settings~ 🎀"
-SETTINGS_HINT = "tap a switch to turn it on 🟢 or off ⚪"
-SETTINGS_GUIDE = ("🎵 the song on tiktok photo posts\n"
-                  "🧹 i delete ur link once i deliver\n"
-                  "🙈 pics & vids stay blurred until tapped\n"
-                  "🎉 lil parties at ur 10th, 50th, 100th… download\n"
-                  "🎭 how i talk to u")
-PREF_TIKTOK_MUSIC = "🎵 TikTok music"
-PREF_SPOILER = "🙈 Spoiler blur"
-PREF_MILESTONES = "🎉 Milestone parties"
+# --- progress bar --------------------------------------------------------------------------------
 MILESTONE = (
     "🎉 kyaa~ that was ur {n}th download with pochi!! thank u for hanging out with me 💕",
     "✨ owo!! u just hit {n} downloads with pochi!! we're officially besties now uwu 💖",
@@ -556,21 +546,7 @@ MILESTONE = (
     "🎉 {n}th download unlocked!! pochi is so happy to be ur helper :3 ✨",
     "💖 kyaa~ {n} downloads!! fank u for trusting pochi with all ur links uwu",
 )
-PREF_DELETE_LINK = "🧹 Delete my link"
-SETTING_SAVED = (
-    "saved~ ✨",
-    "got it uwu 💖",
-    "updated! :3",
-    "donezo~ 🎀",
-    "saved bestie ✨",
-    "noted owo 💕",
-    "all set! ( ˶ˆᗜˆ˵ )",
-    "locked in~ ✨",
-    "oki, saved! 💖",
-    "updated uwu 🎀",
-)
 PROGRESS_ON, PROGRESS_OFF = "💗", "🤍"   # the progress bar
-PERSONA_BUTTON = "🎭 Talks like: {name}"
 
 # --- sharing to the linked channel ---------------------------------------------------------------
 SHARE_BUTTON = "📢 Share to {channel}"
