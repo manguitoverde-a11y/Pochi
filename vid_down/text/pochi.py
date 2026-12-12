@@ -8,29 +8,56 @@ from __future__ import annotations
 QUEUED = "ur #{pos} in line, wait for Pochi ok? 🥺"
 QUEUED_IG_AT = "#{pos} in line~ insta needs a lil break, ur link is saved and should arrive around {time} ⏰"
 QUEUED_EXACT = "#{pos} in line~ exact cuts take a bit, pinky promise it's worth it ✂️"
-DOWNLOADING = "grabbing it rn hehe ✨"
-PROCESSING = "making it all pretty for u nya~ 🎀"
-COMPRESSING = "it's sooo big… squishing it smol for u (っ˘ω˘ς)"
-SENDING = "here it comes~ fank me later 💖"
+DOWNLOADING = (   # pochi picks one at random for each job
+    "one sec, pochi is on the case~ 💕",
+    "leave it to me!! (ง •̀_•́)ง✨",
+    "summoning ur media from the void~ 🔮⚡",
+    "almost got it, hang tight!! ( ´ ▽ ` )ﾉ",
+    "digging around for ur file~ ✨",
+    "hold on, i'm literally working my magic here ✨🙄",
+    "doing all the hard work for u, as usual 😮‍💨💕",
+    "fine, i'll get it... just this once uwu 💕",
+    "patience is a virtue u clearly don't have 🙄💅",
+    "securing the goods, don't tell anyone 🤫",
+    "grabbing it rn hehe ✨",
+)
+PROCESSING = (   # pochi picks one at random for each job
+    "making it all pretty for u nya~ 🎀",
+    "doing my lil touch-ups~ 💅✨",
+    "one moment, i'm glamming it up 💄",
+    "polishing it, don't look o///o",
+)
+COMPRESSING = (   # pochi picks one at random for each job
+    "it's sooo big… squishing it smol for u (っ˘ω˘ς)",
+    "ugh, so heavy… putting it on a diet 😤",
+    "compressing… this better be worth it 🙄💕",
+    "making it fit, like my fave jeans~ 👖✨",
+)
+SENDING = (   # pochi picks one at random for each job
+    "here it comes~ fank me later 💖",
+    "special delivery for u!! 💌",
+    "sending it ur way, don't say i never do anything for u 💅",
+    "ta-daa~ incoming!! ✨",
+)
 WORKING = "pochi is on it~ ( ˶ˆᗜˆ˵ )"
 FAILED_PREFIX = "❌ "
 
 # --- why a job failed ------------------------------------------------------------------------------
-UNSUPPORTED = "hmm i can't grab that kind of link >_<"
+UNSUPPORTED = "hmm i can't grab that kind of link… sowwy uwu"
 NOT_FOUND = "it's gone… deleted or private, sowwy (╥﹏╥)"
 TIMED_OUT = "it took foreverrr so i gave up, try again later? 🥺"
 DOWNLOAD_FAILED = "i twied my best but it bwoke 💔 try again?"
 TOO_BIG = "way too thicc for telegram, max {limit} MB 😳"
 TOO_BIG_TO_DOWNLOAD = "it's over {size}?? pochi can't even lift that (ﾉ´д`)"
 TOO_LONG_EVEN_COMPRESSED = "still too big even after squishing… it's just too long 😭"
-UNKNOWN_LENGTH = "it's over {limit} and i can't tell how long it is, sowwy >_<"
+UNKNOWN_LENGTH = "it's over {limit} and i can't tell how long it is, sowwy uwu"
 COOLING_DOWN = "{site} is being mean rn 😤 try again in ~{wait}"
 SITE_PAUSED = "{site} bwoke… i told the boss 🥺"
 PRIVATE_NETWORK = "h-hey! no private network links!! (￣^￣)"
 BUG = "uwaa pochi tripped and fell 💫 (job {job_id})"
 TELEGRAM_REFUSED = "telegram didn't like that file… sowwy 💔"
 RESUMED = "pochi had a lil nap 😴 picking ur link back up~"
-INTERRUPTED = "that one got interrupted twice >_< send it again pwease?"
+INTERRUPTED = "that one got interrupted twice owo send it again pwease?"
 
 # --- /trim and /convert ----------------------------------------------------------------------------
 TRIM_USAGE = "use /trim start-end, like /trim 0:10-0:45 ✂️"
@@ -54,12 +81,12 @@ NO_LINK = "send me a link pwease :3 (or a video with /trim or /convert) /help fo
 WELCOME = ("kyaa~ hi bestie!! i'm pochi and u can use me now 💖\n\n"
            "send me a link to a video or post and i'll bring it right back~\n"
            "send /help to see everything i can do ✨")
-START = ("konnichiwa senpai~ i'm pochi! 🐾\n"
+START = ("konnichiwa senpai~ i'm pochi! 💕\n"
          "send me a link and i'll bring it right back ✨\n"
          "tap /help to see everything i can do~")
 HELP = (
     "🔗 links\n"
-    "send me a link and i'll fetch the video or photos~ tiktok, instagram (posts, reels, stories), x, reddit, "
+    "send me a link and i'll grab the video or photos~ tiktok, instagram (posts, reels, stories), x, reddit, "
     "youtube, facebook, twitch clips, 4chan and lots more ✨\n"
     "/audio + a link — just the sound, as an mp3 🎧\n"
     "/live + a stream link — i'll record up to 3:30 of it 🔴\n\n"
@@ -100,6 +127,7 @@ PREF_MILESTONES = "🎉 Milestone parties"
 MILESTONE = "🎉 kyaa~ that was ur {n}th download with pochi!! thank u for hanging out with me 💕"
 PREF_DELETE_LINK = "🧹 Delete my link"
 SETTING_SAVED = "saved~ ✨"
+PROGRESS_ON, PROGRESS_OFF = "💗", "🤍"   # the progress bar
 PERSONA_BUTTON = "🎭 Talks like: {name}"
 
 # --- sharing to the linked channel ---------------------------------------------------------------

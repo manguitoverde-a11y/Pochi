@@ -29,8 +29,8 @@ def test_queued_text():
 
 def test_stage_text():
     from vid_down.text import messages as M
-    assert stage_text("downloading") == M.DOWNLOADING and stage_text("processing") == M.PROCESSING
-    assert stage_text("sending") == M.SENDING and stage_text("compressing") == M.COMPRESSING
+    assert stage_text("downloading") in M.DOWNLOADING and stage_text("processing") in M.PROCESSING
+    assert stage_text("sending") in M.SENDING and stage_text("compressing") in M.COMPRESSING
 
 
 def snap(ig):
@@ -86,7 +86,7 @@ async def test_status_reporter_edits_then_deletes_or_replaces():
     await r.failed(j2, "nope")
     j3 = Job(id="C", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y")
     await r.failed(j3, "nope")
-    assert api.calls == [("edit", 50, "grabbing it rn hehe ✨"), ("delete", 50), ("edit", 51, "❌ nope"),
+    assert api.calls == [("edit", 50, stage_text("downloading", seed=j.id)), ("delete", 50), ("edit", 51, "❌ nope"),
                          ("send", "❌ nope", 9)]
 
 
@@ -228,7 +228,7 @@ def test_every_sending_step_has_text():
     from vid_down.bot.status import stage_text
     from vid_down.text import messages as M
     for s in ("sending_photo", "sending_audio", "sending_document", "checking"):
-        assert stage_text(s) in (M.SENDING, M.WORKING)
+        assert stage_text(s) in M.SENDING or stage_text(s) == M.WORKING
 
 
 @pytest.mark.parametrize("args,expected", [

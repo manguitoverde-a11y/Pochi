@@ -12,7 +12,7 @@ from vid_down.text import normal, pochi
 
 
 def _texts(mod):
-    return {k: v for k, v in vars(mod).items() if k.isupper() and isinstance(v, str)}
+    return {k: v for k, v in vars(mod).items() if k.isupper() and isinstance(v, (str, tuple))}
 
 
 def _fields(s):
@@ -23,7 +23,9 @@ def test_both_personas_have_every_message_with_the_same_placeholders():
     p, n = _texts(pochi), _texts(normal)
     assert set(p) == set(n)
     for k in p:
-        assert _fields(p[k]) == _fields(n[k]), k
+        pool = p[k] if isinstance(p[k], tuple) else (p[k],)       # Pochi can have several lines for one step
+        for line in pool:
+            assert _fields(line) == _fields(n[k] if isinstance(n[k], str) else n[k][0]), k
 
 
 def test_pochi_is_the_default():
@@ -107,3 +109,40 @@ def test_resumed_message_in_both_personalities():
     for persona in ("pochi", "normal"):
         with M.speaking(persona):
             assert M.RESUMED and "{" not in M.RESUMED
+
+
+def test_no_pet_stuff_or_normie_faces_anywhere():
+    from vid_down.bot import identity
+    texts = []
+    for mod in (pochi, normal):
+        for v in vars(mod).values():
+            texts += [v] if isinstance(v, str) else list(v) if isinstance(v, tuple) else []
+    texts += [identity.NAME, identity.SHORT_DESCRIPTION, identity.DESCRIPTION]
+    texts += [d for _, d in identity.ADMIN_COMMANDS]
+    for t in texts:
+        for bad in ("🐾", "🐶", "🦴", ">_<", "fetch", "sniff", "good girl"):
+            assert bad not in t.lower(), (bad, t)
+
+
+def test_pochi_picks_a_line_from_a_pool_and_keeps_it_for_the_job():
+    from vid_down.bot.status import stage_text
+    assert isinstance(pochi.DOWNLOADING, tuple) and len(pochi.DOWNLOADING) >= 8
+    with M.speaking("pochi"):
+        first = stage_text("downloading", seed="JOB111")
+        assert first in pochi.DOWNLOADING
+        assert all(stage_text("downloading", seed="JOB111") == first for _ in range(5))   # steady per job
+        picks = {stage_text("downloading", seed=f"J{i}") for i in range(60)}
+        assert len(picks) >= 5                                                            # but varied
+        for stage, pool in (("processing", pochi.PROCESSING), ("compressing", pochi.COMPRESSING),
+                            ("sending", pochi.SENDING)):
+            assert stage_text(stage, seed="X") in pool
+    with M.speaking("normal"):
+        assert stage_text("downloading", seed="JOB111") == normal.DOWNLOADING
+
+
+def test_progress_bar_is_hearts_for_pochi_and_plain_for_normal():
+    from vid_down.bot.status import progress_bar
+    with M.speaking("pochi"):
+        assert progress_bar(42) == "💗💗💗💗🤍🤍🤍🤍🤍🤍 42%"
+    with M.speaking("normal"):
+        assert progress_bar(42) == "▰▰▰▰▱▱▱▱▱▱ 42%"

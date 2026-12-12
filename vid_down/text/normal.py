@@ -97,6 +97,7 @@ PREF_MILESTONES = "🎉 Milestones"
 MILESTONE = "🎉 That was your {n}th download with Pochi."
 PREF_DELETE_LINK = "🧹 Delete my link"
 SETTING_SAVED = "Saved."
+PROGRESS_ON, PROGRESS_OFF = "▰", "▱"   # the progress bar
 PERSONA_BUTTON = "🎭 Talks like: {name}"
 
 # --- sharing to the linked channel ---------------------------------------------------------------

@@ -14,14 +14,13 @@ def test_queue_and_stages():
     assert queued_text(2, None) == "ur #2 in line, wait for Pochi ok? 🥺"
     assert queued_text(2, 170).startswith("#2 in line~ insta needs a lil break") and "around " in queued_text(2, 170)
     assert M.queued_exact(1) == "#1 in line~ exact cuts take a bit, pinky promise it's worth it ✂️"
-    assert stage_text("downloading") == "grabbing it rn hehe ✨"
-    assert stage_text("processing") == "making it all pretty for u nya~ 🎀"
-    assert stage_text("compressing") == "it's sooo big… squishing it smol for u (っ˘ω˘ς)"
-    assert stage_text("sending") == "here it comes~ fank me later 💖"
+    assert "grabbing it rn hehe ✨" in M.DOWNLOADING and stage_text("downloading") in M.DOWNLOADING
+    assert "making it all pretty for u nya~ 🎀" in M.PROCESSING and stage_text("processing") in M.PROCESSING
+    assert stage_text("compressing") in M.COMPRESSING and stage_text("sending") in M.SENDING
 
 
 def test_errors():
-    assert Unsupported().user_message == "hmm i can't grab that kind of link >_<"
+    assert Unsupported().user_message == "hmm i can't grab that kind of link… sowwy uwu"
     assert NotFound().user_message == "it's gone… deleted or private, sowwy (╥﹏╥)"
     assert TimedOut("x").user_message == "it took foreverrr so i gave up, try again later? 🥺"
     assert ToolFailed("t", "e").user_message == "i twied my best but it bwoke 💔 try again?"

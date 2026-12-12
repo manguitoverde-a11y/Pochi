@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import contextlib
 import logging
 import time
@@ -36,13 +37,19 @@ def queued_text(position: int, ig_wait_s: float | None) -> str:
 
 
 def progress_bar(pct: float, cells: int = 10) -> str:
+    """💗💗💗💗🤍🤍🤍🤍🤍🤍 42% for Pochi, ▰▰▰▰▱▱▱▱▱▱ 42% for Normal."""
     pct = max(0.0, min(100.0, pct))
     full = int(pct // (100 / cells))
-    return "▰" * full + "▱" * (cells - full) + f" {pct:.0f}%"
+    return M.PROGRESS_ON * full + M.PROGRESS_OFF * (cells - full) + f" {pct:.0f}%"
 
 
-def stage_text(stage: str) -> str:
-    return getattr(M, STAGES.get(stage, "WORKING"))
+def stage_text(stage: str, seed: str | None = None) -> str:
+    """A step's message. Pochi has a pool of lines per step: she picks one per job (the seed), so it
+    doesn't change every time the progress bar updates, but varies from job to job."""
+    text = getattr(M, STAGES.get(stage, "WORKING"))
+    if isinstance(text, tuple):
+        return random.Random(f"{seed}:{stage}").choice(text) if seed else random.choice(text)
+    return text
 
 
 @dataclass
@@ -128,12 +135,12 @@ class ChatStatusReporter:
     async def stage(self, job: Job, stage: str) -> None:
         self._set_action(job, stage)
         if job.status_message_id:
-            await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage))
+            await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage, seed=job.id))
 
     async def progress(self, job: Job, stage: str, pct: float) -> None:
         self._set_action(job, stage)
         if job.status_message_id:
-            await self.api.edit_text(job.chat_id, job.status_message_id, f"{stage_text(stage)}\n{progress_bar(pct)}")
+            await self.api.edit_text(job.chat_id, job.status_message_id, f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}")
 
     async def waiting(self, job: Job, text: str) -> None:
         """Back in line (Instagram is resting): show when it should come."""

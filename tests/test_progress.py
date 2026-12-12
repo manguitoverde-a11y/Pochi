@@ -2,7 +2,7 @@ import asyncio
 import pytest
 
 from fakes import FakeRunner, tool
-from vid_down.bot.status import ChatStatusReporter, progress_bar
+from vid_down.bot.status import ChatStatusReporter, progress_bar, stage_text
 from vid_down.core.models import Job
 from vid_down.core.progress import Throttle, parse_ffmpeg_progress, parse_ytdlp_progress
 from vid_down.engines import ytdlp
@@ -35,9 +35,9 @@ def test_throttle_waits_and_skips_tiny_changes():
 
 
 def test_progress_bar():
-    assert progress_bar(0) == "▱▱▱▱▱▱▱▱▱▱ 0%"
-    assert progress_bar(42.3) == "▰▰▰▰▱▱▱▱▱▱ 42%"
-    assert progress_bar(100) == "▰▰▰▰▰▰▰▰▰▰ 100%"
+    assert progress_bar(0) == "🤍" * 10 + " 0%"
+    assert progress_bar(42.3) == "💗" * 4 + "🤍" * 6 + " 42%"
+    assert progress_bar(100) == "💗" * 10 + " 100%"
 
 
 class Api:
@@ -58,7 +58,7 @@ async def test_status_shows_the_bar_under_the_stage():
     j = Job(id="P", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
     await r.progress(j, "downloading", 42)
     await r.stop(j)
-    assert api.edits == ["grabbing it rn hehe ✨\n▰▰▰▰▱▱▱▱▱▱ 42%"]
+    assert api.edits == [stage_text("downloading", seed=j.id) + "\n💗💗💗💗🤍🤍🤍🤍🤍🤍 42%"]
 
 
 @pytest.mark.anyio

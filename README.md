@@ -1,6 +1,6 @@
 # Pochi 💕
 
-> *kyaa~ i'm pochi! send me a link and i'll fetch the video or photos for u ✨*
+> *kyaa~ i'm pochi! send me a link and i'll grab the video or photos for u ✨*
 
 Pochi is a private Telegram bot that grabs videos, photos and sounds from social media and sends them straight back into the chat, ready to watch, save or forward. She lives on a Raspberry Pi 5 and talks like a soft anime e-girl (unless you'd rather she didn't).
 
@@ -42,11 +42,11 @@ Every platform has its own emoji and layout, kept in one easy-to-edit list. Site
 
 ## 📏 Smart about big videos
 
-Telegram bots can only send 50 MB. Pochi first looks for a smaller quality that fits, and only compresses the video as a last resort. While she works, a little progress bar keeps you posted:
+Telegram bots can only send 50 MB. Pochi first looks for a smaller quality that fits, and only compresses the video as a last resort. While she works, a little progress bar keeps you posted, with a different line from her each time:
 
 ```
 grabbing it rn hehe ✨
-▰▰▰▰▱▱▱▱▱▱ 42%
+💗💗💗💗🤍🤍🤍🤍🤍🤍 42%
 ```
 
 Pochi's status at the top of the chat changes with what she's doing: *typing…* while she checks a link, *recording video…* while downloading, *recording a video message…* during lives, *recording voice…* for `/audio`, and *choosing a sticker…* while she squishes a big video.
