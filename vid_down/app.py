@@ -196,7 +196,7 @@ async def amain() -> None:
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
-                   pairer=Pairer())
+                   pairer=Pairer(), live_stops=pipeline.live_stops)
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True

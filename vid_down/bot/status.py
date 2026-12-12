@@ -36,6 +36,9 @@ def queued_text(position: int, ig_wait_s: float | None) -> str:
     return M.queue_message(position, ig_wait_s, time.time())
 
 
+STOP_BUTTON = "⏹ Stop and send"   # plain for everyone, like the settings menu
+
+
 def progress_bar(pct: float, cells: int = 10) -> str:
     """💗💗💗💗🤍🤍🤍🤍🤍🤍 42% for Pochi, ▰▰▰▰▱▱▱▱▱▱ 42% for Normal, ████░░░░░░ 42% for Pochi-Bot, 🛸🛸🛸🛸🌑🌑🌑🌑🌑🌑 42% for Alien Pochi."""
     pct = max(0.0, min(100.0, pct))
@@ -132,15 +135,22 @@ class ChatStatusReporter:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
 
+    @staticmethod
+    def _buttons(job: Job, stage: str) -> dict:
+        """While recording a live: the ⏹ Stop and send button (every edit has to carry it, or it disappears)."""
+        return {"buttons": [[(STOP_BUTTON, f"livestop:{job.id}")]]} if stage == "recording" else {}
+
     async def stage(self, job: Job, stage: str) -> None:
         self._set_action(job, stage)
         if job.status_message_id:
-            await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage, seed=job.id))
+            await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage, seed=job.id),
+                                     **self._buttons(job, stage))
 
     async def progress(self, job: Job, stage: str, pct: float) -> None:
         self._set_action(job, stage)
         if job.status_message_id:
-            await self.api.edit_text(job.chat_id, job.status_message_id, f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}")
+            await self.api.edit_text(job.chat_id, job.status_message_id,
+                                     f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}", **self._buttons(job, stage))
 
     async def waiting(self, job: Job, text: str) -> None:
         """Back in line (Instagram is resting): show when it should come."""

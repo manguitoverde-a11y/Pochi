@@ -650,7 +650,8 @@ HELP = (
     "stories), X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more of your planet's sites.\n"
     "/audio + a link — only the sound, as an MP3\n"
     "/live + a stream link — we record up to 2:00 of a live stream\n"
-    "   For less, add a time: /live link 1:00\n\n"
+    "   For less, add a time: /live link 1:00\n"
+    "   Done early? Tap ⏹ Stop and send (or /livestop)\n\n"
     "✂️ The editing lab (videos up to 20 MB)\n"
     "Put the command in the video's caption, reply to the video with it, or forward the video with the command as your comment:\n"
     "• /trim 0:10-0:45 — cut a part (fast)\n"
@@ -684,3 +685,8 @@ SHARE_BUTTON = "📢 Share to {channel}"
 SHARED_BUTTON = "✅ Shared to {channel}"
 
 SHORT_SITE: dict[str, str] = {}   # full site names
+
+# --- ⏹ Stop and send / /livestop -------------------------------------------------------
+STOPPING = "⏹ As you wish. Beaming down what we recorded so far."
+NO_RECORDING = "You are not recording anything right now, Human."
+STOPPED_EMPTY = "Stopped before we captured anything. Nothing to beam down."

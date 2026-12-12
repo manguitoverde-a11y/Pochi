@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import time
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
 from ..core.models import Job, new_job_id
 from ..text import messages as M
 from ..text.urls import extract_urls
+from .access import is_admin
 from .autodelete import keep, tidy
 from .parsing import command_name, parse_live
 from .state import AppState
@@ -33,6 +34,23 @@ async def live(message: Message, app: AppState, command: CommandObject) -> None:
     await app.queue.enqueue(job)
     keep()   # the status message and the link stay until the download is done
     await app.db.user_seen(job.user_id, time.time(), request=True)
+
+
+@router.message(Command("livestop"))
+async def livestop(message: Message, app: AppState) -> None:
+    """End your /live recording now and get what was recorded so far."""
+    uid = message.from_user.id
+    stopped = app.live_stops is not None and app.live_stops.stop_for(uid, boss=is_admin(uid, app.settings))
+    await message.reply(M.STOPPING if stopped else M.NO_RECORDING)
+
+
+@router.callback_query(F.data.startswith("livestop:"))
+async def livestop_button(cb: CallbackQuery, app: AppState) -> None:
+    """⏹ Stop and send, under a recording."""
+    uid = cb.from_user.id
+    job_id = cb.data.split(":", 1)[1]
+    stopped = app.live_stops is not None and app.live_stops.stop(job_id, by=uid, boss=is_admin(uid, app.settings))
+    await cb.answer(M.STOPPING if stopped else M.NO_RECORDING)
 
 
 @router.message()   # must stay last: it answers everything

@@ -20,7 +20,7 @@ def test_boss_menu_is_the_user_menu_plus_boss_commands():
     boss = [c for c, _ in ADMIN_COMMANDS]
     assert boss[:len(users)] == users
     assert set(boss) - set(users) == {"users", "adduser", "removeuser", "channel", "cookies", "update", "perf", "report", "backup", "label"}
-    assert set(users) == {"start", "help", "settings", "info", "status", "audio", "live", "trim", "convert"}
+    assert set(users) == {"start", "help", "settings", "info", "status", "audio", "live", "livestop", "trim", "convert"}
 
 
 def test_every_menu_command_exists():

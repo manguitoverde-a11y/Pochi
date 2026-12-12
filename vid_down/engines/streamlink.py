@@ -1,7 +1,11 @@
 """/live: record a few minutes of a live stream (Twitch, YouTube live, Kick, ...) with streamlink."""
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
+import math
+import time
 from dataclasses import dataclass
 import logging
 import re
@@ -72,7 +76,9 @@ def _raise_for(text: str) -> None:
         raise InvalidInput(M.NOT_LIVE)
 
 
-async def record_live(runner, url: str, workdir: Path, seconds: int) -> LiveRecording:
+async def record_live(runner, url: str, workdir: Path, seconds: int,
+                      stop: asyncio.Event | None = None) -> LiveRecording:
+    """stop: set it to end the recording early (⏹ Stop and send) and keep what was recorded."""
     exe = resolve_binary("streamlink")
     listing = await runner.run([exe, "--json", url], timeout=60, stage="downloading", cwd=workdir)
     try:
@@ -86,27 +92,41 @@ async def record_live(runner, url: str, workdir: Path, seconds: int) -> LiveReco
     log.info("Live stream qualities: %s -> recording %s", ", ".join(data.get("streams") or {}) or "?", quality)
     out = workdir / "live.ts"
     meta = data.get("metadata") or {}
-    if is_continuous((data.get("streams") or {}).keys()):
-        # streamlink won't stop by itself: stop it ourselves and keep what it recorded
-        limit = seconds + CONTINUOUS_STARTUP_S
-        try:
-            r = await runner.run(live_argv(exe, url, out, seconds, quality), timeout=limit, stage="downloading",
-                                 cwd=workdir)
-        except TimedOut:
-            if not out.exists() or out.stat().st_size == 0:
-                raise
-            log.info("Stopped the continuous stream after %d s", limit)
-            return LiveRecording(out, meta.get("author") or None, meta.get("title") or None, limit)
-    else:
-        r = await runner.run(live_argv(exe, url, out, seconds, quality),
-                             timeout=seconds + STARTUP_S, stage="downloading", cwd=workdir)
+    continuous = is_continuous((data.get("streams") or {}).keys())
+    limit = seconds + (CONTINUOUS_STARTUP_S if continuous else STARTUP_S)
+
+    def kept(max_seconds: float) -> LiveRecording:
+        if not out.exists() or out.stat().st_size == 0:
+            raise InvalidInput(M.STOPPED_EMPTY)
+        return LiveRecording(out, meta.get("author") or None, meta.get("title") or None, max_seconds)
+
+    t0 = time.monotonic()
+    task = asyncio.ensure_future(runner.run(live_argv(exe, url, out, seconds, quality), timeout=limit,
+                                            stage="downloading", cwd=workdir))
+    if stop is not None:
+        stopper = asyncio.ensure_future(stop.wait())
+        await asyncio.wait({task, stopper}, return_when=asyncio.FIRST_COMPLETED)
+        stopper.cancel()
+        if stop.is_set() and not task.done():   # ⏹ Stop and send: end it now and keep what's there
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+            log.info("Recording stopped by the person after %.0f s", time.monotonic() - t0)
+            return kept(math.ceil(time.monotonic() - t0) + 2)
+    try:
+        r = await task
+    except TimedOut:
+        if not continuous or not out.exists() or out.stat().st_size == 0:
+            raise
+        log.info("Stopped the continuous stream after %d s", limit)   # streamlink won't stop it by itself
+        return kept(limit)
     _raise_for((r.stderr or "") + (r.stdout or ""))
     if r.returncode != 0:
         raise ToolFailed("streamlink", r.tail())
     if not out.exists() or out.stat().st_size == 0:
         raise InvalidInput(M.NOT_LIVE)
     return LiveRecording(out, meta.get("author") or None, meta.get("title") or None,
-                         seconds + (CONTINUOUS_STARTUP_S if is_continuous((data.get("streams") or {}).keys()) else 0))
+                         seconds + (CONTINUOUS_STARTUP_S if continuous else 0))
 
 
 def _name_in_link(url: str) -> str | None:

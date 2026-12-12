@@ -60,7 +60,8 @@ HELP = (
     "X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more sites.\n"
     "/audio + a link — just the sound, as an MP3\n"
     "/live + a stream link — record up to 2:00 of a live stream\n"
-    "   Want less? Add a time: /live link 1:00\n\n"
+    "   Want less? Add a time: /live link 1:00\n"
+    "   Done early? Tap ⏹ Stop and send (or send /livestop)\n\n"
     "✂️ Editing videos (up to 20 MB)\n"
     "Put the command in the video's caption, reply to the video with it, or forward the video with the command as your comment:\n"
     "• /trim 0:10-0:45 — cut a part (fast)\n"
@@ -101,3 +102,8 @@ SHARE_FAILED = "Couldn't post to the channel. The admin should check the bot's a
 SHARE_NO_CHANNEL = "📢 No channel is linked right now."
 
 SHORT_SITE: dict[str, str] = {}   # Normal uses full site names
+
+# --- ⏹ Stop and send / /livestop -------------------------------------------------------
+STOPPING = "⏹ Stopping. Sending what was recorded so far."
+NO_RECORDING = "You're not recording anything right now."
+STOPPED_EMPTY = "Stopped before anything was recorded."

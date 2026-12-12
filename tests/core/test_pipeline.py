@@ -269,7 +269,7 @@ async def test_live_gets_its_recording_time_plus_extra(env, monkeypatch):
     deps, src, tmp = env
     deps.settings = dataclasses.replace(deps.settings, timeout_job_s=0.3, timeout_live_extra_s=0.5)
 
-    async def slow_record(runner, url, workdir, seconds):
+    async def slow_record(runner, url, workdir, seconds, stop=None):
         await asyncio.sleep(0.6)                       # longer than the 0.3 s base limit
         raise pl.InvalidInput("not live")
     monkeypatch.setattr(pl, "record_live", slow_record)
@@ -633,7 +633,7 @@ async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
     roomy(deps)
     seen = {}
 
-    async def fake_record(runner, url, workdir, seconds):
+    async def fake_record(runner, url, workdir, seconds, stop=None):
         seen.update(url=url, seconds=seconds)
         out = workdir / "live.ts"
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
@@ -654,7 +654,7 @@ async def test_offline_channel_says_not_live(env, monkeypatch):
     from vid_down.core.errors import InvalidInput
     deps, src, tmp = env
 
-    async def offline(runner, url, workdir, seconds):
+    async def offline(runner, url, workdir, seconds, stop=None):
         raise InvalidInput(M.NOT_LIVE)
     monkeypatch.setattr(pl, "record_live", offline)
     await run(deps, live_job())

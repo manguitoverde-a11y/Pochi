@@ -649,7 +649,8 @@ HELP = (
     "stories), X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more.\n"
     "/audio + link — AUDIO_ONLY: extract the sound as MP3\n"
     "/live + stream link — RECORD_MODE: capture up to 2:00 of a live stream\n"
-    "   SHORTER_CAPTURE: add a time, e.g. /live link 1:00\n\n"
+    "   SHORTER_CAPTURE: add a time, e.g. /live link 1:00\n"
+    "   EARLY_HALT: tap ⏹ Stop and send (or /livestop)\n\n"
     "✂️ EDIT_MODULE (videos up to 20 MB)\n"
     "Place the command in the video's caption, reply to the video with it, or forward the video with the command as your comment:\n"
     "• /trim 0:10-0:45 — CUT_FAST: slice a segment\n"
@@ -682,3 +683,8 @@ SHARE_BUTTON = "📢 Share to {channel}"
 SHARED_BUTTON = "✅ Shared to {channel}"
 
 SHORT_SITE: dict[str, str] = {}   # full site names
+
+# --- ⏹ Stop and send / /livestop -------------------------------------------------------
+STOPPING = "⏹ HALT_ACK: Terminating capture. Transmitting recorded data."
+NO_RECORDING = "NULL_SESSION: No active recording for this user."
+STOPPED_EMPTY = "CAPTURE_EMPTY: Stopped before any data was recorded."

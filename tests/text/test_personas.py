@@ -281,3 +281,15 @@ def test_help_explains_forwarding_and_the_tidy_chat(persona):
     with M.speaking(persona):
         text = M.help_text(is_admin=False).lower()
     assert "forward" in text and "minute" in text
+
+
+@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+def test_help_explains_stopping_a_live_early(persona):
+    with M.speaking(persona):
+        text = M.help_text(is_admin=False)
+    assert "/livestop" in text and "Stop and send" in text
+
+
+def test_livestop_is_in_the_command_menu():
+    from vid_down.bot import identity
+    assert "livestop" in [c for c, _ in identity.USER_COMMANDS]

@@ -510,7 +510,8 @@ HELP = (
     "youtube, facebook, twitch clips, 4chan and lots more ✨\n"
     "/audio + a link — just the sound, as an mp3 🎧\n"
     "/live + a stream link — i'll record up to 2:00 of it 🔴\n"
-    "   want less? add a time: /live link 1:00\n\n"
+    "   want less? add a time: /live link 1:00\n"
+    "   done early? tap ⏹ Stop and send (or /livestop)\n\n"
     "✂️ editing videos (up to 20 MB)\n"
     "put the command in the video's caption, reply to the video with it, or forward the video with the command as ur comment:\n"
     "• /trim 0:10-0:45 — cut a part (fast)\n"
@@ -640,3 +641,8 @@ SHARE_NO_CHANNEL = (
 
 # Short site names for the persona lines ("Insta's a huge baka!")
 SHORT_SITE = {"instagram": "Insta"}
+
+# --- ⏹ Stop and send / /livestop -------------------------------------------------------
+STOPPING = "⏹ okii stopping~ sending what i got so far 💕"
+NO_RECORDING = "ur not recording anything rn uwu"
+STOPPED_EMPTY = "stopped before i caught anything… sowwy (╥﹏╥)"

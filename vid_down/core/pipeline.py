@@ -22,6 +22,7 @@ from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
 from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, UserFacingError,
                      bug_message, display)
+from .livestop import LiveStops
 from .models import FetchResult, Job, JobContext, MediaItem
 from .netguard import ensure_public, system_resolve
 from .metrics import BROKEN_AFTER, StageTimer, looks_broken
@@ -86,6 +87,7 @@ IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
 class Pipeline:
     def __init__(self, deps: Deps):
         self.d = deps
+        self.live_stops = LiveStops()   # recordings that ⏹ Stop and send / /livestop can end early
         # Two lanes (a live recording doesn't hold up normal links), but the heavy ffmpeg step
         # (re-packing, squishing, MP3) only ever runs once at a time so the Pi isn't overloaded.
         self.heavy = asyncio.Lock()
@@ -333,10 +335,12 @@ class Pipeline:
                 if ctx.progress is not None:
                     await ctx.progress(min(99.0, (time.monotonic() - t0) / seconds * 100))
         ticker = asyncio.create_task(tick())
+        stop = self.live_stops.start(job.id, job.user_id)   # ⏹ Stop and send / /livestop
         try:
-            rec = await record_live(ctx.runner, url, ctx.workdir, seconds)
+            rec = await record_live(ctx.runner, url, ctx.workdir, seconds, stop=stop)
         finally:
             ticker.cancel()
+            self.live_stops.done(job.id)
         src = rec.path
         log.info("Recorded %.0f s of a live stream (%s)", time.monotonic() - t0, _mb([src]))
         await report("processing")

@@ -140,9 +140,10 @@ class AiogramApi:
             raise translate(e) from None
         return msg.message_id
 
-    async def edit_text(self, chat_id: int, message_id: int, text: str) -> None:
+    async def edit_text(self, chat_id: int, message_id: int, text: str, buttons=None) -> None:
         try:
-            await self.bot.edit_message_text(text=text, chat_id=chat_id, message_id=message_id)
+            await self.bot.edit_message_text(text=text, chat_id=chat_id, message_id=message_id,
+                                             reply_markup=keyboard(buttons))
         except TelegramBadRequest as e:
             if "not modified" in str(e).lower():
                 return
