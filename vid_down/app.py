@@ -132,10 +132,19 @@ async def amain() -> None:
         log.warning("RAM scratch %s exists but is not writable by this user; using %s. "
                     "Fix the uid/gid in the fstab line and remount.", settings.ram_scratch, settings.overflow_dir)
     scratch.wipe_leftovers()
-    for job in await queue.recover():
+    recovery = await queue.recover()
+    for job in recovery.failed:
         with contextlib.suppress(Exception):
             with M.speaking(await deps.prefs.persona(job.user_id)):
                 await status.failed(job, M.INTERRUPTED)
+    for job in recovery.resumed:   # tell them their link wasn't forgotten
+        with contextlib.suppress(Exception):
+            with M.speaking(await deps.prefs.persona(job.user_id)):
+                if job.status_message_id:
+                    await api.edit_text(job.chat_id, job.status_message_id, M.RESUMED)
+    if recovery.resumed or recovery.failed:
+        log.info("After the restart: %d job(s) picked back up, %d given up", len(recovery.resumed),
+                 len(recovery.failed))
     for site in COOKIE_SITES:
         if not settings.cookie_path(site).exists():
             with contextlib.suppress(Exception):

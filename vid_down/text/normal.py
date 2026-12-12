@@ -26,6 +26,7 @@ SITE_PAUSED = "{site} downloads are paused. The admin has been told."
 PRIVATE_NETWORK = "⚠️ Links to private or local networks aren't allowed."
 BUG = "Something went wrong on my side (job {job_id})."
 TELEGRAM_REFUSED = "Telegram wouldn't accept this file."
+RESUMED = "🔄 Pochi restarted. Picking your link back up."
 INTERRUPTED = "This download was interrupted twice. Send the link again."
 
 # --- /trim and /convert ----------------------------------------------------------------------------

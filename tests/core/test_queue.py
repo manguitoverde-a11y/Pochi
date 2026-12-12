@@ -44,11 +44,22 @@ async def test_skips_not_ready(q):
 async def test_recover_once_then_fail(q):
     await q.enqueue(job(1))
     await q.claim_next(always)
-    assert await q.recover() == []
-    assert (await q.claim_next(always)).attempts == 2
-    failed = await q.recover()
-    assert [j.id for j in failed] == ["J1"]
+    r = await q.recover()
+    assert r.failed == [] and [j.id for j in r.resumed] == ["J1"]
+    await q.claim_next(always)
+    r = await q.recover()
+    assert [j.id for j in r.failed] == ["J1"] and r.resumed == []
     assert await q.counts() == (0, 0)
+
+
+async def test_instagram_rests_do_not_count_as_interruptions(q):
+    await q.enqueue(job(1))
+    for _ in range(3):                      # Instagram asked for a rest three times
+        await q.claim_next(always)
+        await q.requeue("J1")
+    await q.claim_next(always)              # then the power went out once
+    r = await q.recover()
+    assert r.failed == [] and [j.id for j in r.resumed] == ["J1"]
 
 
 async def test_finish_removes_from_counts(q):

@@ -47,6 +47,9 @@ def _add_missing_columns(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
     if "name" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN name TEXT")
+    jobs = {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
+    if "interruptions" not in jobs:   # restarts/power cuts, counted apart from Instagram's rests
+        conn.execute("ALTER TABLE jobs ADD COLUMN interruptions INTEGER DEFAULT 0")
 
 
 def _forget_links(conn: sqlite3.Connection) -> None:

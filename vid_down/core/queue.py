@@ -1,6 +1,8 @@
 """SQLite-backed FIFO job queue with skip-ahead for jobs that must wait."""
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 import asyncio
 import json
 import time
@@ -14,6 +16,15 @@ def _row_to_job(r) -> Job:
     return Job(id=r["id"], user_id=r["user_id"], chat_id=r["chat_id"], message_id=r["message_id"],
                kind=r["kind"], payload=json.loads(r["payload"]), site=r["site"], status=r["status"],
                attempts=r["attempts"], status_message_id=r["status_message_id"], created_at=r["created_at"])
+
+
+MAX_INTERRUPTIONS = 2
+
+
+@dataclass
+class Recovery:
+    resumed: list = field(default_factory=list)   # back in line, starting over
+    failed: list = field(default_factory=list)    # interrupted twice: given up
 
 
 class JobQueue:
@@ -65,18 +76,23 @@ class JobQueue:
     async def set_status_message(self, job_id: str, message_id: int) -> None:
         await self.db.execute("UPDATE jobs SET status_message_id=? WHERE id=?", (message_id, job_id))
 
-    async def recover(self) -> list[Job]:
+    async def recover(self) -> "Recovery":
+        """After a restart or power cut: jobs that were running go back in line to start over, unless
+        this is their second interruption (then they fail, so a link that crashes the bot can't loop)."""
         rows = await self.db.fetchall("SELECT * FROM jobs WHERE status='running'")
-        failed = []
+        out = Recovery()
         for r in rows:
             job = _row_to_job(r)
-            if job.attempts >= 2:
+            times = (r["interruptions"] or 0) + 1
+            if times >= MAX_INTERRUPTIONS:
                 await self.finish(job.id, ok=False, error="interrupted twice")
                 job.status = "failed"
-                failed.append(job)
+                out.failed.append(job)
             else:
-                await self.db.execute("UPDATE jobs SET status='queued' WHERE id=?", (job.id,))
-        return failed
+                await self.db.execute("UPDATE jobs SET status='queued', interruptions=? WHERE id=?", (times, job.id))
+                job.status = "queued"
+                out.resumed.append(job)
+        return out
 
     async def pending_for_message(self, chat_id: int, message_id: int, exclude: str) -> int:
         """Other queued/running jobs that came from the same Telegram message (several links in one)."""

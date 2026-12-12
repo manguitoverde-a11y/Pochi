@@ -29,6 +29,7 @@ SITE_PAUSED = "{site} bwoke… i told the boss 🥺"
 PRIVATE_NETWORK = "h-hey! no private network links!! (￣^￣)"
 BUG = "uwaa pochi tripped and fell 💫 (job {job_id})"
 TELEGRAM_REFUSED = "telegram didn't like that file… sowwy 💔"
+RESUMED = "pochi had a lil nap 😴 picking ur link back up~"
 INTERRUPTED = "that one got interrupted twice >_< send it again pwease?"
 
 # --- /trim and /convert ----------------------------------------------------------------------------

@@ -101,3 +101,9 @@ def test_queue_message_short_and_long_instagram_waits(persona):
         assert M.queue_message(3, None, now) == M.QUEUED.format(pos=3)
         assert M.queue_message(2, 600, now) == M.QUEUED_IG_AT.format(pos=2, time="13:10")   # always a clock time
         assert M.queue_message(2, 90 * 60, now) == M.QUEUED_IG_AT.format(pos=2, time="14:30")
+
+
+def test_resumed_message_in_both_personalities():
+    for persona in ("pochi", "normal"):
+        with M.speaking(persona):
+            assert M.RESUMED and "{" not in M.RESUMED

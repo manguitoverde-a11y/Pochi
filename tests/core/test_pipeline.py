@@ -312,7 +312,7 @@ async def test_shutdown_mid_job_leaves_it_for_recovery(env):
     with pytest.raises(asyncio.CancelledError):
         await task
     assert await deps.queue.counts() == (0, 1)      # still "running", not failed
-    assert await deps.queue.recover() == []
+    assert (await deps.queue.recover()).failed == []
     assert await deps.queue.counts() == (1, 0)      # back in the queue for one more try
     assert job_dirs(tmp) == []
 
