@@ -16,7 +16,8 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_settings, routes_users
 from .bot.prefs import Prefs
 from .bot.sharing import Sharing
-from .bot.middleware import AccessMiddleware, PersonaMiddleware
+from .bot.autodelete import Cleaner
+from .bot.middleware import AccessMiddleware, CleanupMiddleware, PersonaMiddleware, SentMessages
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
@@ -88,7 +89,7 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
 
 
 async def nightly_tools(settings: Settings, db: Database, queue, runner, notifier: AdminNotifier,
-                        stop: asyncio.Event) -> None:
+                        stop: asyncio.Event, cleaner: Cleaner | None = None) -> None:
     """4:30-6:00 every night, while nothing is downloading: refresh yt-dlp, gallery-dl and streamlink.
     No restart needed - each download starts them fresh. The boss hears only when something changed."""
     while not stop.is_set():
@@ -102,7 +103,9 @@ async def nightly_tools(settings: Settings, db: Database, queue, runner, notifie
             updated = await update_tools(runner, Path(sys.executable))
             if updated:
                 log.info("Download tools updated: %s", ", ".join(updated))
-                await notifier.admin("🔧 Updated overnight: " + " · ".join(updated))
+                mid = await notifier.admin("🔧 Updated overnight: " + " · ".join(updated))
+                if cleaner is not None:   # update notices are tidied away like everything else
+                    await cleaner.later(settings.admin_id, mid)
         except Exception:
             log.exception("nightly tool update failed")
 
@@ -143,7 +146,9 @@ async def amain() -> None:
     queue = JobQueue(db)
     source_router = default_router()
     scratch = Scratch(settings.ram_scratch, settings.overflow_dir, settings.ram_margin_bytes)
-    status = ChatStatusReporter(api)
+    cleaner = Cleaner(db, api, settings.cleanup_after_s)   # commands, replies, failures and update notices vanish
+    bot.session.middleware(SentMessages())
+    status = ChatStatusReporter(api, cleaner=cleaner)
     notifier = AdminNotifier(api, settings.admin_id)
     deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),
                 ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
@@ -180,7 +185,9 @@ async def amain() -> None:
     dp = Dispatcher()
     access = AccessList(settings, db)
     await access.load()
-    dp.message.outer_middleware(AccessMiddleware(access))
+    dp.message.outer_middleware(AccessMiddleware(access, cleaner))
+    dp.message.middleware(CleanupMiddleware(cleaner))
+    dp.callback_query.middleware(CleanupMiddleware(cleaner))
     dp.message.middleware(PersonaMiddleware(deps.prefs))          # reply in each person's personality
     dp.callback_query.middleware(PersonaMiddleware(deps.prefs))
     dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_settings.router,
@@ -216,13 +223,14 @@ async def amain() -> None:
             set_custom_label(key.removeprefix("label:"), emoji, name)
         if restored:
             with contextlib.suppress(Exception):
-                await api.send_text(settings.admin_id, f"✅ Backup restored! The data it replaced is saved on "
-                                                       f"the Pi as {restored.name}, just in case.")
+                await cleaner.later(settings.admin_id, await api.send_text(
+                    settings.admin_id, f"✅ Backup restored! The data it replaced is saved on the Pi as "
+                                       f"{restored.name}, just in case."))
         notice = await db.kv_get("restart_notice")
         if notice:
             await db.kv_set("restart_notice", "")
             with contextlib.suppress(Exception):
-                await api.send_text(int(notice), "✅ Back online with the new version.")
+                await cleaner.later(int(notice), await api.send_text(int(notice), "✅ Back online with the new version."))
     except Exception:
         log.exception("Could not reach Telegram at startup (will keep retrying)")
     stop = asyncio.Event()
@@ -231,16 +239,17 @@ async def amain() -> None:
     etas = asyncio.create_task(pipeline.eta_loop(stop), name="instagram-eta")
     maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
     report = asyncio.create_task(weekly(settings, db, notifier, api, stop), name="weekly")
-    tools = asyncio.create_task(nightly_tools(settings, db, queue, deps.runner, notifier, stop), name="tools")
+    tools = asyncio.create_task(nightly_tools(settings, db, queue, deps.runner, notifier, stop, cleaner), name="tools")
+    tidier = asyncio.create_task(cleaner.loop(stop), name="cleanup")
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
     finally:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        for t in (worker, live_worker, etas, maint, report, tools):
+        for t in (worker, live_worker, etas, maint, report, tools, tidier):
             t.cancel()
-        await asyncio.gather(worker, live_worker, etas, maint, report, tools, return_exceptions=True)
+        await asyncio.gather(worker, live_worker, etas, maint, report, tools, tidier, return_exceptions=True)
         await db.close()
         await bot.session.close()
 

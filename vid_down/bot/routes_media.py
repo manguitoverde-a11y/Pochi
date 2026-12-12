@@ -12,6 +12,7 @@ from ..processors.trim import parse_trim
 from ..text.urls import extract_urls
 from .parsing import audio_source, media_target_error, parse_media_command
 from .routes_links import enqueue_links
+from .autodelete import keep
 from .state import AppState
 from .status import queued_text
 
@@ -80,4 +81,5 @@ async def media_command(message: Message, app: AppState) -> None:
     status = await message.reply(M.queued_exact(pos) if payload.get("exact") else queued_text(pos, None))
     job.status_message_id = status.message_id
     await app.queue.enqueue(job)
+    keep()   # the status message and the video stay until the job is done
     await app.db.user_seen(job.user_id, time.time(), request=True)

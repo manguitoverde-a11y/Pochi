@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS allowed_users (user_id INTEGER PRIMARY KEY, name TEXT
   added_at REAL);
 CREATE TABLE IF NOT EXISTS user_prefs (user_id INTEGER, key TEXT, value TEXT, PRIMARY KEY (user_id, key));
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS cleanup (chat_id INTEGER, message_id INTEGER, due_at REAL, PRIMARY KEY (chat_id, message_id));
 CREATE TABLE IF NOT EXISTS shares (token TEXT PRIMARY KEY, user_id INTEGER, files TEXT, caption TEXT,
   created_at REAL, shared INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS v1_users (user_id INTEGER PRIMARY KEY, first_seen REAL, last_seen REAL,
@@ -299,6 +300,21 @@ class Database:
             await self.execute("DELETE FROM kv WHERE key=?", (key,))
         else:
             await self.execute("INSERT OR REPLACE INTO kv VALUES (?,?)", (key, value))
+
+    # messages to delete later (commands, their replies, failed downloads, update notices)
+    async def cleanup_add(self, chat_id: int, message_ids: list[int], due_at: float) -> None:
+        for mid in message_ids:
+            await self.execute("INSERT OR REPLACE INTO cleanup VALUES (?,?,?)", (chat_id, mid, due_at))
+
+    async def cleanup_bump(self, chat_id: int, message_id: int, due_at: float) -> None:
+        await self.execute("UPDATE cleanup SET due_at=? WHERE chat_id=? AND message_id=?", (due_at, chat_id, message_id))
+
+    async def cleanup_due(self, now: float) -> list[tuple[int, int]]:
+        rows = await self.fetchall("SELECT chat_id, message_id FROM cleanup WHERE due_at<=?", (now,))
+        return [(r["chat_id"], r["message_id"]) for r in rows]
+
+    async def cleanup_remove(self, chat_id: int, message_id: int) -> None:
+        await self.execute("DELETE FROM cleanup WHERE chat_id=? AND message_id=?", (chat_id, message_id))
 
     # share-to-channel offers (Telegram file IDs only, never links)
     async def share_put(self, token: str, user_id: int, files: list[dict], caption: str, now: float) -> None:

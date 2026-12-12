@@ -21,9 +21,9 @@ from ..core.updater import self_update, update_reply
 from ..text.captions import set_custom_label
 from ..text import messages as M
 from .access import is_admin
-from .autodelete import delete_later
+from .autodelete import tidy
 from ..delivery.aiogram_api import keyboard
-from .info import INFO_TTL_S, find_people, format_info, people, people_buttons
+from .info import find_people, format_info, people, people_buttons
 from .parsing import parse_label, parse_media_command
 from .v1_import import MAX_BYTES as V1_MAX_BYTES, V1ImportError, import_summary, parse_v1_stats
 from .state import AppState
@@ -96,6 +96,7 @@ async def cookies_cmd(message: Message, app: AppState) -> None:
 
 @router.message(F.document, _is_cookie_doc)
 async def cookies_doc(message: Message, app: AppState) -> None:
+    tidy()
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
@@ -109,6 +110,7 @@ def _is_json_doc(m: Message) -> bool:
 @router.message(F.document, _is_json_doc)
 async def v1_stats_doc(message: Message, app: AppState) -> None:
     """The boss sends an old-bot stats.json: those numbers are added to that person's /info."""
+    tidy()
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
@@ -158,6 +160,7 @@ def _is_backup_doc(m: Message) -> bool:
 @router.message(F.document, _is_backup_doc)
 async def backup_doc(message: Message, app: AppState) -> None:
     """The boss sends a backup back: check it, then ask before restoring."""
+    tidy()
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
@@ -245,10 +248,9 @@ async def _everyone(app: AppState) -> list[tuple[int, str]]:
 
 
 async def _card(message: Message, app: AppState, uid: int, who: str | None = None, rows=None) -> None:
-    """Send a stats card and delete it after 30 s, like v1."""
+    """Send a stats card (tidied away like every command reply)."""
     text = format_info(await app.db.user_profile(uid), await app.db.stats_for(uid), is_admin(uid, app.settings), who)
-    reply = await message.answer(text, parse_mode="HTML", reply_markup=keyboard(rows) if rows else None)
-    delete_later(app.api, message.chat.id, reply.message_id, INFO_TTL_S)
+    await message.answer(text, parse_mode="HTML", reply_markup=keyboard(rows) if rows else None)
 
 
 @router.message(Command("info", "stats"))   # /stats: the old v1 name

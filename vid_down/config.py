@@ -43,6 +43,7 @@ class Settings:
     timeout_job_s: float = 300.0             # 5 minutes per job (queue time doesn't count)...
     timeout_compress_extra_s: float = 900.0  # ...+15 minutes once it starts squishing a big video
     timeout_live_extra_s: float = 600.0      # /live: the recording time + 10 minutes
+    cleanup_after_s: float = 60.0            # commands, replies, failed downloads and update notices vanish after this
     cookie_warn_days: int = 7
     cache_enabled: bool = True
 

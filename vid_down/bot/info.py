@@ -7,7 +7,6 @@ import unicodedata
 
 from ..core.errors import SITE_DISPLAY
 
-INFO_TTL_S = 30
 # v1 grouped "universal" and the NSFW sites as "Other"; edits (/trim, /convert) aren't a service.
 SKIP = {"local"}
 NAMES = {**SITE_DISPLAY, "twitter": "Twitter (X)", "twitch_clips": "Twitch", "generic": "Other", "erome": "Other"}

@@ -10,7 +10,7 @@ from aiogram.types import Message
 from ..core.models import Job, new_job_id
 from ..text import messages as M
 from ..text.urls import extract_urls
-from .autodelete import delete_later
+from .autodelete import keep, tidy
 from .parsing import command_name, parse_live
 from .state import AppState
 from .status import queued_text
@@ -31,6 +31,7 @@ async def live(message: Message, app: AppState, command: CommandObject) -> None:
     status = await message.reply(queued_text(queued + running + 1, None))
     job.status_message_id = status.message_id
     await app.queue.enqueue(job)
+    keep()   # the status message and the link stay until the download is done
     await app.db.user_seen(job.user_id, time.time(), request=True)
 
 
@@ -39,10 +40,10 @@ async def links(message: Message, app: AppState) -> None:
     text = message.text if message.text is not None else message.caption
     entities = (message.entities if message.text is not None else message.caption_entities) or []
     urls = extract_urls(text, [e.url for e in entities if e.type == "text_link" and e.url])
-    if not urls:   # a stray command or chat: nudge, then tidy up after 30 s
+    if not urls:   # a stray command or chat: nudge, then both are tidied away
         cmd = command_name(text)
-        nudge = await message.reply(M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK)
-        delete_later(app.api, message.chat.id, nudge.message_id)
+        tidy()
+        await message.reply(M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK)
         return
     await enqueue_links(message, app, urls)
 
@@ -61,4 +62,5 @@ async def enqueue_links(message: Message, app: AppState, urls: list[str], audio:
         status = await message.reply(queued_text(queued + running + 1, wait))
         job.status_message_id = status.message_id
         await app.queue.enqueue(job)
+        keep()
         await app.db.user_seen(job.user_id, time.time(), request=True)

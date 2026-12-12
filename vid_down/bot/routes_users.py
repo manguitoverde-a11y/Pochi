@@ -8,6 +8,7 @@ from aiogram.types import (KeyboardButton, KeyboardButtonRequestUsers, Message, 
 
 from ..text import messages as M
 from .access import is_admin
+from .autodelete import tidy
 from .state import AppState
 from .users import add_user, format_users, remove_user
 
@@ -30,6 +31,7 @@ def _name(first: str | None, last: str | None, username: str | None, user_id: in
 
 @router.message(F.contact)
 async def shared_contact(message: Message, app: AppState) -> None:
+    tidy()
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
@@ -55,6 +57,7 @@ async def removeuser(message: Message, app: AppState) -> None:
 
 @router.message(F.users_shared)
 async def picked(message: Message, app: AppState) -> None:
+    tidy()
     if not is_admin(message.from_user.id, app.settings):
         return
     shared = message.users_shared

@@ -98,8 +98,9 @@ class ChatStatusReporter:
     """Edits the job's status message through stages; deletes it on success; shows the error on failure.
     While a job runs it also keeps a chat action (rich presence) visible: recording → uploading video."""
 
-    def __init__(self, api, action_interval: float = ACTION_INTERVAL_S):
+    def __init__(self, api, action_interval: float = ACTION_INTERVAL_S, cleaner=None):
         self.api = api
+        self.cleaner = cleaner   # failed downloads are tidied away with their link
         self.interval = action_interval
         self._action: dict[str, str] = {}
         self._tasks: dict[str, asyncio.Task] = {}
@@ -159,13 +160,16 @@ class ChatStatusReporter:
         msg = f"{M.FAILED_PREFIX}{text}"
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, msg)
+            shown = job.status_message_id
         else:
-            await self.api.send_text(job.chat_id, msg, reply_to=job.message_id)
+            shown = await self.api.send_text(job.chat_id, msg, reply_to=job.message_id)
+        if self.cleaner is not None:
+            await self.cleaner.later(job.chat_id, shown, job.message_id)
 
 
 class AdminNotifier:
     def __init__(self, api, admin_id: int):
         self.api, self.admin_id = api, admin_id
 
-    async def admin(self, text: str) -> None:
-        await self.api.send_text(self.admin_id, text)
+    async def admin(self, text: str) -> int:
+        return await self.api.send_text(self.admin_id, text)
