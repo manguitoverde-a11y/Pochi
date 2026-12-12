@@ -838,3 +838,25 @@ async def test_milestone_messages_can_be_turned_off(env):
     j = link("https://y/2"); j.id = "FRND03"
     await run(deps, j)
     assert not getattr(deps.api, "texts", [])
+
+
+async def test_edit_command_message_is_deleted_after_delivery_too(env, monkeypatch):
+    """/convert, /trim, /audio: the message with the command goes away once the result arrives, like links."""
+    deps, src, tmp = env
+    import vid_down.core.pipeline as pl
+    deps.api = DeletingApi()
+
+    async def fake_download(file_id, dest):
+        dest.write_bytes(b"x")
+        return dest
+    deps.api.download_file = fake_download
+
+    async def fake_convert(ctx, path):
+        out = path.with_name("c.mp4"); out.write_bytes(b"y")
+        return MediaItem(out, "video")
+    monkeypatch.setattr(pl, "convert", fake_convert)
+    deps.prefs = PrefsStub(delete_link=True)
+    job = Job(id="CONV01", user_id=5, chat_id=5, message_id=7, kind="convert",
+              payload={"file_id": "F", "file_size": 10}, site="local")
+    await run(deps, job)
+    assert deps.api.deleted == [7]

@@ -14,7 +14,7 @@ LABELS = {"tiktok_music": "🎵 TikTok music", "delete_link": "🧹 Delete my li
 TITLE = "⚙️ Your settings"
 HINT = "Tap a switch to turn it on 🟢 or off ⚪."
 GUIDE = ("🎵 Music on TikTok photo posts\n"
-         "🧹 Delete your link after delivery\n"
+         "🧹 Delete your link or command after delivery\n"
          "🙈 Blur photos and videos until tapped\n"
          "🎉 A note at your 10th, 50th, 100th…\n"
          "🎭 How Pochi talks during downloads")

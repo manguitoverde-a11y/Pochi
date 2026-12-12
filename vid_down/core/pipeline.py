@@ -247,7 +247,7 @@ class Pipeline:
     async def _after_delivery(self, job: Job, files: list, caption: str, message_ids: list[int]) -> None:
         if self.d.sharing is not None:
             await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
-        if job.kind in ("link", "live") and await self._pref(job, "delete_link"):
+        if await self._pref(job, "delete_link"):   # the link, or the message with /trim, /convert or /audio
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
                 await self._safe(self.d.api.delete(job.chat_id, job.message_id))
 
