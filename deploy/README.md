@@ -69,6 +69,15 @@ The bot is called **Pochi**. Each person picks how she talks with the 🎭 butto
 
 ### Reading the console
 
+Watch it live, with colors and without journalctl's own date/host/program prefix on every line:
+
+```
+journalctl --user -u vid-down -f -o cat
+```
+
+To make that a short command, run this once: `echo "alias pochi-logs='journalctl --user -u vid-down -f -o cat'" >> ~/.bashrc`. From the next terminal on, typing `pochi-logs` shows the console.
+
+
 ```
 21:54:02  INFO           Pochi (vid-down v2) is online as @yourbot
 21:54:05  INFO   6V0HNZ  ==> New job: TikTok link from Ana

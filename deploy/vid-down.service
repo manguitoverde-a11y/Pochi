@@ -6,6 +6,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+SyslogIdentifier=pochi
 WorkingDirectory=%h/vid-down
 EnvironmentFile=%h/.config/vid-down/vid-down.env
 ExecStart=%h/vid-down/.venv/bin/python -m vid_down

@@ -72,3 +72,12 @@ def test_simple_layout_shows_file_and_line_only_for_problems():
     assert "[test_logging.py:12]" not in _simple("fine")
     line = _simple("oops", level=logging.WARNING, job="ABC123")
     assert line.endswith("oops   [test_logging.py:12]") and "WARN " in line
+
+
+def test_colors_when_watching_a_terminal_or_the_systemd_journal():
+    from vid_down.logging import use_color
+    assert use_color({}, isatty=True)
+    assert not use_color({}, isatty=False)
+    assert use_color({"JOURNAL_STREAM": "8:12345"}, isatty=False)        # running as a systemd service
+    assert use_color({"VID_DOWN_LOG_COLOR": "always"}, isatty=False)
+    assert not use_color({"VID_DOWN_LOG_COLOR": "never", "JOURNAL_STREAM": "8:1"}, isatty=True)

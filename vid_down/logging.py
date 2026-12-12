@@ -7,6 +7,7 @@ Two styles (VID_DOWN_LOG_STYLE):
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from contextvars import ContextVar
 from typing import Iterable
@@ -124,9 +125,20 @@ def make_formatter(color: bool = False, style: str = "detailed") -> logging.Form
     return DetailedFormatter(FORMAT, datefmt=DATEFMT)
 
 
+def use_color(env, isatty: bool) -> bool:
+    """Colors on a terminal, and also under systemd (it sets JOURNAL_STREAM), so `journalctl` shows them.
+    VID_DOWN_LOG_COLOR=always / never overrides."""
+    choice = (env.get("VID_DOWN_LOG_COLOR") or "auto").strip().lower()
+    if choice in ("always", "yes", "1"):
+        return True
+    if choice in ("never", "no", "0"):
+        return False
+    return isatty or bool(env.get("JOURNAL_STREAM"))
+
+
 def setup_logging(secrets: Iterable[str], level: str = "INFO", style: str = "simple") -> RedactingFilter:
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(make_formatter(color=sys.stdout.isatty(), style=style))
+    handler.setFormatter(make_formatter(color=use_color(os.environ, sys.stdout.isatty()), style=style))
     redactor = RedactingFilter(secrets)
     handler.addFilter(redactor)
     root = logging.getLogger()
