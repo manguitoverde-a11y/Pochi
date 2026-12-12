@@ -69,13 +69,18 @@ The bot is called **Pochi**. Each person picks how she talks with the 🎭 butto
 
 ### Reading the console
 
-Watch it live, with colors and without journalctl's own date/host/program prefix on every line:
+Many Raspberry Pi setups keep logs only in memory: they vanish on every reboot or power cut, and a normal user can't read them (`journalctl` says "No journal files were found"). Run this once to keep up to 100 MB of logs on the SD card and let your user read them:
 
 ```
-journalctl --user -u vid-down -f -o cat
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/pochi.conf
+sudo systemctl restart systemd-journald
+sudo usermod -aG systemd-journal $USER
+echo "alias pochi-logs='journalctl --user-unit vid-down -f -o cat -a'" >> ~/.bashrc
+sudo reboot
 ```
 
-To make that a short command, run this once: `echo "alias pochi-logs='journalctl --user -u vid-down -f -o cat'" >> ~/.bashrc`. From the next terminal on, typing `pochi-logs` shows the console.
+After the reboot, `pochi-logs` shows Pochi's console live and in color. `-o cat` drops journalctl's own date/host/program prefix (Pochi's lines already have the time), and `-a` is needed because colored lines would otherwise be hidden as "blob data".
 
 
 ```
