@@ -16,7 +16,7 @@ from . import normal, pochi
 PERSONAS = {"pochi": pochi, "normal": normal}
 DEFAULT = "pochi"
 ORDER = ("pochi", "normal")   # what the /settings button cycles through
-PERSONA_NAMES = {"pochi": "Pochi (anime girl)", "normal": "Normal"}
+PERSONA_NAMES = {"pochi": "Pochi 🌸", "normal": "Normal 💬"}
 
 persona_var: ContextVar[str] = ContextVar("persona", default=DEFAULT)
 

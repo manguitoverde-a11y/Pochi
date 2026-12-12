@@ -79,18 +79,25 @@ HELP_ADMIN = (
     "/channel — where the Share button posts\n"
     "/cookies — site logins · /update — get the newest version\n"
     "/perf — how each site is doing · /report — the week in numbers\n"
-    "/label — give a site its own caption"
+    "/label — give a site its own caption\n"
+    "/backup — a copy of the data (send it back to restore it)"
 )
 
 # --- /settings --------------------------------------------------------------------------------
-SETTINGS_TITLE = "⚙️ Your settings. Tap one to change it:"
-PREF_TIKTOK_MUSIC = "Send TikTok slideshow music"
-PREF_SPOILER = "Blur photos and videos until tapped (spoiler)"
-PREF_MILESTONES = "Milestone messages"
+SETTINGS_TITLE = "⚙️ Your settings"
+SETTINGS_HINT = "Tap a switch to turn it on 🟢 or off ⚪."
+SETTINGS_GUIDE = ("🎵 Music on TikTok photo posts\n"
+                  "🧹 Delete your link after delivery\n"
+                  "🙈 Blur photos and videos until tapped\n"
+                  "🎉 Milestone messages (10th, 50th, 100th… download)\n"
+                  "🎭 How the bot talks to you")
+PREF_TIKTOK_MUSIC = "🎵 TikTok music"
+PREF_SPOILER = "🙈 Spoiler blur"
+PREF_MILESTONES = "🎉 Milestones"
 MILESTONE = "🎉 That was your {n}th download with Pochi."
-PREF_DELETE_LINK = "Delete my link once it's delivered"
+PREF_DELETE_LINK = "🧹 Delete my link"
 SETTING_SAVED = "Saved."
-PERSONA_BUTTON = "🎭 Personality: {name}"
+PERSONA_BUTTON = "🎭 Talks like: {name}"
 
 # --- sharing to the linked channel ---------------------------------------------------------------
 SHARE_BUTTON = "📢 Share to {channel}"

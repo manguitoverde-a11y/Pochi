@@ -73,7 +73,7 @@ async def test_persona_pref_defaults_cycles_and_persists(db):
 def test_settings_view_has_a_personality_button():
     with M.speaking("normal"):
         _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": True}, persona="normal")
-    assert rows[-1] == [(M.PERSONA_BUTTON.format(name=M.PERSONA_NAMES["normal"]), "persona:next")]
+    assert rows[-1] == [("🎭 Talks like: Normal 💬", "persona:next")]
 
 
 @pytest.mark.parametrize("persona", ["pochi", "normal"])

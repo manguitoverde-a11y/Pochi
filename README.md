@@ -66,6 +66,8 @@ Each person picks how Pochi talks to them in `/settings`:
 
 ## ⚙️ Your settings, your way
 
+Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each one does:
+
 - 🎭 **Personality**: Pochi or Normal
 - 🙈 **Spoiler blur**: photos and videos stay blurred until tapped
 - 🎵 **TikTok slideshow music**: on or off
@@ -85,6 +87,8 @@ Each person picks how Pochi talks to them in `/settings`:
 
 ## 👑 For the boss
 
+- **Backups**: every Sunday Pochi sends the boss a copy of her data (`/backup` any time). Sending it back restores everything with one tap, and the replaced data is kept as a safety copy
+- **Fresh tools every night**: yt-dlp, gallery-dl and streamlink update themselves at 4:30 am, without a restart
 - **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back
 - **Easy invites**: add friends by sharing their contact, and Pochi greets them
 - **Cookies**: refresh site logins by sending the file
@@ -108,7 +112,7 @@ Each person picks how Pochi talks to them in `/settings`:
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
-- **Tests:** 514 automated tests
+- **Tests:** 618 automated tests, run on GitHub for every change (Python 3.11 and 3.13)
 
 ## 💕 Made by
 

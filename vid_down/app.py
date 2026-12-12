@@ -37,6 +37,7 @@ from .logging import setup_logging
 from .banner import cookie_line, ram_line, startup_lines
 from .text.captions import set_custom_label
 from .core.metrics import RETENTION_DAYS
+from .core.backup import apply_pending_restore, send_backup
 from .core.report import build_weekly, due_week_key
 from .core.updater import tools_due, update_tools
 from .guards.cookies import parse_cookie_file
@@ -106,7 +107,7 @@ async def nightly_tools(settings: Settings, db: Database, queue, runner, notifie
             log.exception("nightly tool update failed")
 
 
-async def weekly(settings: Settings, db: Database, notifier: AdminNotifier, stop: asyncio.Event) -> None:
+async def weekly(settings: Settings, db: Database, notifier: AdminNotifier, api, stop: asyncio.Event) -> None:
     """Sunday 8 pm: Pochi's week in numbers, to the boss (once per week, even across restarts)."""
     while not stop.is_set():
         with contextlib.suppress(asyncio.TimeoutError):
@@ -117,7 +118,8 @@ async def weekly(settings: Settings, db: Database, notifier: AdminNotifier, stop
             if key and await db.kv_get("weekly_sent") != key:
                 await db.kv_set("weekly_sent", key)
                 await notifier.admin(await build_weekly(settings, db, now))
-                log.info("Weekly report sent (%s)", key)
+                await send_backup(db, api, settings.admin_id, now)   # the weekly backup rides along
+                log.info("Weekly report and backup sent (%s)", key)
         except Exception:
             log.exception("weekly report failed")
 
@@ -131,6 +133,9 @@ async def amain() -> None:
     log.info("vid-down v2 starting")
     session = AiohttpSession(timeout=settings.timeout_send_s)  # regular cloud Bot API
     bot = Bot(settings.bot_token, session=session)
+    restored = apply_pending_restore(settings.db_path)   # a backup the boss chose to restore
+    if restored:
+        log.info("Backup restored; the replaced data is kept as %s", restored.name)
     db = await Database.open(settings.db_path)
     api = AiogramApi(bot)
     sessions = SessionState(db)
@@ -209,6 +214,10 @@ async def amain() -> None:
         for key, value in (await db.kv_prefix("label:")).items():   # the boss's /label captions
             emoji, _, name = value.partition("|")
             set_custom_label(key.removeprefix("label:"), emoji, name)
+        if restored:
+            with contextlib.suppress(Exception):
+                await api.send_text(settings.admin_id, f"✅ Backup restored! The data it replaced is saved on "
+                                                       f"the Pi as {restored.name}, just in case.")
         notice = await db.kv_get("restart_notice")
         if notice:
             await db.kv_set("restart_notice", "")
@@ -221,7 +230,7 @@ async def amain() -> None:
     live_worker = asyncio.create_task(pipeline.worker_loop(stop, lane="live"), name="live-worker")
     etas = asyncio.create_task(pipeline.eta_loop(stop), name="instagram-eta")
     maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
-    report = asyncio.create_task(weekly(settings, db, notifier, stop), name="weekly")
+    report = asyncio.create_task(weekly(settings, db, notifier, api, stop), name="weekly")
     tools = asyncio.create_task(nightly_tools(settings, db, queue, deps.runner, notifier, stop), name="tools")
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())

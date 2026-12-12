@@ -34,5 +34,6 @@ ADMIN_COMMANDS = USER_COMMANDS + [
     ("update", "get the newest me 🔄"),
     ("perf", "how each site is doing 📈"),
     ("report", "my week in numbers 📊"),
+    ("backup", "save a copy of my data 🗄️"),
     ("label", "give a site its own caption 🏷️"),
 ]

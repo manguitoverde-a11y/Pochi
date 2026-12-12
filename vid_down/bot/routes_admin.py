@@ -15,6 +15,7 @@ from aiogram.types import CallbackQuery, Message
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
 from ..core.metrics import RETENTION_DAYS, format_perf, new_sites, summarize
+from ..core.backup import backup_summary, send_backup, stage_restore, validate_backup
 from ..core.report import build_weekly
 from ..core.updater import self_update, update_reply
 from ..text.captions import set_custom_label
@@ -31,6 +32,7 @@ from .status import StatusSnapshot, format_status
 log = logging.getLogger(__name__)
 router = Router(name="admin")
 MAX_COOKIE_BYTES = 1024 * 1024
+CANDIDATE = "restore-candidate.db"   # a backup the boss sent, waiting for ✅ Restore
 REPO = Path(__file__).resolve().parents[2]   # the folder that holds vid_down/ and .git
 COOKIES_HELP = ("Send your cookies.txt (Netscape format, exported while logged in) as a document, "
                 "with /cookies as the caption or on its own.")
@@ -138,6 +140,64 @@ async def perf_cmd(message: Message, app: AppState, command: CommandObject) -> N
     days = min(int(arg), RETENTION_DAYS) if arg.isdigit() and int(arg) > 0 else 7
     rows = await app.db.metrics_since(time.time() - days * 86400)
     await message.answer(format_perf(summarize(rows), days, new_sites(rows)))
+
+
+@router.message(Command("backup"))
+async def backup_cmd(message: Message, app: AppState) -> None:
+    """The boss: a backup right now (one also comes every Sunday with the report)."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    await send_backup(app.db, app.api, message.chat.id)
+
+
+def _is_backup_doc(m: Message) -> bool:
+    return bool(m.document) and (m.document.file_name or "").lower().endswith(".db")
+
+
+@router.message(F.document, _is_backup_doc)
+async def backup_doc(message: Message, app: AppState) -> None:
+    """The boss sends a backup back: check it, then ask before restoring."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    if message.document.file_size and message.document.file_size > 20_000_000:
+        await message.answer("That file is too big for me to download (Telegram's limit for bots is 20 MB).")
+        return
+    candidate = app.settings.db_path.with_name(CANDIDATE)
+    await app.api.download_file(message.document.file_id, candidate)
+    problem = validate_backup(candidate)
+    if problem:
+        candidate.unlink(missing_ok=True)
+        await message.answer(f"❌ {problem}")
+        return
+    await message.answer(f"🗄️ This backup has {backup_summary(candidate)}.\n\nRestore it? Pochi restarts, and "
+                         f"today's data is kept as a safety copy on the Pi.",
+                         reply_markup=keyboard([[("✅ Restore", "restore:yes"), ("Cancel", "restore:no")]]))
+
+
+@router.callback_query(F.data.in_({"restore:yes", "restore:no"}))
+async def restore_answer(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    candidate = app.settings.db_path.with_name(CANDIDATE)
+    if cb.data == "restore:no" or not candidate.exists():
+        candidate.unlink(missing_ok=True)
+        await cb.message.edit_text("OK, nothing changed.")
+        await cb.answer()
+        return
+    queued, running = await app.queue.counts()
+    if queued or running:
+        await cb.answer(f"{queued + running} download(s) still going. Try again when they finish.", show_alert=True)
+        return
+    stage_restore(candidate, app.settings.db_path)
+    candidate.unlink(missing_ok=True)
+    await cb.message.edit_text("🔄 Restoring… I'll be back in about 15 seconds.")
+    await cb.answer()
+    await app.db.kv_set("restart_notice", str(cb.message.chat.id))
+    if app.request_restart is not None:
+        app.request_restart()
 
 
 @router.message(Command("report"))

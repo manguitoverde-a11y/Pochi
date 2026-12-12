@@ -34,10 +34,23 @@ class Prefs:
         return new
 
 
+ON, OFF = "🟢", "⚪"
+
+
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT,
-                  ig_budget: int | None = None) -> tuple[str, list[list[tuple[str, str]]]]:
-    rows = [[(("✅ " if values.get(k, DEFAULTS[k]) else "⬜ ") + getattr(M, LABELS[k]), f"pref:{k}")] for k in DEFAULTS]
+                  is_boss: bool = False) -> tuple[str, list[list[tuple[str, str]]]]:
+    """One switch per row (name + 🟢 on / ⚪ off), what each one does spelled out above, then the
+    personality. The boss also gets a button to their own page."""
+    rows = [[(f"{getattr(M, LABELS[k])}  {ON if values.get(k, DEFAULTS[k]) else OFF}", f"pref:{k}")]
+            for k in DEFAULTS]
     rows.append([(M.PERSONA_BUTTON.format(name=M.PERSONA_NAMES.get(persona, persona)), "persona:next")])
-    if ig_budget is not None:   # the boss only: how many Instagram downloads a day
-        rows.append([("➖ 5", "igb:-5"), (f"📸 Insta: {ig_budget} a day", "noop"), ("➕ 5", "igb:+5")])
-    return M.SETTINGS_TITLE, rows
+    if is_boss:
+        rows.append([("👑 Boss settings ›", "boss:open")])
+    return f"{M.SETTINGS_TITLE}\n{M.SETTINGS_HINT}\n\n{M.SETTINGS_GUIDE}", rows
+
+
+def boss_view(budget: int, used: int) -> tuple[str, list[list[tuple[str, str]]]]:
+    """The boss's page (plain words, no persona)."""
+    text = f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕."
+    return text, [[("➖ 5", "igb:-5"), (f"📸 Insta: {budget}/day", "noop"), ("➕ 5", "igb:+5")],
+                  [("‹ Back", "boss:back")]]

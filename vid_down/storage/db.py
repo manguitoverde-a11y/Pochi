@@ -279,6 +279,17 @@ class Database:
         rows = await self.fetchall("SELECT key, value FROM kv WHERE key LIKE ?", (prefix + "%",))
         return {r["key"]: r["value"] for r in rows}
 
+    async def backup_to(self, path) -> None:
+        """A consistent copy of the whole database, safe while Pochi keeps working."""
+        def work():
+            with self._lock:
+                dest = sqlite3.connect(str(path))
+                try:
+                    self._conn.backup(dest)
+                finally:
+                    dest.close()
+        await asyncio.to_thread(work)
+
     async def kv_get(self, key: str) -> str | None:
         row = await self.fetchone("SELECT value FROM kv WHERE key=?", (key,))
         return row["value"] if row else None

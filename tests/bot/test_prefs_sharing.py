@@ -28,12 +28,12 @@ async def test_prefs_defaults_toggle_and_persist(db, tmp_path):
 
 async def test_settings_view():
     text, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
-    assert text == M.SETTINGS_TITLE
-    assert rows == [[("⬜ " + M.PREF_TIKTOK_MUSIC, "pref:tiktok_music")],
-                    [("✅ " + M.PREF_DELETE_LINK, "pref:delete_link")],
-                    [("⬜ " + M.PREF_SPOILER, "pref:spoiler")],
-                    [("✅ " + M.PREF_MILESTONES, "pref:milestones")],
-                    [("🎭 Personality: Pochi (anime girl)", "persona:next")]]
+    assert text.startswith(M.SETTINGS_TITLE) and M.SETTINGS_HINT in text
+    assert rows == [[(M.PREF_TIKTOK_MUSIC + "  ⚪", "pref:tiktok_music")],
+                    [(M.PREF_DELETE_LINK + "  🟢", "pref:delete_link")],
+                    [(M.PREF_SPOILER + "  ⚪", "pref:spoiler")],
+                    [(M.PREF_MILESTONES + "  🟢", "pref:milestones")],
+                    [("🎭 Talks like: Pochi 🌸", "persona:next")]]
 
 
 class Api:
@@ -127,11 +127,18 @@ async def test_share_checks_permission_and_expiry(db):
     assert await s.share("nope", ADMIN) == (M.SHARE_EXPIRED, False)
 
 
-def test_boss_settings_have_the_instagram_limit():
-    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, ig_budget=40)
-    assert rows[-1] == [("➖ 5", "igb:-5"), ("📸 Insta: 40 a day", "noop"), ("➕ 5", "igb:+5")]
+def test_boss_gets_a_button_to_their_own_page():
+    _, rows = settings_view({}, is_boss=True)
+    assert rows[-1] == [("👑 Boss settings ›", "boss:open")]
 
 
-def test_friends_never_see_the_instagram_limit():
+def test_boss_page_has_the_instagram_limit_and_todays_use():
+    from vid_down.bot.prefs import boss_view
+    text, rows = boss_view(budget=40, used=12)
+    assert "Boss settings" in text and "12 / 40" in text
+    assert rows == [[("➖ 5", "igb:-5"), ("📸 Insta: 40/day", "noop"), ("➕ 5", "igb:+5")], [("‹ Back", "boss:back")]]
+
+
+def test_friends_never_see_the_boss_page():
     _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
-    assert not any(cb.startswith("igb:") for row in rows for _, cb in row)
+    assert not any(cb.startswith(("igb:", "boss:")) for row in rows for _, cb in row)

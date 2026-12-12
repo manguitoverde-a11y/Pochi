@@ -11,7 +11,7 @@ from ..delivery.aiogram_api import keyboard
 from ..delivery.telegram import PermanentSendError, TransientSendError
 from ..text import messages as M
 from .access import is_admin
-from .prefs import DEFAULTS, settings_view
+from .prefs import DEFAULTS, boss_view, settings_view
 from .state import AppState
 
 log = logging.getLogger(__name__)
@@ -20,8 +20,12 @@ router = Router(name="settings")
 
 async def _view(app: AppState, uid: int, persona: str | None = None):
     """The /settings menu for this person; the boss also gets the Instagram daily limit."""
-    budget = await app.ig_guard.daily_budget() if is_admin(uid, app.settings) else None
-    return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid), ig_budget=budget)
+    return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
+                         is_boss=is_admin(uid, app.settings))
+
+
+async def _boss_view(app: AppState):
+    return boss_view(await app.ig_guard.daily_budget(), (await app.ig_guard.status()).used_today)
 
 
 @router.message(Command("settings"))
@@ -37,9 +41,20 @@ async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
         return
     step = int(cb.data.split(":", 1)[1])
     n = await app.ig_guard.set_daily_budget(await app.ig_guard.daily_budget() + step)
-    _, rows = await _view(app, cb.from_user.id)
-    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
+    text, rows = await _boss_view(app)
+    await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer(f"Instagram: {n} downloads a day")
+
+
+@router.callback_query(F.data.in_({"boss:open", "boss:back"}))
+async def boss_page(cb: CallbackQuery, app: AppState) -> None:
+    """👑 Boss settings opens in place; ‹ Back returns to the normal settings."""
+    if not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    text, rows = await (_boss_view(app) if cb.data == "boss:open" else _view(app, cb.from_user.id))
+    await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    await cb.answer()
 
 
 @router.callback_query(F.data.startswith("pref:"))
