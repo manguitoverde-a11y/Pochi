@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import zlib
 from contextvars import ContextVar
 from typing import Iterable
 from urllib.parse import quote
@@ -16,6 +17,7 @@ from urllib.parse import quote
 from .text.privacy import scrub_links
 
 job_id_var: ContextVar[str] = ContextVar("job_id", default="-")
+user_var: ContextVar[str | None] = ContextVar("user", default=None)   # who the current job is for (console color)
 
 FORMAT = "%(levelname)-8s| %(asctime)s | %(filename)-30s| %(lineno)-3s | %(message)s"
 COLOR_FORMAT = "%(log_color)s%(levelname)-8s%(reset)s| %(asctime)s | %(filename)-30s| %(lineno)-3s | %(message)s"
@@ -49,6 +51,7 @@ class RedactingFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.job_id = job_id_var.get()
+        record.user = user_var.get()
         try:
             msg = record.getMessage()
         except Exception:
@@ -86,6 +89,15 @@ _ANSI = {"DEBUG": "\033[36m", "INFO": "\033[32m", "WARNING": "\033[33m", "ERROR"
 _DIM, _RESET = "\033[2m", "\033[0m"
 
 
+# One steady color per person (from their name). No red, yellow or green: those mean error, warning, info.
+PEOPLE_COLORS = ("\033[36m", "\033[35m", "\033[34m", "\033[96m", "\033[95m", "\033[94m",
+                 "\033[38;5;213m", "\033[38;5;141m")   # cyan, magenta, blue, bright ones, pink, lilac
+
+
+def color_for(name: str) -> str:
+    return PEOPLE_COLORS[zlib.crc32(name.encode("utf-8")) % len(PEOPLE_COLORS)]
+
+
 class SimpleFormatter(logging.Formatter):
     """time  LEVEL  JOBID  message   [file:line on warnings/errors]"""
 
@@ -98,11 +110,16 @@ class SimpleFormatter(logging.Formatter):
         job = getattr(record, "job_id", "-")
         job = job if job and job != "-" else " " * 6
         where = f"   [{record.filename}:{record.lineno}]" if record.levelno >= logging.WARNING else ""
+        message = record.getMessage()
         if self.color:
+            who = getattr(record, "user", None) or user_var.get()
+            tint = color_for(who) if who else _DIM
             level = f"{_ANSI.get(record.levelname, '')}{level}{_RESET}"
-            job = f"{_DIM}{job}{_RESET}" if job.strip() else job
+            job = f"{tint}{job}{_RESET}" if job.strip() else job
             where = f"{_DIM}{where}{_RESET}" if where else ""
-        line = f"{self.formatTime(record, self.datefmt)}  {level}  {job}  {record.getMessage()}{where}"
+            if who and who in message:   # the person's name, in their color
+                message = message.replace(who, f"{tint}{who}{_RESET}", 1)
+        line = f"{self.formatTime(record, self.datefmt)}  {level}  {job}  {message}{where}"
         if record.exc_info and not record.exc_text:
             record.exc_text = self.formatException(record.exc_info)
         if record.exc_text:

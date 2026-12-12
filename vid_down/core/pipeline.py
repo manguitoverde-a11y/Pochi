@@ -10,7 +10,7 @@ from typing import Any, Callable, Protocol
 
 from ..delivery.telegram import PermanentSendError, SentFile, TelegramApi, deliver, deliver_cached, spoiler_var
 from ..engines.common import DiskFull
-from ..logging import job_id_var
+from ..logging import job_id_var, user_var
 from ..delivery.naming import pochi_names
 from ..engines.streamlink import is_live_channel, live_caption, record_live
 from ..processors.audio_only import extract_audio
@@ -99,6 +99,7 @@ class Pipeline:
         blur = spoiler_var.set(await self._pref(job, "spoiler"))   # their spoiler setting
         started = time.monotonic()
         who = await self._who(job)
+        person = user_var.set(who)   # console: this job's lines in this person's color
         what = f"{display(job.site)} link" if job.kind == "link" else f"/{job.kind}"
         log.info("==> New job: %s from %s", what, who)   # never the link itself
         stage = {"name": "start"}
@@ -162,6 +163,7 @@ class Pipeline:
                 await self._safe(self.d.db.stats_record(job.user_id, job.site, ok))
             spoiler_var.reset(blur)
             M.persona_var.reset(voice)
+            user_var.reset(person)
             job_id_var.reset(token)
 
     def _can_wait(self, job: Job) -> bool:

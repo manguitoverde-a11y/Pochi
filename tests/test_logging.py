@@ -81,3 +81,27 @@ def test_colors_when_watching_a_terminal_or_the_systemd_journal():
     assert use_color({"JOURNAL_STREAM": "8:12345"}, isatty=False)        # running as a systemd service
     assert use_color({"VID_DOWN_LOG_COLOR": "always"}, isatty=False)
     assert not use_color({"VID_DOWN_LOG_COLOR": "never", "JOURNAL_STREAM": "8:1"}, isatty=True)
+
+
+def test_each_person_has_their_own_steady_color():
+    from vid_down.logging import PEOPLE_COLORS, color_for
+    assert color_for("Pedro") == color_for("Pedro") and color_for("Pedro") in PEOPLE_COLORS
+    assert len({color_for(n) for n in ("Pedro", "Ana", "Mango", "Beto", "Caro", "Dani")}) >= 3
+    assert all(c not in ("\033[31m", "\033[33m", "\033[32m", "\033[92m") for c in PEOPLE_COLORS)   # not level colors
+
+
+def test_job_lines_and_the_name_take_the_persons_color():
+    import logging
+    from vid_down.logging import color_for, job_id_var, make_formatter, user_var
+    f = make_formatter(color=True, style="simple")
+    t1, t2 = job_id_var.set("ABC123"), user_var.set("Pedro")
+    try:
+        r = logging.LogRecord("x", logging.INFO, "p.py", 1, "==> New job: 4chan link from Pedro", None, None)
+        r.job_id = "ABC123"
+        line = f.format(r)
+    finally:
+        job_id_var.reset(t1); user_var.reset(t2)
+    c = color_for("Pedro")
+    assert f"{c}ABC123" in line and f"{c}Pedro" in line
+    plain = make_formatter(color=False, style="simple").format(r)
+    assert "\033[" not in plain
