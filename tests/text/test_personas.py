@@ -268,3 +268,9 @@ def test_settings_menu_is_plain_for_everyone():
     for mod in (pochi, normal, robot, alien):   # the menu's words live in prefs.py now, not per personality
         for key in ("SETTINGS_TITLE", "SETTINGS_GUIDE", "PREF_SPOILER", "PERSONA_BUTTON", "SETTING_SAVED"):
             assert not hasattr(mod, key), (mod.__name__, key)
+
+
+@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+def test_help_shows_how_to_record_a_shorter_live(persona):
+    with M.speaking(persona):
+        assert "/live link 1:00" in M.help_text(is_admin=False)
