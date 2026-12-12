@@ -652,7 +652,7 @@ HELP = (
     "/live + a stream link — we record up to 2:00 of a live stream\n"
     "   For less, add a time: /live link 1:00\n\n"
     "✂️ The editing lab (videos up to 20 MB)\n"
-    "Put the command in the video's caption, or reply to the video with it:\n"
+    "Put the command in the video's caption, reply to the video with it, or forward the video with the command as your comment:\n"
     "• /trim 0:10-0:45 — cut a part (fast)\n"
     "• /trim exact 0:10-0:45 — frame-perfect cut (slower)\n"
     "• /convert — turn it into a normal MP4\n"
@@ -662,7 +662,8 @@ HELP = (
     "(this can take a few minutes).\n\n"
     "⚙️ Your preferences, Human\n"
     "/settings — personality, spoiler blur, TikTok music, deleting your links, milestones\n"
-    "/info — your stats · /status — the queue"
+    "/info — your stats · /status — the queue\n\n"
+    "🧹 Commands and our replies vanish after a minute. We leave no trace. Your downloads stay."
 )
 HELP_ADMIN = (
     "👑 For the boss only\n"

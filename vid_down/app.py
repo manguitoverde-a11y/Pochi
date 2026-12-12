@@ -14,6 +14,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
 
 from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_settings, routes_users
+from .bot.pairing import Pairer
 from .bot.prefs import Prefs
 from .bot.sharing import Sharing
 from .bot.autodelete import Cleaner
@@ -194,7 +195,8 @@ async def amain() -> None:
                        routes_media.router, routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
-                   access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner)
+                   access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
+                   pairer=Pairer())
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True

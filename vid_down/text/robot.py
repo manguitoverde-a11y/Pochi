@@ -651,7 +651,7 @@ HELP = (
     "/live + stream link — RECORD_MODE: capture up to 2:00 of a live stream\n"
     "   SHORTER_CAPTURE: add a time, e.g. /live link 1:00\n\n"
     "✂️ EDIT_MODULE (videos up to 20 MB)\n"
-    "Place the command in the video's caption, or reply to the video with it:\n"
+    "Place the command in the video's caption, reply to the video with it, or forward the video with the command as your comment:\n"
     "• /trim 0:10-0:45 — CUT_FAST: slice a segment\n"
     "• /trim exact 0:10-0:45 — CUT_PRECISE: frame-perfect slice (slower)\n"
     "• /convert — REFORMAT: output a standard MP4\n"
@@ -660,7 +660,8 @@ HELP = (
     "Telegram payload limit: 50 MB. Pochi-Bot selects a lower quality or compresses the video (may take a few minutes).\n\n"
     "⚙️ USER_CONFIG\n"
     "/settings — personality, spoiler blur, TikTok music, link deletion, milestones\n"
-    "/info — your stats · /status — the queue"
+    "/info — your stats · /status — the queue\n\n"
+    "🧹 AUTO_PURGE: commands and replies are deleted after a minute. Downloads are kept."
 )
 HELP_ADMIN = (
     "👑 ROOT_ACCESS (the boss only)\n"

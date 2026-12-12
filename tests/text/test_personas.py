@@ -274,3 +274,10 @@ def test_settings_menu_is_plain_for_everyone():
 def test_help_shows_how_to_record_a_shorter_live(persona):
     with M.speaking(persona):
         assert "/live link 1:00" in M.help_text(is_admin=False)
+
+
+@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+def test_help_explains_forwarding_and_the_tidy_chat(persona):
+    with M.speaking(persona):
+        text = M.help_text(is_admin=False).lower()
+    assert "forward" in text and "minute" in text

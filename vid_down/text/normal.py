@@ -62,7 +62,7 @@ HELP = (
     "/live + a stream link — record up to 2:00 of a live stream\n"
     "   Want less? Add a time: /live link 1:00\n\n"
     "✂️ Editing videos (up to 20 MB)\n"
-    "Put the command in the video's caption, or reply to the video with it:\n"
+    "Put the command in the video's caption, reply to the video with it, or forward the video with the command as your comment:\n"
     "• /trim 0:10-0:45 — cut a part (fast)\n"
     "• /trim exact 0:10-0:45 — frame-perfect cut (slower)\n"
     "• /convert — turn it into a normal MP4\n"
@@ -71,7 +71,8 @@ HELP = (
     "Telegram's limit is 50 MB, so I pick a smaller quality or compress the video (this can take a few minutes).\n\n"
     "⚙️ Your things\n"
     "/settings — personality, spoiler blur, TikTok music, deleting your links, milestones\n"
-    "/info — your stats · /status — the queue"
+    "/info — your stats · /status — the queue\n\n"
+    "🧹 Commands and my replies disappear after a minute to keep the chat tidy. Your downloads stay."
 )
 HELP_ADMIN = (
     "👑 Admin only\n"

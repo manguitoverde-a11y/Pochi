@@ -23,5 +23,6 @@ class AppState:
     prefs: Any = None    # bot.prefs.Prefs
     sharing: Any = None  # bot.sharing.Sharing
     runner: Any = None   # engines.runner.SubprocessRunner (for /update)
+    pairer: Any = None   # bot.pairing.Pairer (a forwarded video + its /trim comment)
     request_restart: Any = None   # callable: stop polling and exit so systemd restarts the bot
     started_at: float = field(default_factory=time.time)
