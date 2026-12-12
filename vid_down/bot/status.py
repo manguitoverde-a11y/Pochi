@@ -37,7 +37,7 @@ def queued_text(position: int, ig_wait_s: float | None) -> str:
 
 
 def progress_bar(pct: float, cells: int = 10) -> str:
-    """💗💗💗💗🤍🤍🤍🤍🤍🤍 42% for Pochi, ▰▰▰▰▱▱▱▱▱▱ 42% for Normal."""
+    """💗💗💗💗🤍🤍🤍🤍🤍🤍 42% for Pochi, ▰▰▰▰▱▱▱▱▱▱ 42% for Normal, ████░░░░░░ 42% for Pochi-Bot."""
     pct = max(0.0, min(100.0, pct))
     full = int(pct // (100 / cells))
     return M.PROGRESS_ON * full + M.PROGRESS_OFF * (cells - full) + f" {pct:.0f}%"

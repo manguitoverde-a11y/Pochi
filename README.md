@@ -53,22 +53,22 @@ Pochi's status at the top of the chat changes with what she's doing: *typing…*
 
 Every video is quietly re-packed to play smoothly on phones and in WhatsApp. Mono or one-sided audio gets fixed so it comes out of both ears, while real stereo is kept as it is.
 
-## 🎀 Two personalities
+## 🎀 Three personalities
 
 Each person picks how Pochi talks to them in `/settings`:
 
-| Moment | Pochi (default) | Normal |
-|---|---|---|
-| In line | ur #2 in line, wait for Pochi ok? 🥺 | 🕒 You're #2 in line. |
-| Squeezing a big video | it's sooo big… squishing it smol for u (っ˘ω˘ς) | 📦 Making it smaller than 50 MB. |
-| Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | That post was deleted or is private. |
-| No link | send me a link pwease :3 | 🔗 Send me a link. |
+| Moment | Pochi (default) | Normal | Pochi-Bot 🤖 |
+|---|---|---|---|
+| In line | ur #2 in line, wait for Pochi ok? 🥺 | 🕒 You're #2 in line. | [QUEUE #2] Calibrating quantum flux capacitors. Standby. |
+| Squeezing a big video | it's sooo big… squishing it smol for u (っ˘ω˘ς) | 📦 Making it smaller than 50 MB. | ACTIVATING GRAVITY WELL: Crushing file mass below 50 MB. |
+| Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | That post was deleted or is private. | SENSOR_BLIND: Post is either behind a cloaking shield or deleted. |
+| No link | send me a link pwease :3 | 🔗 Send me a link. | NO_COORDINATES: Supply a link. |
 
 ## ⚙️ Your settings, your way
 
 Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each one does:
 
-- 🎭 **Personality**: Pochi or Normal
+- 🎭 **Personality**: Pochi, Normal or Pochi-Bot
 - 🙈 **Spoiler blur**: photos and videos stay blurred until tapped
 - 🎵 **TikTok slideshow music**: on or off
 - 🧹 **Delete my link once it's delivered**: on by default
