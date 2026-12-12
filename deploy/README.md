@@ -54,9 +54,9 @@ Find a Telegram user ID by messaging @userinfobot. Secrets never live inside `~/
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp deploy/vid-down.service deploy/vid-down-update.service deploy/vid-down-update.timer ~/.config/systemd/user/
+cp deploy/vid-down.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now vid-down.service vid-down-update.timer
+systemctl --user enable --now vid-down.service
 sudo loginctl enable-linger "$USER"       # start at boot without logging in
 
 journalctl --user -u vid-down -f           # live logs (token and cookies are redacted)
@@ -93,7 +93,7 @@ After the reboot, `pochi-logs` shows Pochi's console live and in color. `-o cat`
 
 Columns: time, level, job ID, what happened. Every job starts with `==>` and ends with `<== Done` or `<== Failed` plus the reason in plain words. Lines from the same job share an ID, so you can follow one download even when several run at once. File and line only show up on WARN and ERROR rows. Want the old v1 layout back? Set `VID_DOWN_LOG_STYLE=detailed` in the env file and restart.
 
-The weekly timer updates yt-dlp and gallery-dl (Monday 04:30) and restarts the bot. Run it by hand with `systemctl --user start vid-down-update.service`.
+Pochi updates yt-dlp, gallery-dl and streamlink herself every night between 4:30 and 6:00, only while nothing is downloading, and without restarting. She messages the boss when something actually updated. (Older installs had a `vid-down-update.timer` that restarted the bot; turn it off with `systemctl --user disable --now vid-down-update.timer`.)
 
 ## 5. Cookies (Instagram, X and Reddit)
 

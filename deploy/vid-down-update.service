@@ -1,8 +1,0 @@
-# ~/.config/systemd/user/vid-down-update.service
-[Unit]
-Description=Update yt-dlp and gallery-dl, then restart vid-down
-
-[Service]
-Type=oneshot
-ExecStart=%h/vid-down/.venv/bin/pip install --quiet --upgrade yt-dlp gallery-dl
-ExecStartPost=/usr/bin/systemctl --user restart vid-down.service

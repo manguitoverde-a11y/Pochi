@@ -114,3 +114,36 @@ def test_reply_on_failure_shows_the_reason():
 def test_long_change_lists_are_cut():
     text = update_reply(UpdateResult(True, commits=[f"change {i}" for i in range(30)]))
     assert "change 0" in text and "change 29" not in text and "and 20 more" in text
+
+
+from vid_down.core.updater import TOOLS, tools_due, update_tools, upgraded_versions  # noqa: E402
+
+
+def test_versions_are_read_from_pip():
+    out = "Collecting yt-dlp\nSuccessfully installed certifi-2026.1.1 gallery-dl-1.30.2 yt-dlp-2026.12.11\n"
+    assert upgraded_versions(out) == ["gallery-dl 1.30.2", "yt-dlp 2026.12.11"]   # only Pochi's tools
+    assert upgraded_versions("Requirement already satisfied: yt-dlp") == []
+
+
+def test_streamlink_is_kept_fresh_too():
+    assert set(TOOLS) == {"yt-dlp", "gallery-dl", "streamlink"}
+
+
+async def test_update_tools_reports_what_changed(tmp_path):
+    g = Git(**{"pip tools": RunResult(0, "Successfully installed yt-dlp-2026.12.11\n", "")})
+    assert await update_tools(g, PY) == ["yt-dlp 2026.12.11"]
+    assert ran(g, "--upgrade yt-dlp gallery-dl streamlink")
+
+
+async def test_update_tools_failure_changes_nothing(tmp_path):
+    assert await update_tools(Git(**{"pip tools": RunResult(1, "", "no network")}), PY) == []
+
+
+def test_tools_are_checked_once_a_night_between_430_and_6():
+    import time as _t
+    def at(h, m, d=11):
+        return _t.mktime((2026, 12, d, h, m, 0, 0, 0, -1))
+    assert tools_due(at(4, 31), last_day=None) == "2026-12-11"
+    assert tools_due(at(5, 50), last_day="2026-12-10") == "2026-12-11"
+    assert tools_due(at(4, 31), last_day="2026-12-11") is None      # already done tonight
+    assert tools_due(at(3, 0), last_day=None) is None and tools_due(at(6, 1), last_day=None) is None

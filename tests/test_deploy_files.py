@@ -21,7 +21,6 @@ def test_units():
     unit = (DEPLOY / "vid-down.service").read_text()
     assert "Restart=on-failure" in unit and "telegram-bot-api" not in unit
     assert not (DEPLOY / "telegram-bot-api.service").exists()
-    assert "OnCalendar=" in (DEPLOY / "vid-down-update.timer").read_text()
     assert "size=2G" in (DEPLOY / "fstab.line").read_text()
 
 

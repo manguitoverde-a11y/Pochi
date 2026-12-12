@@ -38,6 +38,7 @@ from .banner import cookie_line, ram_line, startup_lines
 from .text.captions import set_custom_label
 from .core.metrics import RETENTION_DAYS
 from .core.report import build_weekly, due_week_key
+from .core.updater import tools_due, update_tools
 from .guards.cookies import parse_cookie_file
 from .storage.db import Database
 
@@ -83,6 +84,26 @@ async def daily(settings: Settings, db: Database, notifier: AdminNotifier, stop:
             log.exception("daily maintenance failed")
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=DAY)
+
+
+async def nightly_tools(settings: Settings, db: Database, queue, runner, notifier: AdminNotifier,
+                        stop: asyncio.Event) -> None:
+    """4:30-6:00 every night, while nothing is downloading: refresh yt-dlp, gallery-dl and streamlink.
+    No restart needed - each download starts them fresh. The boss hears only when something changed."""
+    while not stop.is_set():
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=300)
+        try:
+            today = tools_due(time.time(), await db.kv_get("tools_day"))
+            if not today or await queue.counts() != (0, 0):
+                continue
+            await db.kv_set("tools_day", today)
+            updated = await update_tools(runner, Path(sys.executable))
+            if updated:
+                log.info("Download tools updated: %s", ", ".join(updated))
+                await notifier.admin("🔧 Updated overnight: " + " · ".join(updated))
+        except Exception:
+            log.exception("nightly tool update failed")
 
 
 async def weekly(settings: Settings, db: Database, notifier: AdminNotifier, stop: asyncio.Event) -> None:
@@ -201,15 +222,16 @@ async def amain() -> None:
     etas = asyncio.create_task(pipeline.eta_loop(stop), name="instagram-eta")
     maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
     report = asyncio.create_task(weekly(settings, db, notifier, stop), name="weekly")
+    tools = asyncio.create_task(nightly_tools(settings, db, queue, deps.runner, notifier, stop), name="tools")
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
     finally:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        for t in (worker, live_worker, etas, maint, report):
+        for t in (worker, live_worker, etas, maint, report, tools):
             t.cancel()
-        await asyncio.gather(worker, live_worker, etas, maint, report, return_exceptions=True)
+        await asyncio.gather(worker, live_worker, etas, maint, report, tools, return_exceptions=True)
         await db.close()
         await bot.session.close()
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 log = logging.getLogger(__name__)
-TOOLS = ["yt-dlp", "gallery-dl"]
+TOOLS = ["yt-dlp", "gallery-dl", "streamlink"]   # run fresh for every job, so no restart is needed
 
 
 @dataclass
@@ -84,3 +84,42 @@ def update_reply(r: UpdateResult, shown: int = 10) -> str:
         lines.append("🔧 yt-dlp / gallery-dl updated.")
     lines.append("🔄 Restarting… I'll be back in about 15 seconds.")
     return "\n".join(lines)
+
+
+# ---- nightly tool refresh (no restart: each download starts the tools fresh) ----------------------
+TOOLS_FROM, TOOLS_UNTIL = (4, 30), (6, 0)   # local time window; skipped while anything is downloading
+
+
+def upgraded_versions(pip_stdout: str) -> list[str]:
+    """'Successfully installed gallery-dl-1.30.2 yt-dlp-2026.12.11' -> ['gallery-dl 1.30.2', 'yt-dlp 2026.12.11']."""
+    out = []
+    for line in pip_stdout.splitlines():
+        if line.startswith("Successfully installed"):
+            for pkg in line.split()[2:]:
+                name, _, version = pkg.rpartition("-")
+                if name in TOOLS:
+                    out.append(f"{name} {version}")
+    return sorted(out)
+
+
+async def update_tools(runner, python: Path, timeout: float = 600) -> list[str]:
+    try:
+        r = await runner.run([str(python), "-m", "pip", "install", "--upgrade", *TOOLS], timeout=timeout,
+                             stage="update")
+    except Exception:
+        log.exception("tool update failed")
+        return []
+    if r.returncode != 0:
+        log.warning("tool update failed: %s", r.tail() if hasattr(r, "tail") else r.stderr[-300:])
+        return []
+    return upgraded_versions(r.stdout)
+
+
+def tools_due(now: float, last_day: str | None) -> str | None:
+    """Today's date when it's 4:30-6:00 and tonight's check hasn't happened yet; otherwise None."""
+    import time as _t
+    lt = _t.localtime(now)
+    if not (TOOLS_FROM <= (lt.tm_hour, lt.tm_min) < TOOLS_UNTIL):
+        return None
+    today = _t.strftime("%Y-%m-%d", lt)
+    return None if last_day == today else today

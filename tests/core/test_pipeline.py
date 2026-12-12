@@ -108,6 +108,12 @@ class FakeStatus:
         self.events.append(("failed", text))
 
 
+def roomy(deps):
+    """Tests that run real ffmpeg get a realistic time limit (the default 0.5 s is for the timeout tests)."""
+    import dataclasses
+    deps.settings = dataclasses.replace(deps.settings, timeout_job_s=60)
+
+
 class FakeNotifier:
     def __init__(self):
         self.msgs = []
@@ -554,6 +560,7 @@ async def test_files_are_named_after_the_job(env):
 
 async def test_audio_link_sends_an_mp3(env):
     deps, src, tmp = env
+    roomy(deps)
     src.behaviour = ["video"]
     await run(deps, audio_link())
     assert deps.api.sent == ["POCHIAUD123.mp3"] and deps.status.events[-1][0] == "done"
@@ -567,6 +574,7 @@ async def test_audio_of_a_photo_post_says_there_is_no_sound(env):
 
 async def test_audio_and_video_of_the_same_link_are_cached_separately(env):
     deps, src, tmp = env
+    roomy(deps)
     src.behaviour = ["video", "video"]
     await run(deps, link())                       # video cached under the link
     await run(deps, audio_link())                 # must not get the cached video back
@@ -582,6 +590,7 @@ async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
     import subprocess
     import vid_down.core.pipeline as pl
     deps, src, tmp = env
+    roomy(deps)
     seen = {}
 
     async def fake_record(runner, url, workdir, seconds):
