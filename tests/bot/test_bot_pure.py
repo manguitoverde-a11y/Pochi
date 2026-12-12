@@ -1,3 +1,4 @@
+import re
 import pytest
 
 from helpers import settings
@@ -23,14 +24,14 @@ def test_media_target_error():
 
 
 def test_queued_text():
-    assert queued_text(2, None) == "ur #2 in line, wait for Pochi ok? 🥺"
-    assert queued_text(2, 170).startswith("#2 in line~ insta needs a lil break") and "around " in queued_text(2, 170)
+    assert queued_text(2, None) == "ur #2 in line, wait for pochi ok? 🥺"
+    assert queued_text(2, 170).startswith("#2 in line~ insta needs a break") and re.search(r"\d\d:\d\d", queued_text(2, 170))
 
 
 def test_stage_text():
     from vid_down.text import messages as M
-    assert stage_text("downloading") in M.DOWNLOADING and stage_text("processing") in M.PROCESSING
-    assert stage_text("sending") in M.SENDING and stage_text("compressing") in M.COMPRESSING
+    assert stage_text("downloading") in M.pool("DOWNLOADING") and stage_text("processing") in M.pool("PROCESSING")
+    assert stage_text("sending") in M.pool("SENDING") and stage_text("compressing") in M.pool("COMPRESSING")
 
 
 def snap(ig):
@@ -228,7 +229,7 @@ def test_every_sending_step_has_text():
     from vid_down.bot.status import stage_text
     from vid_down.text import messages as M
     for s in ("sending_photo", "sending_audio", "sending_document", "checking"):
-        assert stage_text(s) in M.SENDING or stage_text(s) == M.WORKING
+        assert stage_text(s) in M.pool("SENDING") or stage_text(s) in M.pool("WORKING")
 
 
 @pytest.mark.parametrize("args,expected", [

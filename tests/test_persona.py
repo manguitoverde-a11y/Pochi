@@ -1,3 +1,4 @@
+import re
 """Every user-facing message comes from vid_down/text/messages.py (the anime persona)."""
 import pytest
 
@@ -11,18 +12,18 @@ from vid_down.text import messages as M
 
 
 def test_queue_and_stages():
-    assert queued_text(2, None) == "ur #2 in line, wait for Pochi ok? 🥺"
-    assert queued_text(2, 170).startswith("#2 in line~ insta needs a lil break") and "around " in queued_text(2, 170)
-    assert M.queued_exact(1) == "#1 in line~ exact cuts take a bit, pinky promise it's worth it ✂️"
-    assert "grabbing it rn hehe ✨" in M.DOWNLOADING and stage_text("downloading") in M.DOWNLOADING
-    assert "making it all pretty for u nya~ 🎀" in M.PROCESSING and stage_text("processing") in M.PROCESSING
-    assert stage_text("compressing") in M.COMPRESSING and stage_text("sending") in M.SENDING
+    assert queued_text(2, None) == "ur #2 in line, wait for pochi ok? 🥺"
+    assert queued_text(2, 170).startswith("#2 in line~ insta needs a break") and re.search(r"\d\d:\d\d", queued_text(2, 170))
+    assert M.queued_exact(1) == "#1 in line~ exact cuts take a bit, worth it ✂️"
+    assert stage_text("downloading") in M.pool("DOWNLOADING")
+    assert "making it all pretty for u nya~ 🎀" in M.pool("PROCESSING") and stage_text("processing") in M.pool("PROCESSING")
+    assert stage_text("compressing") in M.pool("COMPRESSING") and stage_text("sending") in M.pool("SENDING")
 
 
 def test_errors():
     assert Unsupported().user_message == "hmm i can't grab that kind of link… sowwy uwu"
     assert NotFound().user_message == "it's gone… deleted or private, sowwy (╥﹏╥)"
-    assert TimedOut("x").user_message == "it took foreverrr so i gave up, try again later? 🥺"
+    assert TimedOut("x", minutes=5).user_message == "5 mins for nothing?! i could've done my skincare, retry later 💅"
     assert ToolFailed("t", "e").user_message == "i twied my best but it bwoke 💔 try again?"
     assert TooLarge(1).user_message == "way too thicc for telegram, max 50 MB 😳"
     assert TooLarge(1, limit_mb=20).user_message == "way too thicc for telegram, max 20 MB 😳"

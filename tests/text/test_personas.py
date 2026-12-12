@@ -30,7 +30,7 @@ def test_both_personas_have_every_message_with_the_same_placeholders():
 
 def test_pochi_is_the_default():
     assert M.persona_var.get() == "pochi"
-    assert M.NOT_FOUND == pochi.NOT_FOUND
+    assert M.NOT_FOUND == pochi.NOT_FOUND[0]
     assert "pochi" in M.START
 
 
@@ -41,12 +41,12 @@ def test_messages_follow_the_active_persona():
         assert TooLarge(1).user_message == normal.TOO_BIG.format(limit=50)
         assert stage_text("downloading") == normal.DOWNLOADING
         assert M.queue_message(3, None, 0) == normal.QUEUED.format(pos=3)
-    assert M.NOT_FOUND == pochi.NOT_FOUND
+    assert M.NOT_FOUND == pochi.NOT_FOUND[0]
 
 
 def test_unknown_persona_falls_back_to_pochi():
     with M.speaking("pirate"):
-        assert M.NOT_FOUND == pochi.NOT_FOUND
+        assert M.NOT_FOUND == pochi.NOT_FOUND[0]
 
 
 def test_normal_is_plain():
@@ -146,3 +146,41 @@ def test_progress_bar_is_hearts_for_pochi_and_plain_for_normal():
         assert progress_bar(42) == "💗💗💗💗🤍🤍🤍🤍🤍🤍 42%"
     with M.speaking("normal"):
         assert progress_bar(42) == "▰▰▰▰▱▱▱▱▱▱ 42%"
+
+
+POOLED = ["QUEUED", "QUEUED_IG_AT", "QUEUED_EXACT", "DOWNLOADING", "PROCESSING", "COMPRESSING", "SENDING", "WORKING",
+          "RECORDING", "RESUMED", "UNSUPPORTED", "NOT_FOUND", "TIMED_OUT", "DOWNLOAD_FAILED", "TOO_BIG",
+          "TOO_BIG_TO_DOWNLOAD", "TOO_LONG_EVEN_COMPRESSED", "UNKNOWN_LENGTH", "COOLING_DOWN", "SITE_PAUSED",
+          "PRIVATE_NETWORK", "BUG", "TELEGRAM_REFUSED", "INTERRUPTED", "TRIM_USAGE", "TRIM_ORDER", "TRIM_PAST_END",
+          "NO_VIDEO_TO_EDIT", "NOT_A_VIDEO", "EDIT_TOO_BIG", "TRY_LIVE", "NOT_LIVE", "LIVE_USAGE", "NO_AUDIO",
+          "AUDIO_TOO_LONG", "AUDIO_USAGE", "PRIVATE_BOT", "UNKNOWN_COMMAND", "NO_LINK", "WELCOME", "START",
+          "MILESTONE", "SETTING_SAVED", "SHARE_PROMPT", "SHARED", "SHARE_ALREADY", "SHARE_EXPIRED",
+          "SHARE_NOT_ALLOWED", "SHARE_FAILED", "SHARE_NO_CHANNEL"]
+
+
+def test_every_pochi_message_has_a_pool_of_ten():
+    for k in POOLED:
+        v = getattr(pochi, k)
+        assert isinstance(v, tuple) and len(v) >= 10 and len(set(v)) == len(v), k
+
+
+def test_reading_a_pooled_message_gives_one_of_its_lines():
+    with M.speaking("pochi"):
+        assert M.NOT_FOUND in pochi.NOT_FOUND
+        assert M.pool("NOT_FOUND") == pochi.NOT_FOUND
+        assert M.queue_message(2, None, 0) in [l.format(pos=2) for l in pochi.QUEUED]
+        assert M.trim_past_end("0:45") in [l.format(length="0:45") for l in pochi.TRIM_PAST_END]
+        assert M.queued_exact(1) in [l.format(pos=1) for l in pochi.QUEUED_EXACT]
+    with M.speaking("normal"):
+        assert M.NOT_FOUND == normal.NOT_FOUND and M.pool("NOT_FOUND") == (normal.NOT_FOUND,)
+
+
+def test_timed_out_says_the_real_minutes():
+    for line in pochi.TIMED_OUT:
+        assert "{mins}" in line
+    assert "{mins}" in normal.TIMED_OUT
+
+
+def test_unknown_length_always_says_mb():
+    for line in pochi.UNKNOWN_LENGTH:
+        assert "{limit} MB" in line, line

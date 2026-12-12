@@ -109,7 +109,8 @@ class Pipeline:
         cancelled = requeued = False
         try:
             try:
-                async with asyncio.timeout(self.d.settings.timeout_job_s):
+                async with asyncio.timeout(self.d.settings.timeout_job_s) as deadline:
+                    facts["deadline"] = deadline   # slow work (squishing, /live) pushes it back
                     try:
                         await self._attempt(job, stage, force_overflow=False)
                     except DiskFull:
@@ -119,7 +120,7 @@ class Pipeline:
                         else:
                             raise
             except TimeoutError:
-                raise TimedOut("job") from None
+                raise TimedOut("job", minutes=(time.monotonic() - started) / 60) from None
             except DiskFull as e:
                 raise ToolFailed("disk", f"no space: {e}") from None
             ok = True
@@ -207,6 +208,8 @@ class Pipeline:
                 stage["name"] = name
                 if job.id in self._facts:
                     self._facts[job.id]["timer"].enter(name)
+                if name == "compressing":
+                    self._extend(job, self.d.settings.timeout_compress_extra_s)
                 await self._safe(self.d.status.stage(job, name))
 
             throttle = Throttle()
@@ -317,6 +320,7 @@ class Pipeline:
     async def _live(self, job: Job, ctx: JobContext, report) -> None:
         """/live: record up to 3:30 of a stream, then send it like any video (squished if over 50 MB)."""
         url, seconds = job.payload["url"], int(job.payload["seconds"])
+        self._extend(job, seconds + self.d.settings.timeout_live_extra_s)   # recording + time to finish
         await ensure_public(url, self.d.resolve or system_resolve)
         await report("recording")
         t0 = time.monotonic()
@@ -359,6 +363,15 @@ class Pipeline:
         sent = await self._send(job, FetchResult([item], caption, "local"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
+
+    def _extend(self, job: Job, seconds: float) -> None:
+        """Give this job at least `seconds` more from now (never shortens it)."""
+        deadline = self._facts.get(job.id, {}).get("deadline")
+        if deadline is None:
+            return
+        target = asyncio.get_running_loop().time() + seconds
+        if deadline.when() is None or target > deadline.when():
+            deadline.reschedule(target)
 
     def _fact(self, job: Job, **kw) -> None:
         if job.id in self._facts:

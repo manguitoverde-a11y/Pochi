@@ -44,7 +44,7 @@ async def test_add_user_allows_persists_and_welcomes(db, tmp_path):
     a, api = await access(db), Api()
     reply = await add_user(a, api, ADMIN, 42, "Ana Lopez")
     assert a.is_allowed(42) and reply == "✅ Ana Lopez can now use the bot. I sent them a welcome message."
-    assert api.sent == [(42, pochi.WELCOME)]
+    assert api.sent == [(42, pochi.WELCOME[0])]
     again = await access(db)                       # survives a restart
     assert again.is_allowed(42)
 
@@ -99,4 +99,4 @@ async def test_welcome_uses_the_new_persons_personality_not_the_admins(db):
         await add_user(a, api, ADMIN, 43, "Beto", prefs=Prefs(db))
     with M.speaking("pochi"):
         await add_user(a, api, ADMIN, 44, "Caro")
-    assert api.sent == [(42, pochi.WELCOME), (43, normal.WELCOME), (44, pochi.WELCOME)]
+    assert api.sent == [(42, pochi.WELCOME[0]), (43, normal.WELCOME), (44, pochi.WELCOME[0])]

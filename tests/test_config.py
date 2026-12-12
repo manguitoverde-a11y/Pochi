@@ -10,7 +10,7 @@ BASE = {"BOT_TOKEN": "123:abc",
 def test_load_settings_minimal():
     s = load_settings(BASE)
     assert s.allowed_user_ids == frozenset({10, 11, 12})
-    assert s.ig_daily_budget == 40 and s.timeout_job_s == 1800
+    assert s.ig_daily_budget == 40 and s.timeout_job_s == 300
     assert s.ig_cookies.name == "instagram.cookies.txt"
     assert s.x_cookies.name == "x.cookies.txt"
     assert s.max_upload_bytes == 50_000_000      # stay under Telegram's 50 MB even if it counts decimal MB

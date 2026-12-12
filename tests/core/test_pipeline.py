@@ -1,4 +1,5 @@
 import asyncio
+import re
 import logging
 from pathlib import Path
 
@@ -231,11 +232,50 @@ async def test_too_large(env):
 
 
 async def test_job_timeout(env):
+    from vid_down.text import pochi
     deps, src, tmp = env
     src.behaviour = ["sleep"]
     await run(deps, link())
-    assert deps.status.events[-1] == ("failed", "it took foreverrr so i gave up, try again later? 🥺")
+    kind, text = deps.status.events[-1]
+    assert kind == "failed" and text in [l.format(mins=1) for l in pochi.TIMED_OUT]   # the real minutes, not a guess
     assert job_dirs(tmp) == []
+
+
+class SlowSquish(FakeSource):
+    """Reports 'compressing' and then works longer than the base job limit."""
+
+    async def fetch(self, url, workdir, ctx):
+        self.calls.append(workdir)
+        await ctx.report("compressing")
+        await asyncio.sleep(0.8)
+        p = workdir / "a.jpg"
+        p.write_bytes(b"\xff\xd8\xff\xe0" + b"fake jpeg")
+        return FetchResult([MediaItem(p, "photo")], "cap", self.name)
+
+
+async def test_squishing_gets_extra_time_beyond_the_base_limit(env):
+    import dataclasses
+    deps, src, tmp = env
+    deps.settings = dataclasses.replace(deps.settings, timeout_job_s=0.4, timeout_compress_extra_s=3)
+    deps.router = Router([SlowSquish("youtube")])
+    await run(deps, link())
+    assert deps.status.events[-1] == ("done",)
+
+
+async def test_live_gets_its_recording_time_plus_extra(env, monkeypatch):
+    import dataclasses
+    import vid_down.core.pipeline as pl
+    from vid_down.engines.streamlink import LiveRecording
+    deps, src, tmp = env
+    deps.settings = dataclasses.replace(deps.settings, timeout_job_s=0.3, timeout_live_extra_s=0.5)
+
+    async def slow_record(runner, url, workdir, seconds):
+        await asyncio.sleep(0.6)                       # longer than the 0.3 s base limit
+        raise pl.InvalidInput("not live")
+    monkeypatch.setattr(pl, "record_live", slow_record)
+    job = live_job(1)                                   # 1 s recording + 0.5 s extra
+    await run(deps, job)
+    assert deps.status.events[-1] == ("failed", "not live")  # stopped by its own answer, not the clock
 
 
 async def test_worker_skips_paced_instagram(env):
@@ -529,7 +569,7 @@ async def test_job_messages_use_the_senders_personality(env):
     src.behaviour = [NotFound]
     await run(deps, link())
     assert deps.status.events[-1] == ("failed", normal.NOT_FOUND)
-    assert M.NOT_FOUND == pochi.NOT_FOUND          # back to the default once the job is over
+    assert M.NOT_FOUND == pochi.NOT_FOUND[0]          # back to the default once the job is over
 
 
 async def test_spoiler_setting_blurs_this_persons_media_only(env):
@@ -721,7 +761,7 @@ async def test_waiting_instagram_messages_get_a_fresh_arrival_time(env):
         await deps.ig_guard.inspect("Please wait a few minutes before you try again")
     assert await p.refresh_ig_waits() == 2
     assert [m for m, _ in deps.api.edits] == [101, 102]
-    assert all("around" in t for _, t in deps.api.edits)
+    assert all(re.search(r"\d\d:\d\d", t) for _, t in deps.api.edits)   # a clock time in every message
     assert await p.refresh_ig_waits() == 0                     # nothing changed: no edits
     await deps.queue.claim_next(lambda j: asyncio.sleep(0, True))
     deps.clock.advance(3600)

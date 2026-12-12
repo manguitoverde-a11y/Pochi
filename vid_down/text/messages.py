@@ -9,6 +9,7 @@ Admin-only replies (cookies, adding users, /status, /info) stay plain so they're
 from __future__ import annotations
 
 import contextlib
+import random
 from contextvars import ContextVar
 
 from . import normal, pochi
@@ -25,13 +26,31 @@ def current():
     return PERSONAS.get(persona_var.get(), PERSONAS[DEFAULT])
 
 
-def __getattr__(name: str):
-    if not name.isupper():
-        raise AttributeError(name)
+def _raw(name: str):
     try:
         return getattr(current(), name)
     except AttributeError:
         return getattr(PERSONAS[DEFAULT], name)
+
+
+choose = random.choice   # tests swap this for a predictable pick
+
+
+def _pick(value):
+    """Pochi keeps several lines for most messages (a tuple): any read picks one at random."""
+    return choose(value) if isinstance(value, tuple) else value
+
+
+def pool(name: str) -> tuple:
+    """All the lines this personality has for a message (status messages pick one per job from this)."""
+    value = _raw(name)
+    return value if isinstance(value, tuple) else (value,)
+
+
+def __getattr__(name: str):
+    if not name.isupper():
+        raise AttributeError(name)
+    return _pick(_raw(name))
 
 
 @contextlib.contextmanager
@@ -54,15 +73,15 @@ def queue_message(pos: int, ig_wait_s: float | None, now: float) -> str:
     import time as _time
     p = current()
     if not ig_wait_s:
-        return p.QUEUED.format(pos=pos)
+        return _pick(p.QUEUED).format(pos=pos)
     eta = math.ceil((now + ig_wait_s) / 60) * 60   # round up to the next minute
-    return p.QUEUED_IG_AT.format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(eta)))
+    return _pick(p.QUEUED_IG_AT).format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(eta)))
 
 
 
 def queued_exact(pos: int) -> str:
-    return current().QUEUED_EXACT.format(pos=pos)
+    return _pick(current().QUEUED_EXACT).format(pos=pos)
 
 
 def trim_past_end(length: str) -> str:
-    return current().TRIM_PAST_END.format(length=length)
+    return _pick(current().TRIM_PAST_END).format(length=length)

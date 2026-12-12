@@ -112,7 +112,7 @@ class SubprocessRunner:
             _kill_group(proc)
             await proc.wait()
             log.warning("timeout after %ss in stage %s: %s", timeout, stage, argv[0])
-            raise TimedOut(stage) from None
+            raise TimedOut(stage, minutes=timeout / 60) from None
         except asyncio.CancelledError:
             _kill_group(proc)
             await proc.wait()

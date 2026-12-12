@@ -58,9 +58,10 @@ class TooLarge(UserFacingError):
 
 
 class TimedOut(UserFacingError):
-    def __init__(self, stage: str):
+    def __init__(self, stage: str, minutes: float | None = None):
         self.stage = stage
-        super().__init__(M.TIMED_OUT, f"stage={stage}")
+        mins = max(1, math.ceil(minutes)) if minutes else 1
+        super().__init__(M.TIMED_OUT.format(mins=mins), f"stage={stage}")
 
 
 class SiteCoolingDown(UserFacingError):

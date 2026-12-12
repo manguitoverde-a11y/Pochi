@@ -15,7 +15,7 @@ FAILED_PREFIX = "❌ "
 # --- why a job failed ------------------------------------------------------------------------------
 UNSUPPORTED = "This link isn't supported."
 NOT_FOUND = "That post was deleted or is private."
-TIMED_OUT = "This took too long and was stopped. Try again later."
+TIMED_OUT = "This took longer than {mins} minutes and was stopped. Try again later."
 DOWNLOAD_FAILED = "The download failed. Try again."
 TOO_BIG = "The file is too big. The limit is {limit} MB."
 TOO_BIG_TO_DOWNLOAD = "The video is over {size}, too big to download."

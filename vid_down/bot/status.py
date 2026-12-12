@@ -46,10 +46,8 @@ def progress_bar(pct: float, cells: int = 10) -> str:
 def stage_text(stage: str, seed: str | None = None) -> str:
     """A step's message. Pochi has a pool of lines per step: she picks one per job (the seed), so it
     doesn't change every time the progress bar updates, but varies from job to job."""
-    text = getattr(M, STAGES.get(stage, "WORKING"))
-    if isinstance(text, tuple):
-        return random.Random(f"{seed}:{stage}").choice(text) if seed else random.choice(text)
-    return text
+    lines = M.pool(STAGES.get(stage, "WORKING"))
+    return random.Random(f"{seed}:{stage}").choice(lines) if seed else random.choice(lines)
 
 
 @dataclass

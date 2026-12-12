@@ -40,7 +40,9 @@ class Settings:
     timeout_remux_s: float = 300.0
     timeout_reencode_min_s: float = 600.0
     timeout_send_s: float = 600.0
-    timeout_job_s: float = 1800.0
+    timeout_job_s: float = 300.0             # 5 minutes per job (queue time doesn't count)...
+    timeout_compress_extra_s: float = 900.0  # ...+15 minutes once it starts squishing a big video
+    timeout_live_extra_s: float = 600.0      # /live: the recording time + 10 minutes
     cookie_warn_days: int = 7
     cache_enabled: bool = True
 
