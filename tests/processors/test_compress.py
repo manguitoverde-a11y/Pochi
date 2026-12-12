@@ -117,3 +117,66 @@ async def test_real_compress_fits_limit(tmp_path, db):
     out = await make_telegram_ready(ctx, MediaItem(src, "video"))
     info = await probe(ctx.runner, out.path, timeout=30)
     assert out.path.stat().st_size <= 600_000 and info.vcodec == "h264" and info.acodec == "aac"
+
+
+def _live_probe(duration):
+    return json.dumps({"format": {"duration": str(duration), "size": str(80 * MB), "format_name": "mpegts"},
+                       "streams": [{"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p"},
+                                   {"codec_type": "audio", "codec_name": "aac", "channels": 2}]})
+
+
+class SquishRunner(FakeRunner):
+    """ffmpeg 'outputs' files of the given sizes, one per attempt (sparse files: instant)."""
+
+    def __init__(self, probe_json, sizes):
+        super().__init__()
+        self.probe_json, self.sizes, self.kbps = probe_json, list(sizes), []
+
+    async def run(self, argv, *, timeout, stage, cwd=None, on_output=None):
+        if argv[0] == "ffprobe":
+            return RunResult(0, self.probe_json, "")
+        if "-b:v" in argv:
+            self.kbps.append(int(argv[argv.index("-b:v") + 1].rstrip("k")))
+            size = self.sizes.pop(0) if self.sizes else 99 * MB
+        else:
+            size = 0
+        out = Path(argv[-1])
+        with open(out, "wb") as f:
+            f.truncate(size or 1)
+        return RunResult(0, "", "")
+
+
+@pytest.mark.anyio
+async def test_keeps_squishing_until_it_fits(tmp_path, db):
+    r = SquishRunner(_live_probe(150), [70 * MB, 60 * MB, 52 * MB, 30 * MB])
+    ctx = make_ctx(tmp_path, db, r)
+    src = ctx.workdir / "live.ts"
+    with open(src, "wb") as f:
+        f.truncate(80 * MB)
+    item = await make_telegram_ready(ctx, MediaItem(src, "video"))
+    assert item.path.stat().st_size == 30 * MB
+    assert len(r.kbps) == 4 and r.kbps == sorted(r.kbps, reverse=True)     # smaller every round
+    assert ctx.reports.count("compressing") == 4                          # each round gets its own time
+
+
+@pytest.mark.anyio
+async def test_gives_up_only_after_six_tries_or_at_the_quality_floor(tmp_path, db):
+    r = SquishRunner(_live_probe(150), [])                                # never fits
+    ctx = make_ctx(tmp_path, db, r)
+    src = ctx.workdir / "live.ts"
+    with open(src, "wb") as f:
+        f.truncate(80 * MB)
+    with pytest.raises(TooLarge):
+        await make_telegram_ready(ctx, MediaItem(src, "video"))
+    assert 2 < len(r.kbps) <= 6 and min(r.kbps) >= 150
+
+
+@pytest.mark.anyio
+async def test_live_recordings_trust_the_recorded_length(tmp_path, db):
+    r = SquishRunner(_live_probe(5000), [30 * MB])                        # ads broke the clock: "83 minutes"
+    ctx = make_ctx(tmp_path, db, r)
+    src = ctx.workdir / "live.ts"
+    with open(src, "wb") as f:
+        f.truncate(80 * MB)
+    await make_telegram_ready(ctx, MediaItem(src, "video"), max_duration=150)
+    assert r.kbps[0] >= 1500                                              # planned for 2:30, not 83 minutes

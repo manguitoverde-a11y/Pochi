@@ -1,6 +1,8 @@
 """Make videos play in Telegram and WhatsApp: MP4 + faststart, H.264 8-bit, AAC stereo ≤128 kbps."""
 from __future__ import annotations
 
+import dataclasses
+
 from pathlib import Path
 import logging
 from typing import Literal
@@ -73,7 +75,9 @@ async def fit(ctx: JobContext, path: Path, info: ProbeInfo) -> MediaItem:
     return MediaItem(path, "video")
 
 
-async def make_telegram_ready(ctx: JobContext, item: MediaItem) -> MediaItem:
+async def make_telegram_ready(ctx: JobContext, item: MediaItem, max_duration: float | None = None) -> MediaItem:
+    """max_duration: the most it can last (a /live recording: what we asked for). Streams' clocks break
+    with ads and hiccups, and a wrong length makes the squish aim wrong."""
     if item.kind == "photo":
         from .images import prepare_photo
         item = await prepare_photo(ctx, item)
@@ -81,6 +85,9 @@ async def make_telegram_ready(ctx: JobContext, item: MediaItem) -> MediaItem:
         check_size(ctx, item.path)
         return item
     info = await probe(ctx.runner, item.path, timeout=ctx.settings.timeout_probe_s)
+    if max_duration and (not info.duration or info.duration > max_duration * 1.1):
+        log.info("Using the recorded length (%.0f s) instead of the reported %s", max_duration, info.duration)
+        info = dataclasses.replace(info, duration=float(max_duration))
     if not info.vcodec:
         check_size(ctx, item.path)
         return MediaItem(item.path, "audio" if info.acodec else item.kind)

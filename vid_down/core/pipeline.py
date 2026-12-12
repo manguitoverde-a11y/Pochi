@@ -339,7 +339,7 @@ class Pipeline:
         log.info("Recorded %.0f s of a live stream (%s)", time.monotonic() - t0, _mb([src]))
         await report("processing")
         async with self.heavy:
-            item = await make_telegram_ready(ctx, MediaItem(src, "video"))
+            item = await make_telegram_ready(ctx, MediaItem(src, "video"), max_duration=seconds)
         caption = live_caption(url, rec.author, rec.title)
         sent = await self._send(job, FetchResult([item], caption, "live"), report)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
