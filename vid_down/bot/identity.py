@@ -20,7 +20,7 @@ USER_COMMANDS = [
     ("info", "ur stats 📊"),
     ("status", "how long the line is ⏳"),
     ("audio", "just the sound, as mp3 🎧"),
-    ("live", "record a live stream (2:30 max) 🔴"),
+    ("live", "record a live stream (2:00 max) 🔴"),
     ("trim", "cut a video ✂️"),
     ("convert", "turn a video into mp4 🎬"),
 ]

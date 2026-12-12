@@ -337,7 +337,7 @@ NO_VIDEO_TO_EDIT = (
 RECORDING = (
     "🔴 recording the live for u~ back in a few mins ⏳",
     "🔴 shhh, pochi is recording the stream rn~ ✨",
-    "🔴 capturing the live! gimme up to 2:30 🎬💕",
+    "🔴 capturing the live! gimme up to 2:00 🎬💕",
     "🔴 eyes glued to the stream for u~ (ง •̀_•́)ง",
     "🔴 rolling tape on this live, hang tight~ ⏳",
     "🔴 recording in progress! don't distract me uwu ✨",
@@ -371,16 +371,16 @@ NOT_LIVE = (
     "offline!! pochi can't record an empty room 🎀",
 )
 LIVE_USAGE = (
-    "send /live and a stream link pwease~ add a time like 1:00 if u want less (max 2:30) 🔴",
-    "use /live + a stream link! optional length like 1:00 works too (max 2:30) uwu",
-    "type /live with a stream link~ add 1:00 for a shorter clip, up to 2:30 :3",
-    "give me /live + a stream link! u can add a duration like 1:00 (max 2:30) owo",
-    "format: /live + stream link, plus an optional time like 1:00 (max 2:30) ✨",
-    "send /live and a stream link pwease~ set a time like 1:00 if needed, max 2:30 💖",
-    "pochi needs /live + a stream link! add 1:00 for custom length, max 2:30 ( ˶ˆᗜˆ˵ )",
-    "try /live + stream link~ optional duration like 1:00 is fine, cap is 2:30 🎀",
-    "use /live with a stream link, and an optional time like 1:00 (up to 2:30) 🥺",
-    "drop /live + a stream link! u can add 1:00 if u don't want the full 2:30 o///o",
+    "send /live and a stream link pwease~ add a time like 1:00 if u want less (max 2:00) 🔴",
+    "use /live + a stream link! optional length like 1:00 works too (max 2:00) uwu",
+    "type /live with a stream link~ add 1:00 for a shorter clip, up to 2:00 :3",
+    "give me /live + a stream link! u can add a duration like 1:00 (max 2:00) owo",
+    "format: /live + stream link, plus an optional time like 1:00 (max 2:00) ✨",
+    "send /live and a stream link pwease~ set a time like 1:00 if needed, max 2:00 💖",
+    "pochi needs /live + a stream link! add 1:00 for custom length, max 2:00 ( ˶ˆᗜˆ˵ )",
+    "try /live + stream link~ optional duration like 1:00 is fine, cap is 2:00 🎀",
+    "use /live with a stream link, and an optional time like 1:00 (up to 2:00) 🥺",
+    "drop /live + a stream link! u can add 1:00 if u don't want the full 2:00 o///o",
 )
 NO_AUDIO = (
     "that one has no sound… nothing to grab (・・;)",
@@ -509,7 +509,7 @@ HELP = (
     "send me a link and i'll grab the video or photos~ tiktok, instagram (posts, reels, stories), x, reddit, "
     "youtube, facebook, twitch clips, 4chan and lots more ✨\n"
     "/audio + a link — just the sound, as an mp3 🎧\n"
-    "/live + a stream link — i'll record up to 2:30 of it 🔴\n\n"
+    "/live + a stream link — i'll record up to 2:00 of it 🔴\n\n"
     "✂️ editing videos (up to 20 MB)\n"
     "put the command in the video's caption, or reply to the video with it:\n"
     "• /trim 0:10-0:45 — cut a part (fast)\n"

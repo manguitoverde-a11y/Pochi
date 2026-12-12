@@ -108,16 +108,16 @@ WORKING = (
 )
 
 RECORDING = (
-    '🔴 Recording the live stream from orbit (up to 2:30).',
-    '🔴 Observing your live broadcast. Up to 2:30 of field notes 🛸',
-    '🔴 Recording up to 2:30. Your streamers are fascinating 🌌',
-    '🔴 Intercepting the live signal for up to 2:30.',
-    '🔴 Taping this broadcast from a safe distance (up to 2:30) 👽',
-    '🔴 Live specimen under observation. Up to 2:30 🔭',
-    '🔴 Recording up to 2:30. They do not know we are watching 🛸',
-    '🔴 ⍀⟒☊⍜⍀⎅⟟⋏☌. Up to 2:30 of Earth culture.',
-    '🔴 Capturing the live feed (max 2:30). For science 🔬',
-    '🔴 Recording the stream, up to 2:30. Please remain quiet 📡',
+    '🔴 Recording the live stream from orbit (up to 2:00).',
+    '🔴 Observing your live broadcast. Up to 2:00 of field notes 🛸',
+    '🔴 Recording up to 2:00. Your streamers are fascinating 🌌',
+    '🔴 Intercepting the live signal for up to 2:00.',
+    '🔴 Taping this broadcast from a safe distance (up to 2:00) 👽',
+    '🔴 Live specimen under observation. Up to 2:00 🔭',
+    '🔴 Recording up to 2:00. They do not know we are watching 🛸',
+    '🔴 ⍀⟒☊⍜⍀⎅⟟⋏☌. Up to 2:00 of Earth culture.',
+    '🔴 Capturing the live feed (max 2:00). For science 🔬',
+    '🔴 Recording the stream, up to 2:00. Please remain quiet 📡',
 )
 
 RESUMED = (
@@ -420,16 +420,16 @@ NOT_LIVE = (
 )
 
 LIVE_USAGE = (
-    'Send /live with a stream link. Add a time like 1:00 for a shorter clip (max 2:30) 🌌',
-    'Use /live + a stream link. Add 1:00 for a shorter recording (max 2:30).',
-    '/live + a stream link records up to 2:30. Add a time like 1:00 for less 👽',
-    'Send /live and a stream link. Optional: a time like 1:00 (max 2:30) 🔭',
-    'We record lives with /live + a link. Add 1:00 for a shorter clip. Max 2:30 🛸',
-    '⟟⋏⌇⏁⍀⎍☊⏁⟟⍜⋏⌇: /live + stream link, optional time like 1:00 (max 2:30).',
-    "Send /live with the stream's link. Add a length like 1:00 if you wish (max 2:30) 👽",
-    '/live + link, plus an optional time like 1:00. We stop at 2:30 📡',
-    'Give us /live and a stream link. A time like 1:00 makes it shorter (max 2:30).',
-    'Format: /live link, or /live link 1:00 for a shorter clip. Max 2:30 🛸',
+    'Send /live with a stream link. Add a time like 1:00 for a shorter clip (max 2:00) 🌌',
+    'Use /live + a stream link. Add 1:00 for a shorter recording (max 2:00).',
+    '/live + a stream link records up to 2:00. Add a time like 1:00 for less 👽',
+    'Send /live and a stream link. Optional: a time like 1:00 (max 2:00) 🔭',
+    'We record lives with /live + a link. Add 1:00 for a shorter clip. Max 2:00 🛸',
+    '⟟⋏⌇⏁⍀⎍☊⏁⟟⍜⋏⌇: /live + stream link, optional time like 1:00 (max 2:00).',
+    "Send /live with the stream's link. Add a length like 1:00 if you wish (max 2:00) 👽",
+    '/live + link, plus an optional time like 1:00. We stop at 2:00 📡',
+    'Give us /live and a stream link. A time like 1:00 makes it shorter (max 2:00).',
+    'Format: /live link, or /live link 1:00 for a shorter clip. Max 2:00 🛸',
 )
 
 NO_AUDIO = (
@@ -649,7 +649,7 @@ HELP = (
     "Send us a link and we will beam down the video or photos. We support TikTok, Instagram (posts, reels, "
     "stories), X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more of your planet's sites.\n"
     "/audio + a link — only the sound, as an MP3\n"
-    "/live + a stream link — we record up to 2:30 of a live stream\n\n"
+    "/live + a stream link — we record up to 2:00 of a live stream\n\n"
     "✂️ The editing lab (videos up to 20 MB)\n"
     "Put the command in the video's caption, or reply to the video with it:\n"
     "• /trim 0:10-0:45 — cut a part (fast)\n"
