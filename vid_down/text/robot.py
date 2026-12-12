@@ -110,7 +110,7 @@ RECORDING = (
     "🔴 REC_ACTIVE: Trapping live photons in magnetic bottle.",
     "🔴 STREAM_DUMP: Siphoning real-time broadcast telemetry.",
     "🔴 CAPTURE_MODE: Freezing live stream into binary amber.",
-    "🔴 RECORDING: Intercepting orbital broadcast waves (2:00).",
+    "🔴 RECORDING: Intercepting orbital broadcast waves (3:30).",
     "🔴 SENSOR_LOCK: Archiving live dimensional broadcast.",
     "🔴 INGESTING LIVE STREAM: Harvesting real-time electrons.",
     "🔴 LIVE_CAPTURE: Recording continuous temporal stream.",
@@ -419,16 +419,16 @@ NOT_LIVE = (
 )
 
 LIVE_USAGE = (
-    "SYNTAX: Send /live + stream link; optional duration like 1:00 (max 2:00).",
-    "USAGE_SPEC: Input /live + stream link, plus optional time like 1:00 (max 2:00).",
-    "PROTOCOL: Transmit /live + stream link; add time like 1:00 if needed (max 2:00).",
-    "LIVE_SYNTAX: Pair /live with stream link; optional length e.g. 1:00 (max 2:00).",
-    "COMMAND_FORMAT: Send /live + stream link; add 1:00 for custom cap (max 2:00).",
-    "INPUT_GUIDE: Use /live + stream link; optional timer like 1:00 (limit 2:00).",
-    "CAPTURE_USAGE: Provide /live + stream link and optional duration 1:00 (max 2:00).",
-    "CALIBRATION: Send /live + stream link; add 1:00 for shorter dump (max 2:00).",
-    "DIRECTIVE: Execute /live + stream link; optional duration 1:00 (max 2:00).",
-    "FORMAT_HINT: Enter /live + stream link; add time like 1:00 (cap 2:00).",
+    "SYNTAX: Send /live + stream link; optional duration like 1:00 (max 3:30).",
+    "USAGE_SPEC: Input /live + stream link, plus optional time like 1:00 (max 3:30).",
+    "PROTOCOL: Transmit /live + stream link; add time like 1:00 if needed (max 3:30).",
+    "LIVE_SYNTAX: Pair /live with stream link; optional length e.g. 1:00 (max 3:30).",
+    "COMMAND_FORMAT: Send /live + stream link; add 1:00 for custom cap (max 3:30).",
+    "INPUT_GUIDE: Use /live + stream link; optional timer like 1:00 (limit 3:30).",
+    "CAPTURE_USAGE: Provide /live + stream link and optional duration 1:00 (max 3:30).",
+    "CALIBRATION: Send /live + stream link; add 1:00 for shorter dump (max 3:30).",
+    "DIRECTIVE: Execute /live + stream link; optional duration 1:00 (max 3:30).",
+    "FORMAT_HINT: Enter /live + stream link; add time like 1:00 (cap 3:30).",
 )
 
 NO_AUDIO = (
@@ -648,7 +648,7 @@ HELP = (
     "Transmit a URL; Pochi-Bot returns the video or photos. Supported hosts: TikTok, Instagram (posts, reels, "
     "stories), X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more.\n"
     "/audio + link — AUDIO_ONLY: extract the sound as MP3\n"
-    "/live + stream link — RECORD_MODE: capture up to 2:00 of a live stream\n"
+    "/live + stream link — RECORD_MODE: capture up to 3:30 of a live stream\n"
     "   SHORTER_CAPTURE: add a time, e.g. /live link 1:00\n"
     "   EARLY_HALT: tap ⏹ Stop and send (or /livestop)\n\n"
     "✂️ EDIT_MODULE (videos up to 20 MB)\n"

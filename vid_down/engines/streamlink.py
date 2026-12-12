@@ -28,7 +28,7 @@ class LiveRecording:
     max_seconds: float = 0      # the longest it can be (what we asked for, plus the start-up on continuous streams)
 
 TARGET_HEIGHT, MIN_HEIGHT = 720, 360   # best quality up to 720p; below 360p isn't worth watching
-MAX_SECONDS = 120                   # 2:00
+MAX_SECONDS = 210                   # 3:30
 STARTUP_S = 120                     # finding the stream, ads, the last segment
 CONTINUOUS_STARTUP_S = 20           # TikTok-style streams: connecting takes a few seconds
 TIKTOK_ORDER = ("hd", "sd", "origin", "uhd", "ld")   # h264_hd is about 720p; H.265 would need slow converting

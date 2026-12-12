@@ -185,10 +185,10 @@ def test_what_audio_uses():
 
 
 @pytest.mark.parametrize("args,expected", [
-    ("https://twitch.tv/x", ("https://twitch.tv/x", 120)),
+    ("https://twitch.tv/x", ("https://twitch.tv/x", 210)),
     ("https://twitch.tv/x 1:00", ("https://twitch.tv/x", 60)),
     ("https://twitch.tv/x 45", ("https://twitch.tv/x", 45)),
-    ("https://twitch.tv/x 9:00", ("https://twitch.tv/x", 120)),     # capped at 2:00
+    ("https://twitch.tv/x 9:00", ("https://twitch.tv/x", 210)),     # capped at 3:30
     ("2:00 https://twitch.tv/x", ("https://twitch.tv/x", 120)),
 ])
 def test_live_args(args, expected):

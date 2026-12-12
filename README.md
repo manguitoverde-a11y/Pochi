@@ -35,7 +35,7 @@ Every platform has its own emoji and layout, kept in one easy-to-edit list. Site
 ## 🎧 More than downloads
 
 - **`/audio`**: just the sound of any video, as an MP3, from a link or a video you already have
-- **`/live`**: record up to 2:00 of a live stream (Twitch, YouTube, TikTok and more) and get it as a video. Lives record in their own lane, so other links don't have to wait.
+- **`/live`**: record up to 3:30 of a live stream (Twitch, YouTube, TikTok and more) and get it as a video. Lives record in their own lane, so other links don't have to wait.
 - **`/trim 0:10-0:45`**: cut the part you want, fast or frame-perfect
 - **`/convert`**: turn any video into a normal MP4 that plays everywhere
 - **📢 Share button**: post anything you got straight to your Telegram channel with one tap

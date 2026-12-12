@@ -43,7 +43,7 @@ def audio_source(urls: list[str], *, own_video: bool, reply_video: bool, reply_u
 
 
 _TIME = re.compile(r"^(?:(\d+):)?(\d+)(?::(\d+))?$")
-LIVE_MAX_S, LIVE_MIN_S = 120, 5
+LIVE_MAX_S, LIVE_MIN_S = 210, 5
 
 
 def _seconds(token: str) -> int | None:
@@ -58,7 +58,7 @@ def _seconds(token: str) -> int | None:
 
 
 def parse_live(args: str) -> tuple[str, int]:
-    """'/live <link> [m:ss]' -> (link, seconds), at most 2:00."""
+    """'/live <link> [m:ss]' -> (link, seconds), at most 3:30."""
     from ..text.messages import LIVE_USAGE
     url, seconds = None, LIVE_MAX_S
     for token in (args or "").split():
