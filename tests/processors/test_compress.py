@@ -24,10 +24,29 @@ def test_short_video_keeps_1080p():
     assert (p.video_kbps + p.audio_kbps) * 1000 / 8 * 60 < 50 * MB
 
 
-def test_short_clip_bitrate_is_capped():
-    # a 38 s clip doesn't need 10 Mbps: a smaller file uploads much faster
+def test_short_clip_bitrate_is_capped_like_v1():
+    # a 38 s clip doesn't need 10 Mbps: v1 capped 1080p at 3000 kbps, and a smaller file uploads faster
     p = plan_compress(duration=38, limit_bytes=50_000_000)
-    assert p.video_kbps == 5000 and p.height == 1080
+    assert p.video_kbps == 3000 and p.height == 1080
+
+
+def test_aims_for_40_mb_like_v1():
+    for minutes in (2, 4, 10, 20):
+        p = plan_compress(duration=minutes * 60, limit_bytes=50 * MB)
+        assert (p.video_kbps + p.audio_kbps) * 1000 / 8 * minutes * 60 <= 40 * MB
+
+
+def test_very_long_videos_use_the_full_room_instead_of_being_refused():
+    p = plan_compress(duration=30 * 60, limit_bytes=50 * MB)     # 40 MB would be unwatchable; 46 MB is not
+    assert p.video_kbps >= 150
+    assert (p.video_kbps + p.audio_kbps) * 1000 / 8 * 30 * 60 <= 0.92 * 50 * MB
+
+
+def test_compress_caps_frame_rate_at_30():
+    from pathlib import Path
+    from vid_down.processors.compress import compress_args
+    args = compress_args(Path("in.mp4"), plan_compress(duration=60, limit_bytes=50 * MB))
+    assert args[args.index("-fpsmax") + 1] == "30"      # 60 fps becomes 30; 24 or 30 fps stay as they are
 
 
 def test_size_messages_say_50_mb():

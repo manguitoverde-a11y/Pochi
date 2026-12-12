@@ -12,8 +12,10 @@ from .probe import ProbeInfo
 
 log = logging.getLogger(__name__)
 MB = 1024 * 1024
-OVERHEAD = 0.92          # leave room for MP4 container overhead and bitrate overshoot
-MAX_VIDEO_KBPS = 5000    # plenty for 1080p; higher only makes a bigger, slower upload
+TARGET = 0.8             # aim for 40 of Telegram's 50 MB, like v1: room for overshoot, and a faster upload
+LONG_TARGET = 0.92       # very long videos may use the full room rather than be refused
+MAX_VIDEO_KBPS = 3000    # v1's cap for 1080p; more only makes a bigger, slower upload
+MAX_FPS = 30             # 60 fps spends half the bits on extra frames
 
 
 @dataclass
@@ -27,10 +29,13 @@ def plan_compress(duration: float | None, limit_bytes: int, min_video_kbps: int 
     limit_mb = human_size(limit_bytes)
     if not duration or duration <= 0:
         raise TooLarge(0, message=M.UNKNOWN_LENGTH.format(limit=limit_mb))
-    total = limit_bytes * 8 / 1000 / duration * OVERHEAD
-    audio = 128 if total >= 1500 else 96 if total >= 600 else 64
-    video = min(int(total - audio), MAX_VIDEO_KBPS)
-    if video < min_video_kbps:
+    for target in (TARGET, LONG_TARGET):
+        total = limit_bytes * 8 / 1000 / duration * target
+        audio = 128 if total >= 1500 else 96 if total >= 600 else 64
+        video = min(int(total - audio), MAX_VIDEO_KBPS)
+        if video >= min_video_kbps:
+            break
+    else:
         raise TooLarge(0, message=M.TOO_LONG_EVEN_COMPRESSED)
     height = 1080 if video >= 2500 else 720 if video >= 1200 else 480 if video >= 600 else 360
     return CompressPlan(video, audio, height)
@@ -40,7 +45,7 @@ def compress_args(src: Path, plan: CompressPlan, audio_filter: str | None = None
     v = plan.video_kbps
     return ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
             "-c:v", "libx264", "-preset", "veryfast", "-b:v", f"{v}k", "-maxrate", f"{int(v * 1.5)}k",
-            "-bufsize", f"{v * 2}k", "-pix_fmt", "yuv420p",
+            "-bufsize", f"{v * 2}k", "-pix_fmt", "yuv420p", "-fpsmax", str(MAX_FPS),
             "-vf", f"scale=-2:'trunc(min(ih,{plan.height})/2)*2'",
             "-c:a", "aac", "-b:a", f"{plan.audio_kbps}k", "-ac", "2",
             *(["-af", audio_filter] if audio_filter else []), "-movflags", "+faststart"]
