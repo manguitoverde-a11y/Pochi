@@ -76,7 +76,7 @@ sudo mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/pochi.conf
 sudo systemctl restart systemd-journald
 sudo usermod -aG systemd-journal $USER
-echo "alias pochi-logs='journalctl --user-unit vid-down -f -o cat -a'" >> ~/.bashrc
+echo "alias pochi-logs='journalctl _SYSTEMD_USER_UNIT=vid-down.service -f -o cat -a'" >> ~/.bashrc
 sudo reboot
 ```
 
