@@ -84,7 +84,7 @@ async def test_button_switches_between_daily_and_normal_while_on(db):
 
 def test_settings_button_says_daily_and_todays_pick():
     _, rows = settings_view({}, persona="alien", daily=True)
-    assert rows[-1] == [("🎭 Talks like: 🎲 Daily (today: Alien Pochi 👽)", "persona:next")]
+    assert rows[-1] == [("🎲 Today: Alien Pochi 👽", "persona:next")]
     _, rows = settings_view({}, persona="normal", daily=True)
     assert rows[-1] == [("🎭 Talks like: Normal 💬", "persona:next")]
 

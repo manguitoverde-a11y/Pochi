@@ -43,7 +43,7 @@ def test_format_status_cooling_and_admin_only_fields():
     import calendar
     until = calendar.timegm((2026, 11, 25, 14, 5, 0))
     user = format_status(snap(IgStatus("cooling", until, 3)), is_admin=False)
-    assert "cooling down until 14:05" in user and "ABC123" in user and "Uptime" not in user
+    assert "cooling down\n  until 14:05" in user and "ABC123" in user and "Uptime" not in user
     admin = format_status(snap(IgStatus("ok", None, 3)), is_admin=True)
     assert "Uptime" in admin and "yt-dlp 2026.11.01" in admin
 

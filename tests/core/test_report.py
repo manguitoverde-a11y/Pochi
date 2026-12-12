@@ -23,13 +23,13 @@ def test_report_has_the_week_in_numbers():
     text = weekly_report(week, previous=[row("x", 1)] * 3, start=local(2026, 12, 4, 20), end=local(2026, 12, 10, 20),
                          warnings=["X cookie expires in 5 days"])
     assert "Pochi's week" in text and "Dec 4" in text and "Dec 10" in text
-    assert "8 links" in text and "7 worked (88%)" in text and "▲ 5 vs last week" in text
-    assert "Busiest: Instagram 3 · X 3" in text
+    assert "8 links" in text and "7 worked (88%)" in text and "📈 5 more than last week" in text
+    assert "🏆 Busiest\n  1. Instagram · 3\n  2. X · 3" in text
     assert "Fastest: Other sites" in text or "Fastest: X" in text
-    assert "Slowest: Facebook avg 41 s" in text
-    assert "post deleted or private 1×" in text and "vimeo.com 1×" in text
+    assert "Slowest: Facebook (41 s)" in text
+    assert "  1× post deleted or private" in text and "  vimeo.com · 1× (1 ok)" in text
     assert "1 squished" in text and "1 from cache" in text
-    assert "⚠️ Heads up: X cookie expires in 5 days" in text
+    assert "⚠️ Heads up\n  X cookie expires in 5 days" in text
 
 
 def test_quiet_week():
@@ -47,7 +47,7 @@ def test_health_warnings():
     now = 1_000_000.0
     w = health_warnings(now, cookie_expiry={"x": now + 5 * 86400, "reddit": now + 100 * 86400, "instagram": None},
                         sd_used_pct=91, ram_free_bytes=150_000_000, temp_c=74.0)
-    assert "X cookie expires in 5 days" in w and any("SD card 91% full" in x for x in w)
+    assert "X cookie: 5 days left" in w and any("SD card 91% full" in x for x in w)
     assert any("RAM disk" in x for x in w) and any("74°C" in x for x in w) and not any("Reddit" in x for x in w)
     assert health_warnings(now, {}, 40, 2_000_000_000, 50.0) == []
 
@@ -74,4 +74,4 @@ async def test_build_weekly_from_the_database(tmp_path):
     await db.metric_add(row("x", 12, finished_at=now - 20 * 86400))           # older: ignored
     text = await build_weekly(settings(tmp_path), db, now)
     await db.close()
-    assert "1 link ·" in text and "same as last week" in text
+    assert "1 link ·" in text and "Same as last week" in text

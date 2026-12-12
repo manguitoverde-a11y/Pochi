@@ -136,7 +136,7 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
     from vid_down.bot.prefs import boss_view
     text, rows = boss_view(budget=40, used=12)
     assert "Boss settings" in text and "12 / 40" in text
-    assert rows == [[("➖ 5", "igb:-5"), ("📸 Insta: 40/day", "noop"), ("➕ 5", "igb:+5")],
+    assert rows == [[("➖ 5", "igb:-5"), ("📸 40/day", "noop"), ("➕ 5", "igb:+5")],
                     [("🎲 Daily personality  ⚪", "daily:toggle")], [("‹ Back", "boss:back")]]
 
 

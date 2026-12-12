@@ -89,9 +89,8 @@ def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bo
     rows = [[(f"{getattr(M, LABELS[k])}  {ON if values.get(k, DEFAULTS[k]) else OFF}", f"pref:{k}")]
             for k in DEFAULTS]
     name = M.PERSONA_NAMES.get(persona, persona)
-    if daily and persona != "normal":
-        name = f"🎲 Daily (today: {name})"
-    rows.append([(M.PERSONA_BUTTON.format(name=name), "persona:next")])
+    label = f"🎲 Today: {name}" if daily and persona != "normal" else M.PERSONA_BUTTON.format(name=name)
+    rows.append([(label, "persona:next")])
     if is_boss:
         rows.append([("👑 Boss settings ›", "boss:open")])
     return f"{M.SETTINGS_TITLE}\n{M.SETTINGS_HINT}\n\n{M.SETTINGS_GUIDE}", rows
@@ -102,6 +101,6 @@ def boss_view(budget: int, used: int, daily: bool = False) -> tuple[str, list[li
     text = (f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕.\n\n"
             "🎲 Daily personality: everyone gets the same one each day (Pochi, Pochi-Bot or Alien Pochi). "
             "People who picked Normal keep Normal.")
-    return text, [[("➖ 5", "igb:-5"), (f"📸 Insta: {budget}/day", "noop"), ("➕ 5", "igb:+5")],
+    return text, [[("➖ 5", "igb:-5"), (f"📸 {budget}/day", "noop"), ("➕ 5", "igb:+5")],
                   [(f"🎲 Daily personality  {ON if daily else OFF}", "daily:toggle")],
                   [("‹ Back", "boss:back")]]

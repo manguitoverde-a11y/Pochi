@@ -101,19 +101,42 @@ def gb(n: int) -> str:
     return f"{n / 1e9:.2f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
 
 
+PHONE = 34   # characters that fit on one line of a phone with big text
+
+
+def clip(text: str, width: int = PHONE) -> str:
+    """Shorten a line so it doesn't wrap on a phone."""
+    return text if len(text) <= width else text[:width - 1].rstrip(" ,.;:-") + "…"
+
+
+def _block(name: str, jobs: int, ok: int, avg: float, slowest: float, extra: list[str]) -> list[str]:
+    pct = round(100 * ok / jobs) if jobs else 0
+    lines = [f"{name} · {jobs} job{'s' if jobs != 1 else ''} · {pct}% ok"]
+    lines.append(f"  avg {_secs(avg)} · slowest {_secs(slowest)}" if ok else "  nothing worked")
+    if extra:
+        lines.append("  " + " · ".join(extra))
+    return lines
+
+
+def overall(summary: list[SiteSummary]) -> tuple[int, int, float, float]:
+    """(jobs, worked, average seconds over every job that worked, slowest) for all sites together."""
+    jobs, ok = sum(s.jobs for s in summary), sum(s.ok for s in summary)
+    avg = sum(s.avg_s * s.ok for s in summary) / ok if ok else 0.0
+    return jobs, ok, avg, max((s.slowest_s for s in summary), default=0.0)
+
+
 def format_perf(summary: list[SiteSummary], days: int, sites=None) -> str:
+    """Two short lines per site (a third for squished / cache), all sites together first. Fits a phone."""
     if not summary:
-        return f"📈 Performance, last {days} days\n\nNo jobs yet."
-    lines = [f"📈 Performance, last {days} days", ""]
+        return f"📈 Performance · last {days} days\n\nNo jobs yet."
+    lines = [f"📈 Performance · last {days} days", ""]
+    lines += _block("🌐 All sites", *overall(summary), [])
     for s in summary:
-        name = "Other sites" if s.site == "generic" else display(s.site)
-        extra = []
-        if s.cache_hits:
-            extra.append(f"{s.cache_hits} from cache")
-        if s.compressed:
-            extra.append(f"{s.compressed} squished")
-        lines.append(f"{name}: {s.jobs} jobs · {s.success_pct}% ok · avg {_secs(s.avg_s)} · slowest {_secs(s.slowest_s)}"
-                     + (f" · {', '.join(extra)}" if extra else ""))
+        extra = ([f"{s.compressed} squished"] if s.compressed else []) + \
+                ([f"{s.cache_hits} from cache"] if s.cache_hits else [])
+        lines.append("")
+        lines += _block("Other sites" if s.site == "generic" else display(s.site), s.jobs, s.ok, s.avg_s,
+                        s.slowest_s, extra)
     if sites:
-        lines += ["", "🛸 Other sites seen:"] + [f"{d}: {n}× ({ok} worked)" for d, n, ok in sites[:10]]
+        lines += ["", "🛸 Other sites seen"] + [clip(f"  {d} · {n}× ({ok} ok)") for d, n, ok in sites[:10]]
     return "\n".join(lines)

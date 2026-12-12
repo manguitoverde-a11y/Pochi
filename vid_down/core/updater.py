@@ -4,9 +4,13 @@ Only fast-forwards (never merges or overwrites). If someone edited files on the 
 Runs through the same runner as downloads, so tests can fake every command."""
 from __future__ import annotations
 
+import re
+
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .metrics import clip
 
 log = logging.getLogger(__name__)
 TOOLS = ["yt-dlp", "gallery-dl", "streamlink"]   # run fresh for every job, so no restart is needed
@@ -77,12 +81,12 @@ def update_reply(r: UpdateResult, shown: int = 10) -> str:
     if r.commits:
         n = len(r.commits)
         lines.append(f"⬆️ {n} new change{'s' if n != 1 else ''}:")
-        lines += [f"• {c}" for c in r.commits[:shown]]
+        lines += [clip("• " + re.split(r";| \(", c, maxsplit=1)[0]) for c in r.commits[:shown]]
         if n > shown:
             lines.append(f"…and {n - shown} more")
     if r.tools_updated:
         lines.append("🔧 yt-dlp / gallery-dl updated.")
-    lines.append("🔄 Restarting… I'll be back in about 15 seconds.")
+    lines.append("🔄 Restarting… back in ~15 s")
     return "\n".join(lines)
 
 

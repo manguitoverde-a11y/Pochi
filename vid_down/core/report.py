@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from .errors import display
-from .metrics import gb, new_sites, summarize
+from .metrics import clip, gb, new_sites, overall, summarize
 
 REPORT_WEEKDAY, REPORT_HOUR = 6, 20   # Sunday, 8 pm (the Pi's local time)
 COOKIE_WARN_S = 7 * 86400
@@ -31,34 +31,36 @@ def _hours(seconds: float) -> str:
 
 
 def weekly_report(rows, previous, start: float, end: float, warnings: list[str]) -> str:
-    lines = [f"📊 Pochi's week · {_day(start)} – {_day(end)}"]
+    """Short lines so nothing wraps on a phone."""
+    lines = [f"📊 Pochi's week · {_day(start)} – {_day(end)}", ""]
     if not rows:
         lines.append("No links this week 💤")
     else:
         n, ok = len(rows), sum(1 for r in rows if r["ok"])
         delta = n - len(previous)
-        trend = f"▲ {delta} vs last week" if delta > 0 else f"▼ {-delta} vs last week" if delta < 0 \
-            else "same as last week"
-        lines.append(f"🔗 {n} link{'s' if n != 1 else ''} · {ok} worked ({round(100 * ok / n)}%) · {trend}")
+        lines.append(f"🔗 {n} link{'s' if n != 1 else ''} · {ok} worked ({round(100 * ok / n)}%)")
+        lines.append(f"📈 {delta} more than last week" if delta > 0 else
+                     f"📉 {-delta} fewer than last week" if delta < 0 else "➖ Same as last week")
         summary = summarize(rows)
-        lines.append("🏆 Busiest: " + " · ".join(f"{_name(s.site)} {s.jobs}" for s in summary[:3]))
+        _, _, avg, _ = overall(summary)
+        if ok:
+            lines.append(f"⏱️ Avg {avg:.0f} s per link")
+        lines.append(f"🕒 Worked {_hours(sum(r['total_s'] or 0 for r in rows))} in total")
+        lines += ["", "🏆 Busiest"] + [clip(f"  {i}. {_name(s.site)} · {s.jobs}") for i, s in enumerate(summary[:3], 1)]
         timed = sorted((s for s in summary if s.ok), key=lambda s: s.avg_s)
         if timed:
-            lines.append(f"⚡ Fastest: {_name(timed[0].site)} avg {timed[0].avg_s:.0f} s   "
-                         f"🐢 Slowest: {_name(timed[-1].site)} avg {timed[-1].avg_s:.0f} s")
-        squished = sum(1 for r in rows if r["compressed"])
-        cached = sum(1 for r in rows if r["cache_hit"])
-        lines.append(f"📦 {gb(sum(r['bytes_in'] or 0 for r in rows))} downloaded · "
-                     f"{gb(sum(r['bytes_out'] or 0 for r in rows))} sent · {squished} squished · {cached} from cache")
-        lines.append(f"⏱️ Worked {_hours(sum(r['total_s'] or 0 for r in rows))} this week")
+            lines.append(clip(f"⚡ Fastest: {_name(timed[0].site)} ({timed[0].avg_s:.0f} s)"))
+            lines.append(clip(f"🐢 Slowest: {_name(timed[-1].site)} ({timed[-1].avg_s:.0f} s)"))
+        lines += ["", f"📦 {gb(sum(r['bytes_in'] or 0 for r in rows))} in · {gb(sum(r['bytes_out'] or 0 for r in rows))} sent",
+                  f"🗜️ {sum(1 for r in rows if r['compressed'])} squished · {sum(1 for r in rows if r['cache_hit'])} from cache"]
         problems = Counter(r["error"] for r in rows if not r["ok"] and r["error"])
         if problems:
-            lines.append("❌ Top problems: " + " · ".join(f"{e} {c}×" for e, c in problems.most_common(3)))
+            lines += ["", "❌ Top problems"] + [clip(f"  {c}× {e}") for e, c in problems.most_common(3)]
         sites = new_sites(rows)
         if sites:
-            lines.append("🛸 New sites: " + " · ".join(f"{d} {c}× ({w} worked)" for d, c, w in sites[:5]))
+            lines += ["", "🛸 New sites"] + [clip(f"  {d} · {c}× ({w} ok)") for d, c, w in sites[:5]]
     if warnings:
-        lines.append("⚠️ Heads up: " + " · ".join(warnings))
+        lines += ["", "⚠️ Heads up"] + [clip(f"  {w}") for w in warnings]
     return "\n".join(lines)
 
 
@@ -77,12 +79,12 @@ def health_warnings(now: float, cookie_expiry: dict, sd_used_pct: float | None, 
     for site, exp in cookie_expiry.items():
         if exp and exp - now < COOKIE_WARN_S:
             days = int((exp - now) // 86400)
-            out.append(f"{display(site)} cookie has expired" if exp <= now
-                       else f"{display(site)} cookie expires in {days} day{'s' if days != 1 else ''}")
+            out.append(f"{display(site)} cookie expired" if exp <= now
+                       else f"{display(site)} cookie: {days} day{'s' if days != 1 else ''} left")
     if sd_used_pct is not None and sd_used_pct >= SD_WARN_PCT:
         out.append(f"SD card {sd_used_pct:.0f}% full")
     if ram_free_bytes is not None and ram_free_bytes < RAM_WARN_BYTES:
-        out.append(f"RAM disk almost full ({ram_free_bytes / 1e6:.0f} MB free)")
+        out.append(f"RAM disk: {ram_free_bytes / 1e6:.0f} MB free")
     if temp_c is not None and temp_c >= TEMP_WARN_C:
         out.append(f"Pi at {temp_c:.0f}°C")
     return out
