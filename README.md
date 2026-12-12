@@ -64,6 +64,8 @@ Each person picks how Pochi talks to them in `/settings`:
 | Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | That post was deleted or is private. | SENSOR_BLIND: Post is either behind a cloaking shield or deleted. | The specimen escaped: deleted or private |
 | No link | send me a link pwease :3 | 🔗 Send me a link. | NO_COORDINATES: Supply a link. | 🔗 Coordinates missing. Send a link. |
 
+🎲 **Daily personality**: flip one switch and everyone wakes up to the same surprise each day (Pochi, Pochi-Bot or Alien Pochi, never the same twice in a row). Anyone who picked Normal keeps Normal.
+
 ## ⚙️ Your settings, your way
 
 Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each one does:
