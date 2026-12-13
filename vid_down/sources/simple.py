@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import re
+import time
 
 import logging
 
-from ..core.errors import NotFound, ToolFailed, Unsupported
+from ..core.errors import NotFound, SiteCoolingDown, ToolFailed, Unsupported
 from ..core.models import FetchResult
 from ..engines import reddit_api
+from ..guards.session import detect_rate_limit
 from ..text.captions import caption, caption_who
 from .base import (BaseSource, existing, first_info, gallerydl_call, host_in, items_from, run_with_fallback,
                    why, ytdlp_call)
@@ -106,9 +108,20 @@ class Reddit(BaseSource):
         info = first_info(output)
         return reddit_caption(subreddit_of(info, url), info.get("title"))
 
+    async def _stop_if_limited(self, ctx, e: Exception) -> None:
+        """Reddit said 'too many requests' or blocked us: the other ways hit the same wall. Rest Reddit instead."""
+        if detect_rate_limit(f"{why(e)} {getattr(e, 'stderr_tail', '')} {e}"):
+            until = await ctx.sessions.rest(self.name)
+            log.warning("Reddit is limiting us; leaving it alone until %s", time.strftime("%H:%M", time.localtime(until)))
+            raise SiteCoolingDown(self.name, until, ctx.sessions.clock()) from None
+
     async def fetch(self, url, workdir, ctx):
-        """Videos: yt-dlp (as Chrome). Images/galleries: Reddit's post data (as Chrome). Last: gallery-dl."""
+        """Videos: yt-dlp (as Chrome). Images/galleries: Reddit's post data (as Chrome). Last: gallery-dl.
+        If Reddit says to slow down, stop at once and rest it (links fail fast meanwhile)."""
         url = self.normalize(url)
+        until = await ctx.sessions.resting(self.name)
+        if until:
+            raise SiteCoolingDown(self.name, until, ctx.sessions.clock())
         await ctx.report("downloading")
         cookies = existing(ctx.settings.cookie_path(self.cookie_site))
         imp = "chrome" if ytdlp.impersonation_available() else None
@@ -116,6 +129,7 @@ class Reddit(BaseSource):
             out = await run_with_fallback(ctx, ytdlp_call(ctx, url, cookies, imp), None)
             return FetchResult(items_from(out), self.caption_for(out, url), self.name)
         except (Unsupported, NotFound, ToolFailed) as first:
+            await self._stop_if_limited(ctx, first)
             log.info("yt-dlp found no video (%s); reading the post's images", why(first))
         try:
             items, post = await reddit_api.fetch_post_media(url, workdir / "img", cookies,
@@ -123,8 +137,13 @@ class Reddit(BaseSource):
             sub = post.get("subreddit") or subreddit_of({}, url)
             return FetchResult(items, reddit_caption(sub, post.get("title")), self.name)
         except (NotFound, ToolFailed) as second:
+            await self._stop_if_limited(ctx, second)
             log.info("Reddit post data didn't work (%s); trying gallery-dl", why(second))
-        out = await gallerydl_call(ctx, url, cookies)(workdir / "b")
+        try:
+            out = await gallerydl_call(ctx, url, cookies)(workdir / "b")
+        except (NotFound, ToolFailed) as third:
+            await self._stop_if_limited(ctx, third)
+            raise
         return FetchResult(items_from(out), self.caption_for(out, url), self.name)
 
 

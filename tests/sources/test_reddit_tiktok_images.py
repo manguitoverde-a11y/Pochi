@@ -185,3 +185,51 @@ async def test_tiktok_music_only_from_ytdlp_means_a_slideshow(tmp_path, db):
     ctx = make_ctx(tmp_path, db, runner)
     res = await TikTok().fetch("https://www.tiktok.com/@dancer/video/9", ctx.workdir, ctx)
     assert [c[0] for c in runner.calls] == ["yt-dlp", "gallery-dl"] and "photo" in [i.kind for i in res.items]
+
+
+RATE_LIMITED = RunResult(1, "", "ERROR: [Reddit] 1ygshyw: Unable to download JSON metadata: HTTP Error 429: "
+                                "Too Many Requests")
+
+
+@pytest.mark.anyio
+async def test_reddit_too_many_requests_stops_right_away_and_rests(tmp_path, db, monkeypatch):
+    """Reddit says 'too many requests': don't try the other ways (same wall), rest Reddit instead."""
+    from vid_down.core.errors import SiteCoolingDown
+    fetcher = FakeFetcher({})
+    monkeypatch.setattr(reddit_api, "make_fetcher", lambda cookies: fetcher)
+    runner = FakeRunner().add(tool("yt-dlp"), RATE_LIMITED)
+    ctx = make_ctx(tmp_path, db, runner)
+    with pytest.raises(SiteCoolingDown) as e:
+        await Reddit().fetch("https://www.reddit.com/r/pics/comments/1abc/my_dog/", ctx.workdir, ctx)
+    assert fetcher.calls == [] and "gallery-dl" not in [c[0] for c in runner.calls]
+    assert 25 * 60 <= e.value.until - ctx.sessions.clock() <= 35 * 60          # about half an hour
+
+    calls = len(runner.calls)                                                   # the next Reddit link
+    with pytest.raises(SiteCoolingDown):
+        await Reddit().fetch("https://www.reddit.com/r/pics/comments/2xyz/", ctx.workdir, ctx)
+    assert len(runner.calls) == calls                                           # fails at once: Reddit isn't touched
+
+
+@pytest.mark.anyio
+async def test_reddit_network_security_block_counts_too(tmp_path, db, monkeypatch):
+    from vid_down.core.errors import SiteCoolingDown
+    monkeypatch.setattr(reddit_api, "make_fetcher", lambda cookies: FakeFetcher({}, fail=True))
+    blocked = RunResult(1, "", '[reddit][error] "You\'ve been blocked by network security."')
+    runner = FakeRunner().add(tool("yt-dlp"), NO_VIDEO).add(tool("gallery-dl"), blocked)
+    ctx = make_ctx(tmp_path, db, runner)
+    with pytest.raises(SiteCoolingDown):
+        await Reddit().fetch("https://www.reddit.com/r/pics/comments/1abc/my_dog/", ctx.workdir, ctx)
+    assert await ctx.sessions.resting("reddit")
+
+
+@pytest.mark.anyio
+async def test_reddit_rest_doubles_when_it_happens_again(tmp_path, db):
+    from vid_down.guards.session import SessionState
+    now = [1000.0]
+    s = SessionState(db, clock=lambda: now[0])
+    first = await s.rest("reddit") - now[0]
+    now[0] += first + 1
+    second = await s.rest("reddit") - now[0]
+    assert second == 2 * first and await s.resting("reddit")
+    now[0] += 3 * 86400                                                         # a quiet few days later: back to 30 min
+    assert await s.rest("reddit") - now[0] == first

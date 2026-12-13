@@ -11,7 +11,9 @@ _IG_DEAD = ("login_required", "challenge_required", "checkpoint", "/accounts/log
             "login page", "please log in")
 _X_DEAD = ("login required", "could not authenticate", "authorization required", "requires authentication",
            "bad guest token")
-_RATE = ("too many requests", "please wait a few minutes", "rate limit", "ratelimit", "rate-limit")
+_RATE = ("too many requests", "please wait a few minutes", "rate limit", "ratelimit", "rate-limit",
+         "blocked by network security")
+REST_S, REST_CAP_S, DAY = 30 * 60, 6 * 3600, 86400   # a site that told us to slow down rests (not Instagram's own rules)
 _RATE_CODE = re.compile(r"(?<![\w/.-])429(?![\w/.-])")
 
 
@@ -46,6 +48,22 @@ class SessionState:
         st.needs_cookies = True
         await self.db.site_state_put(st)
         return True
+
+    async def resting(self, site: str) -> float | None:
+        """Until when this site is resting (it told us to slow down), or None."""
+        until = (await self.db.site_state_get(site)).cooldown_until
+        return until if until and until > self.clock() else None
+
+    async def rest(self, site: str) -> float:
+        """The site said 'too many requests' / blocked us: leave it alone for 30 minutes, doubling if it
+        happens again within a day (up to 6 hours). Returns until when."""
+        now = self.clock()
+        st = await self.db.site_state_get(site)
+        st.strikes = 1 if now - st.last_strike_at > DAY else st.strikes + 1
+        st.last_strike_at = now
+        st.cooldown_until = now + min(REST_S * 2 ** (st.strikes - 1), REST_CAP_S)
+        await self.db.site_state_put(st)
+        return st.cooldown_until
 
     async def clear(self, site: str) -> None:
         st = await self.db.site_state_get(site)
