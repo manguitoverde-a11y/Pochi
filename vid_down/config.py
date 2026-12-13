@@ -15,11 +15,15 @@ def _home() -> Path:
     return Path.home()
 
 
+DEFAULT_USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                      "Chrome/131.0.0.0 Safari/537.36")
+
+
 @dataclass(frozen=True)
 class Settings:
     bot_token: str
     admin_id: int
-    ig_user_agent: str
+    ig_user_agent: str = DEFAULT_USER_AGENT   # should match the browser the Instagram cookies came from
     allowed_user_ids: frozenset = frozenset()
     data_dir: Path = field(default_factory=lambda: _home() / ".local/share/vid-down")
     ram_scratch: Path = Path("/mnt/vid-down-ram")
@@ -76,7 +80,11 @@ class Settings:
 
 
 _UNPREFIXED = {"bot_token": "BOT_TOKEN"}
-_REQUIRED = ("bot_token", "admin_id", "ig_user_agent")
+_REQUIRED = ("bot_token", "admin_id")
+# What only the boss can know (and where the data lives). Everything else in the config file is old:
+# Pochi uses her own defaults and comments those lines out at startup.
+BOSS_KEYS = frozenset({"BOT_TOKEN", "VID_DOWN_ADMIN_ID", "VID_DOWN_ALLOWED_USER_IDS", "VID_DOWN_IG_USER_AGENT",
+                       "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR"})
 
 
 def env_key(name: str) -> str:
@@ -124,16 +132,16 @@ def load_settings(env: Mapping[str, str]) -> Settings:
 
 
 def tidy_config_file(path: Path) -> list[str]:
-    """Comment out old time-limit lines (Pochi manages those herself now). Returns the names changed."""
+    """Keep only the boss's settings (BOSS_KEYS); comment out the rest so Pochi's defaults apply. Returns the names."""
     path = Path(path)
     if not path.exists():
         return []
     changed, out = [], []
     for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
         key = line.split("=", 1)[0].strip()
-        if key.startswith(MANAGED_PREFIX) and "=" in line:
+        if "=" in line and not key.startswith("#") and key and key not in BOSS_KEYS:
             changed.append(key)
-            out.append("# Pochi manages time limits herself now: " + line.lstrip())
+            out.append("# Pochi uses her own default now: " + line.lstrip())
         else:
             out.append(line)
     if changed:

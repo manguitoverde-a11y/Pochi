@@ -1,6 +1,35 @@
-# vid-down v2 on a Raspberry Pi 5
+# Pochi (vid-down v2) on a Raspberry Pi
 
-Commands assume the user is `pi` with home `/home/pi`. Swap in your own username where needed.
+## 1. Install: one command
+
+In a terminal on the Pi, as your normal user (not root):
+
+```bash
+curl -sSL https://raw.githubusercontent.com/manguitoverde-a11y/Pochi/main/install.sh | bash
+```
+
+It asks two things, the **bot token** (from @BotFather) and **your Telegram ID** (message @userinfobot), plus your browser's user agent for Instagram, which you can skip. Then it does everything else:
+
+1. installs ffmpeg, git and Python's tools
+2. downloads Pochi into `~/vid-down` and sets up her Python environment
+3. writes a small config with just your answers
+4. sets up the RAM disk for downloads (half your RAM, up to 2 GB)
+5. keeps logs across restarts and adds the `pochi-logs` command
+6. installs the service and turns on start-at-boot, and retires leftovers from older setups (the Monday update timer, the old vidz-bot)
+7. starts Pochi and checks she's running; she messages you "✅ I'm set up and running!"
+
+**Run it again any time.** On a Pi that already has Pochi it repairs and updates her. It keeps your token, ID and friends, saves a copy of the old config next to it, and resets everything else to Pochi's own defaults.
+
+## 2. Moving to a new Pi
+
+1. Run the install command on the new Pi.
+2. Send Pochi your latest `/backup` file and tap ✅ **Restore**: stats, friends, settings and history come back.
+3. Send your `cookies.txt` files again (they're never in backups, on purpose).
+4. Turn the old Pi's Pochi off (`systemctl --user disable --now vid-down`): two copies can't share a bot token.
+
+## 3. Settings
+
+The config file (`~/.config/vid-down/vid-down.env`) only holds what Pochi can't know herself: the bot token, your ID, friends added there, the Instagram user agent, and where data lives if you moved it. Every time she starts, she comments out anything else she finds in it and uses her own defaults (time limits, sizes, Instagram pacing, logging). Settings meant to be changed live in Telegram: `/settings` for everyone, **👑 Boss settings** for you (Instagram's daily limit, the daily personality).
 
 The bot uses Telegram's regular Bot API, so Telegram's bot limits apply:
 
@@ -11,77 +40,13 @@ The bot uses Telegram's regular Bot API, so Telegram's bot limits apply:
 
 Every video is remuxed so it plays in Telegram **and WhatsApp**: MP4 with faststart, H.264 in 8-bit 4:2:0 (other codecs and 10-bit/4:4:4 are re-encoded), and AAC stereo at 128 kbps or less. Mono audio is copied to both sides. Stereo whose sound is only on one side gets that side copied to both. Real stereo is kept. The log shows a `Remux check` line with the decision for each file.
 
-## 1. System packages
-
-```bash
-sudo apt update
-sudo apt install -y ffmpeg python3-venv git
-```
-
-`ffmpeg` here is the Debian/ARM build. Don't copy the old Windows `ffmpeg_bin` folder from v1.
-
-## 2. RAM scratch space
-
-```bash
-cat ~/vid-down/deploy/fstab.line          # fix uid/gid with: id -u; id -g
-sudoedit /etc/fstab                       # paste the tmpfs line
-sudo mkdir -p /mnt/vid-down-ram && sudo mount /mnt/vid-down-ram
-df -h /mnt/vid-down-ram                   # shows 2.0G
-```
-
-If the tmpfs is missing, the bot still runs and uses the overflow folder on the SD card.
-
-## 3. Code, venv, config
-
-```bash
-git clone <your repo or copy the folder> ~/vid-down        # or unzip vid-down-v2.zip to ~/vid-down
-cd ~/vid-down
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-
-mkdir -p ~/.config/vid-down ~/.local/share/vid-down/secrets
-chmod 700 ~/.config/vid-down ~/.local/share/vid-down/secrets
-cp deploy/vid-down.env.example ~/.config/vid-down/vid-down.env
-chmod 600 ~/.config/vid-down/vid-down.env
-nano ~/.config/vid-down/vid-down.env      # token, your user ID, friends' IDs, IG user agent
-```
-
-Find a Telegram user ID by messaging @userinfobot. Secrets never live inside `~/vid-down`, so you can zip or share that folder safely.
-
-**Cutover:** run v2 on the **test bot** token first (the one v1 runs as today). Stop v1 before starting v2, since two programs can't poll the same token. The official bot keeps running untouched. To switch the official bot later, put its token in `vid-down.env` and restart.
-
-## 4. Service
-
-```bash
-mkdir -p ~/.config/systemd/user
-cp deploy/vid-down.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now vid-down.service
-sudo loginctl enable-linger "$USER"       # start at boot without logging in
-
-journalctl --user -u vid-down -f           # live logs (token and cookies are redacted)
-systemctl --user status vid-down
-```
-
 ### Personalities
 
-The bot is called **Pochi**. Each person picks how she talks with the 🎭 button in `/settings`: **Pochi (anime girl)**, the default, or **Normal** (plain, short messages). All the wording lives in `vid_down/text/pochi.py` and `vid_down/text/normal.py`. Edit the lines there, but keep the `{placeholders}`. Both files must have the same message names, and the tests check that. The bot sets its own name, bio, description and "/" menus every time it starts, from `vid_down/bot/identity.py`. Friends see their 7 commands, and you see those plus the 6 boss commands. Only the profile picture needs @BotFather (`/setuserpic`). To see someone's stats, tap their name under your `/info` card, or send `/info Ana`. To bring over someone's numbers from the old bot, send their v1 `stats.json` to the bot as a file. You can also send a file with a list of several people. The old numbers are added on top of the new ones, and sending the same file again replaces them instead of counting them twice.
+Each person picks how Pochi talks with the 🎭 button in `/settings`: **Pochi** (anime girl, the default), **Normal** (plain), **Pochi-Bot** (robot) or **Alien Pochi**. With 🎲 Daily personality on (Boss settings), everyone gets the same one each day, except people on Normal. The wording lives in `vid_down/text/`. Edit the lines there, but keep the `{placeholders}`; the tests check every personality has every message. Pochi sets her own name, bio and "/" menus every time she starts, from `vid_down/bot/identity.py`. Only the profile picture needs @BotFather (`/setuserpic`). To see someone's stats, tap their name under your `/info` card, or send `/info Ana`. To bring over someone's numbers from the old bot, send their v1 `stats.json` as a file.
 
 ### Reading the console
 
-Many Raspberry Pi setups keep logs only in memory: they vanish on every reboot or power cut, and a normal user can't read them (`journalctl` says "No journal files were found"). Run this once to keep up to 100 MB of logs on the SD card and let your user read them:
-
-```
-sudo mkdir -p /etc/systemd/journald.conf.d
-printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/pochi.conf
-sudo systemctl restart systemd-journald
-sudo usermod -aG systemd-journal $USER
-echo "alias pochi-logs='journalctl _SYSTEMD_USER_UNIT=vid-down.service -f -o cat -a'" >> ~/.bashrc
-sudo reboot
-```
-
-After the reboot, `pochi-logs` shows Pochi's console live and in color. `-o cat` drops journalctl's own date/host/program prefix (Pochi's lines already have the time), and `-a` is needed because colored lines would otherwise be hidden as "blob data".
-
+Type `pochi-logs` to watch Pochi live and in color (Ctrl+C stops watching; she keeps running). `pochi-logs -n 200` shows older lines instead. Until you log out and back in once after installing, it asks for your password.
 
 ```
 21:54:02  INFO           Pochi (vid-down v2) is online as @yourbot
@@ -91,9 +56,9 @@ After the reboot, `pochi-logs` shows Pochi's console live and in color. `-o cat`
 21:55:40  WARN   Q1X9KD  Instagram asked for a login, pausing it   [instagram.py:88]
 ```
 
-Columns: time, level, job ID, what happened. Every job starts with `==>` and ends with `<== Done` or `<== Failed` plus the reason in plain words. Lines from the same job share an ID, so you can follow one download even when several run at once. File and line only show up on WARN and ERROR rows. Want the old v1 layout back? Set `VID_DOWN_LOG_STYLE=detailed` in the env file and restart.
+Columns: time, level, job ID, what happened. Every job starts with `==>` and ends with `<== Done` or `<== Failed` plus the reason in plain words. Lines from the same job share an ID, so you can follow one download even when several run at once.
 
-Pochi updates yt-dlp, gallery-dl and streamlink herself every night between 4:30 and 6:00, only while nothing is downloading, and without restarting. She messages the boss when something actually updated. (Older installs had a `vid-down-update.timer` that restarted the bot; turn it off with `systemctl --user disable --now vid-down-update.timer`.)
+Pochi updates yt-dlp, gallery-dl and streamlink herself every night between 4:30 and 6:00, only while nothing is downloading, and without restarting.
 
 ## 5. Cookies (Instagram, X and Reddit)
 

@@ -45,19 +45,31 @@ def test_time_limits_are_managed_by_pochi_not_the_config_file():
     assert s.ig_daily_budget == 25                     # other settings still come from the file
 
 
-def test_old_time_limit_lines_get_commented_out(tmp_path):
+def test_only_the_boss_settings_stay_in_the_config_file(tmp_path):
+    """Token, admin, friends, Instagram user agent and storage places are the boss's; the rest is Pochi's."""
     from vid_down.config import tidy_config_file
     p = tmp_path / "vid-down.env"
-    p.write_text("VID_DOWN_BOT_TOKEN=abc\n# Timeouts in seconds\nVID_DOWN_TIMEOUT_JOB_S=1800\n"
-                 "VID_DOWN_TIMEOUT_SEND_S=600\nVID_DOWN_IG_DAILY_BUDGET=40\n", encoding="utf-8")
-    assert tidy_config_file(p) == ["VID_DOWN_TIMEOUT_JOB_S", "VID_DOWN_TIMEOUT_SEND_S"]
+    p.write_text("# my config\nBOT_TOKEN=abc\nVID_DOWN_ADMIN_ID=1\nVID_DOWN_ALLOWED_USER_IDS=2,3\n"
+                 "VID_DOWN_IG_USER_AGENT=UA/1\nVID_DOWN_DATA_DIR=/data\nVID_DOWN_TIMEOUT_JOB_S=1800\n"
+                 "VID_DOWN_IG_DAILY_BUDGET=40\nVID_DOWN_RAM_MARGIN_BYTES=134217728\n", encoding="utf-8")
+    assert tidy_config_file(p) == ["VID_DOWN_TIMEOUT_JOB_S", "VID_DOWN_IG_DAILY_BUDGET", "VID_DOWN_RAM_MARGIN_BYTES"]
     text = p.read_text(encoding="utf-8")
-    assert "VID_DOWN_BOT_TOKEN=abc\n" in text and "VID_DOWN_IG_DAILY_BUDGET=40\n" in text
-    assert "\nVID_DOWN_TIMEOUT_JOB_S=1800" not in text and "# Pochi manages time limits herself now: VID_DOWN_TIMEOUT_JOB_S=1800" in text
+    for kept in ("BOT_TOKEN=abc", "VID_DOWN_ADMIN_ID=1", "VID_DOWN_ALLOWED_USER_IDS=2,3", "VID_DOWN_IG_USER_AGENT=UA/1",
+                 "VID_DOWN_DATA_DIR=/data", "# my config"):
+        assert kept + "\n" in text
+    assert "# Pochi uses her own default now: VID_DOWN_TIMEOUT_JOB_S=1800" in text
     assert tidy_config_file(p) == []                   # already tidy: nothing changes
     assert tidy_config_file(tmp_path / "missing.env") == []
 
 
-def test_the_example_config_has_no_time_limits():
+def test_the_instagram_user_agent_is_optional():
+    s = load_settings({"BOT_TOKEN": "1:a", "VID_DOWN_ADMIN_ID": "1"})
+    assert s.ig_user_agent.startswith("Mozilla/5.0")
+
+
+def test_the_example_config_has_only_the_boss_settings():
     from pathlib import Path
-    assert "VID_DOWN_TIMEOUT_" not in Path("deploy/vid-down.env.example").read_text(encoding="utf-8")
+    from vid_down.config import BOSS_KEYS
+    keys = {line.split("=", 1)[0] for line in Path("deploy/vid-down.env.example").read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("#")}
+    assert keys and keys <= BOSS_KEYS

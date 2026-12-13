@@ -89,6 +89,7 @@ Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each 
 
 ## 👑 For the boss
 
+- **Plug and play**: one command installs Pochi on a fresh Pi (packages, service, logs, everything) and asks just two questions. Running it again repairs and updates her, and she keeps her own settings clean
 - **Backups**: every Sunday Pochi sends the boss a copy of her data (`/backup` any time). Sending it back restores everything with one tap, and the replaced data is kept as a safety copy
 - **Fresh tools every night**: yt-dlp, gallery-dl and streamlink update themselves at 4:30 am, without a restart
 - **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back

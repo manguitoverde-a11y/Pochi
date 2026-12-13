@@ -23,6 +23,7 @@ from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
 from .config import Settings, load_settings, read_env_file, tidy_config_file
+from .install import take_install_marker
 from .core.errors import display
 from .text import messages as M
 from .core.pipeline import Deps, Pipeline
@@ -52,16 +53,18 @@ DAY = 24 * 3600
 
 def load_env() -> dict[str, str]:
     path = Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG)).expanduser()
+    tidied: list[str] = []
     try:
         tidied = tidy_config_file(path)
         if tidied:
-            log.info("Config: commented out %s (Pochi manages time limits herself now)", ", ".join(tidied))
+            log.info("Config: using my own defaults for %s", ", ".join(tidied))
     except OSError as e:
         log.warning("Could not tidy the config file: %s", e)
     env: dict[str, str] = {}
     if path.exists():
         env.update(read_env_file(path))
-    env.update(os.environ)
+    # the service loaded the old lines before they were tidied: drop those too
+    env.update({k: v for k, v in os.environ.items() if k not in tidied})
     return env
 
 
@@ -168,7 +171,7 @@ async def amain() -> None:
         log.warning("RAM scratch %s missing; using %s", settings.ram_scratch, settings.overflow_dir)
     elif not os.access(settings.ram_scratch, os.W_OK):
         log.warning("RAM scratch %s exists but is not writable by this user; using %s. "
-                    "Fix the uid/gid in the fstab line and remount.", settings.ram_scratch, settings.overflow_dir)
+                    "Run install.sh again to fix it.", settings.ram_scratch, settings.overflow_dir)
     scratch.wipe_leftovers()
     recovery = await queue.recover()
     for job in recovery.failed:
@@ -234,6 +237,11 @@ async def amain() -> None:
                 await cleaner.later(settings.admin_id, await api.send_text(
                     settings.admin_id, f"✅ Backup restored! The data it replaced is saved on the Pi as "
                                        f"{restored.name}, just in case."))
+        if take_install_marker(Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG))):
+            with contextlib.suppress(Exception):
+                await api.send_text(settings.admin_id, "✅ I'm set up and running! 💕\n\n"
+                                    "Moving from another Pi? Send me your latest /backup file and tap ✅ Restore.\n"
+                                    "Then send your cookies.txt files (Instagram, X, Reddit) as documents.")
         notice = await db.kv_get("restart_notice")
         if notice:
             await db.kv_set("restart_notice", "")

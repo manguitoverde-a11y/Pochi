@@ -26,7 +26,7 @@ class Scratch:
             try:
                 return self._make(self.ram_root, job_id)
             except OSError as e:
-                log.warning("RAM scratch %s is not writable (%s); using %s. Check the uid/gid in the fstab line.",
+                log.warning("RAM scratch %s is not writable (%s); using %s. Run install.sh again to fix it.",
                             self.ram_root, e.strerror or e, self.overflow_root)
         return self._make(self.overflow_root, job_id)
 

@@ -14,18 +14,19 @@ def test_env_example_keys_all_known_and_loadable():
     dummy.update(BOT_TOKEN="1:a", VID_DOWN_ADMIN_ID="1",
                  VID_DOWN_ALLOWED_USER_IDS="2,3", VID_DOWN_IG_USER_AGENT="UA")
     s = load_settings(dummy)
-    assert s.ig_daily_budget == 40
+    assert s.ig_daily_budget == 40   # Pochi's own default
 
 
 def test_units():
     unit = (DEPLOY / "vid-down.service").read_text()
     assert "Restart=on-failure" in unit and "telegram-bot-api" not in unit
     assert not (DEPLOY / "telegram-bot-api.service").exists()
-    assert "size=2G" in (DEPLOY / "fstab.line").read_text()
+    installer = (DEPLOY.parent / "install.sh").read_text()
+    assert "tmpfs  $RAM  tmpfs" in installer and "loginctl enable-linger" in installer
 
 
 def test_readme_covers_cutover_and_smoke():
     text = (DEPLOY / "README.md").read_text()
-    for needle in ("/cookies", "Smoke checklist", "/trim exact", "loginctl enable-linger", "50 MB", "20 MB"):
+    for needle in ("/cookies", "Smoke checklist", "/trim exact", "install.sh", "pochi-logs", "50 MB", "20 MB"):
         assert needle in text, needle
     assert "logOut" not in text and "telegram-bot-api" not in text
