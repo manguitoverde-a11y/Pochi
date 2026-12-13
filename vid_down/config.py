@@ -102,6 +102,9 @@ def _convert(name: str, typ: str, raw: str):
     return raw
 
 
+MANAGED_PREFIX = "VID_DOWN_TIMEOUT_"   # time limits: Pochi manages these herself, the config file can't override them
+
+
 def load_settings(env: Mapping[str, str]) -> Settings:
     missing = [env_key(n) for n in _REQUIRED if not env.get(env_key(n), "").strip()]
     if missing:
@@ -109,6 +112,8 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     kwargs = {}
     for f in dataclasses.fields(Settings):
         key = env_key(f.name)
+        if key.startswith(MANAGED_PREFIX):
+            continue
         if key in env and env[key].strip() != "":
             try:
                 kwargs[f.name] = _convert(f.name, str(f.type), env[key])
@@ -116,6 +121,24 @@ def load_settings(env: Mapping[str, str]) -> Settings:
                 raise ConfigError(f"Bad value for {key}: {e}") from None
     kwargs["allowed_user_ids"] = frozenset(kwargs.get("allowed_user_ids", frozenset())) | {kwargs["admin_id"]}
     return Settings(**kwargs)
+
+
+def tidy_config_file(path: Path) -> list[str]:
+    """Comment out old time-limit lines (Pochi manages those herself now). Returns the names changed."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    changed, out = [], []
+    for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
+        key = line.split("=", 1)[0].strip()
+        if key.startswith(MANAGED_PREFIX) and "=" in line:
+            changed.append(key)
+            out.append("# Pochi manages time limits herself now: " + line.lstrip())
+        else:
+            out.append(line)
+    if changed:
+        path.write_text("".join(out), encoding="utf-8")
+    return changed
 
 
 def read_env_file(path: Path) -> dict[str, str]:

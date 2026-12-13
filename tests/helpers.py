@@ -1,6 +1,8 @@
 """Builders shared by source/pipeline tests."""
 from __future__ import annotations
 
+import dataclasses
+
 import random
 
 from vid_down.config import load_settings
@@ -15,8 +17,9 @@ def settings(tmp_path=None, **over):
     if tmp_path is not None:
         env["VID_DOWN_DATA_DIR"] = str(tmp_path / "data")
         env["VID_DOWN_RAM_SCRATCH"] = str(tmp_path / "ram")
-    env.update({"VID_DOWN_" + k.upper(): str(v) for k, v in over.items()})
-    return load_settings(env)
+    managed = {k: v for k, v in over.items() if k.startswith("timeout_")}   # time limits aren't read from config
+    env.update({"VID_DOWN_" + k.upper(): str(v) for k, v in over.items() if k not in managed})
+    return dataclasses.replace(load_settings(env), **managed)
 
 
 class Clock:

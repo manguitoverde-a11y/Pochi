@@ -22,7 +22,7 @@ from .bot.middleware import AccessMiddleware, CleanupMiddleware, PersonaMiddlewa
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
-from .config import Settings, load_settings, read_env_file
+from .config import Settings, load_settings, read_env_file, tidy_config_file
 from .core.errors import display
 from .text import messages as M
 from .core.pipeline import Deps, Pipeline
@@ -52,6 +52,12 @@ DAY = 24 * 3600
 
 def load_env() -> dict[str, str]:
     path = Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG)).expanduser()
+    try:
+        tidied = tidy_config_file(path)
+        if tidied:
+            log.info("Config: commented out %s (Pochi manages time limits herself now)", ", ".join(tidied))
+    except OSError as e:
+        log.warning("Could not tidy the config file: %s", e)
     env: dict[str, str] = {}
     if path.exists():
         env.update(read_env_file(path))
