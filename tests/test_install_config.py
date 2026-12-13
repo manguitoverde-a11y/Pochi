@@ -42,7 +42,7 @@ def test_answers_are_checked():
     assert check("BOT_TOKEN", "123456789:AAH-abc_DEF") is None
     assert check("BOT_TOKEN", "hello") is not None
     assert check("VID_DOWN_ADMIN_ID", "123456789") is None
-    assert check("VID_DOWN_ADMIN_ID", "@mango") is not None
+    assert check("VID_DOWN_ADMIN_ID", "@someone") is not None
 
 
 def test_just_installed_marker_is_used_once(tmp_path):
