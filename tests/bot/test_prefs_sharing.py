@@ -47,6 +47,9 @@ class Api:
         self.calls.append(("text", chat_id, text, buttons))
         return 99
 
+    async def delete(self, chat_id, message_id):
+        self.calls.append(("delete", chat_id, message_id))
+
     async def send_cached_one(self, chat_id, f, caption):
         self.calls.append(("post_one", chat_id, f.file_id, caption))
         return [500]
@@ -160,3 +163,45 @@ async def test_extra_rows_ride_along_with_the_share_button(db):
 async def test_offer_says_when_it_added_nothing(db):
     s = Sharing(db, Api(), ADMIN)
     assert await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10], extra_rows=[[("x", "y")]]) is False
+
+
+async def test_the_share_button_hides_after_30_seconds(db):
+    import asyncio
+    api = Api()
+    waited = []
+
+    async def sleep(s):
+        waited.append(s)
+    s = await linked(db, api)
+    s.sleep = sleep
+    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
+    await asyncio.gather(*s.hiding)
+    assert waited == [30]
+    assert api.calls[-1] == ("buttons", ADMIN, 10, [])                 # gone
+
+
+async def test_the_whatsapp_button_stays_when_share_hides(db):
+    import asyncio
+    api = Api()
+    s = await linked(db, api)
+
+    async def sleep(_):
+        pass
+    s.sleep = sleep
+    wa = [[("📱 WhatsApp?", "wa:info")]]
+    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10], extra_rows=wa)
+    await asyncio.gather(*s.hiding)
+    assert api.calls[-1] == ("buttons", ADMIN, 10, wa)
+
+
+async def test_an_albums_share_message_is_deleted_after_30_seconds(db):
+    import asyncio
+    api = Api()
+    s = await linked(db, api)
+
+    async def sleep(_):
+        pass
+    s.sleep = sleep
+    await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
+    await asyncio.gather(*s.hiding)
+    assert api.calls[-1] == ("delete", ADMIN, 99)

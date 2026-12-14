@@ -5,6 +5,8 @@ person gets a "Share to <channel>" button; tapping it re-posts the same Telegram
 Only Telegram file IDs and the caption are kept for this, never links, and offers expire after a week."""
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import logging
 import secrets
@@ -16,11 +18,23 @@ from ..text import messages as M
 
 log = logging.getLogger(__name__)
 OFFER_TTL_S = 7 * 24 * 3600
+HIDE_AFTER_S = 30   # the Share button (or an album's "Share this?" message) goes away after this
 
 
 class Sharing:
     def __init__(self, db, api, admin_id: int, clock=time.time):
         self.db, self.api, self.admin_id, self.clock = db, api, admin_id, clock
+        self.sleep = asyncio.sleep
+        self.hiding: set[asyncio.Task] = set()
+
+    def _later(self, work) -> None:
+        async def run() -> None:
+            await self.sleep(HIDE_AFTER_S)
+            with contextlib.suppress(Exception):
+                await work()
+        task = asyncio.create_task(run(), name="share-hide")
+        self.hiding.add(task)
+        task.add_done_callback(self.hiding.discard)
 
     async def channel(self) -> tuple[int, str] | None:
         raw = await self.db.kv_get("share_channel")
@@ -60,9 +74,12 @@ class Sharing:
                                 caption, self.clock())
         rows = [[(M.SHARE_BUTTON.format(channel=ch[1]), f"share:{token}")]]
         if len(message_ids) == 1:
-            await self.api.add_buttons(chat_id, message_ids[0], rows + (extra_rows or []))
+            mid = message_ids[0]
+            await self.api.add_buttons(chat_id, mid, rows + (extra_rows or []))
+            self._later(lambda: self.api.add_buttons(chat_id, mid, extra_rows or []))   # other buttons stay
         else:   # albums can't carry buttons in Telegram: a small message below it does
-            await self.api.send_text(chat_id, M.SHARE_PROMPT.format(channel=ch[1]), buttons=rows)
+            note = await self.api.send_text(chat_id, M.SHARE_PROMPT.format(channel=ch[1]), buttons=rows)
+            self._later(lambda: self.api.delete(chat_id, note))
             return False
         return True
 
