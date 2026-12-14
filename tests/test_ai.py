@@ -425,3 +425,56 @@ def test_thinking_models_answer_without_thinking_out_loud():
     aio.run(eng.generate("hi"))
     assert sent["think"] is False
     assert clean("<think>hmm let me see</think>\nur #{pos} in line~") == "ur #{pos} in line~"
+
+
+# --- CPU and response times in pochi-logs --------------------------------------------------------------
+
+def test_cpu_percent_comes_from_the_pi():
+    from vid_down.ai.perf import cpu_percent, read_cpu
+    import pathlib, tempfile
+    p = pathlib.Path(tempfile.mkdtemp()) / "stat"
+    p.write_text("cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 1 2 3 4\n")
+    assert read_cpu(p) == (200, 1000)                         # busy, total
+    assert cpu_percent((200, 1000), (350, 1200)) == 75        # 150 busy of 200 more
+
+
+def test_perf_keeps_averages_per_kind():
+    from vid_down.ai.perf import AiPerf
+    perf = AiPerf()
+    perf.record("chat", 6.0, 80)
+    perf.record("chat", 4.0, 60)
+    assert perf.avg("chat") == (5.0, 70, 2)
+    assert perf.avg("lines") == (0.0, 0, 0)
+
+
+async def test_chat_replies_are_logged_with_time_and_cpu(db, caplog):
+    import logging
+    from vid_down.ai.switch import AiSwitch
+    eng = Measured()
+    eng.replies = ["heyy~", "hi again~"]
+    ticks = iter([(100, 1000), (180, 1100), (300, 1200), (330, 1300)])
+    sw = AiSwitch(db, eng, AiLines(eng, cpu=lambda: next(ticks)))
+    await sw.turn_on()
+    with caplog.at_level(logging.INFO):
+        await sw.chat("pochi", "hi", 5)
+        await sw.chat("pochi", "hey", 5)
+    lines = [r.getMessage() for r in caplog.records if "Chat reply" in r.getMessage()]
+    assert len(lines) == 2
+    assert "CPU 80%" in lines[0] and "CPU 30%" in lines[1] and "55% (2 chats)" in lines[1]
+
+
+async def test_line_writing_logs_a_summary_every_twenty(caplog):
+    import logging
+    eng = Engine(*["ur #{pos} in line " + "~" * i for i in range(1, 25)])
+    ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",), cpu=lambda: (0, 0))
+    ai.enabled = True
+    import vid_down.ai.writer as w
+    w.AHEAD = 50
+    try:
+        with caplog.at_level(logging.INFO):
+            for _ in range(21):
+                await ai.fill_once()
+    finally:
+        w.AHEAD = 2
+    summaries = [r.getMessage() for r in caplog.records if "lines written" in r.getMessage()]
+    assert len(summaries) == 1 and "20 lines written" in summaries[0]

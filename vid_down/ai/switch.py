@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..text import messages as M
+from .perf import AiPerf, cpu_percent
 from .writer import CHAT_OOPS, ChatMemory, chat_reply, language
 
 log = logging.getLogger(__name__)
@@ -138,6 +139,7 @@ class AiSwitch:
         self.engine.model = new
         await self.db.kv_set("ai_model", new)
         self.lines.stats = type(self.lines.stats)()
+        self.lines.perf = AiPerf()
         self.chat_stats = ChatStats()
         if was_on:
             await self.turn_on()
@@ -145,9 +147,14 @@ class AiSwitch:
 
     async def chat(self, persona: str, text: str, chat_id: int) -> str | None:
         """Chat back (timed for the dashboard). None = use the usual nudge."""
-        t0 = self.clock()
+        t0, c0 = self.clock(), self.lines.cpu()
         reply = await chat_reply(self.engine, persona, text, memory=self.memory, chat_id=chat_id)
-        self.chat_stats.record(self.clock() - t0, ok=reply is not None)
+        took, cpu = self.clock() - t0, cpu_percent(c0, self.lines.cpu())
+        self.chat_stats.record(took, ok=reply is not None)
+        self.lines.perf.record("chat", took, cpu)
+        secs, avg_cpu, n = self.lines.perf.avg("chat")
+        log.info("🧠 Chat reply in %.1f s · CPU %d%% · avg %.1f s · %d%% (%d chat%s)%s", took, cpu, secs, avg_cpu, n,
+                 "" if n == 1 else "s", "" if reply is not None else " · fell back")
         if reply is None:   # mid-chat: a chat line in the chat's language, not the link nudge
             lang = language(text, self.memory.get(chat_id)[1])
             return CHAT_OOPS[lang].get(persona, CHAT_OOPS[lang]["normal"])
@@ -166,6 +173,10 @@ class AiSwitch:
                  f"  RAM: {_gb(ram)} in use" if ram else "  RAM: model asleep (wakes when needed)",
                  f"  Pi has {_gb(self.free_ram())} free",
                  f"  On for {mins // 60}h {mins % 60:02d}m"]
+        cpu_n = [self.lines.perf.avg(k) for k in ("chat", "lines")]
+        if any(n for _, _, n in cpu_n):
+            total = sum(n for _, _, n in cpu_n)
+            lines.append(f"  CPU while thinking: {round(sum(c * n for _, c, n in cpu_n) / total)}%")
         ls, cs = self.lines.stats, self.chat_stats
         tries, chats = ls.written + ls.rejected, cs.replies + cs.fallbacks
         if tries:

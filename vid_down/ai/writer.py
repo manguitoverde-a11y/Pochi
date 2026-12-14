@@ -16,12 +16,14 @@ import time
 from dataclasses import dataclass
 
 from ..text import messages as M
+from .perf import AiPerf, cpu_percent, read_cpu
 
 log = logging.getLogger(__name__)
 
 PERSONAS = ("pochi", "robot", "alien")     # Normal stays plain
 SKIP = {"WELCOME", "START"}                # instructions stay exactly as written
 AHEAD = 2                                  # lines kept ready per message
+LOG_EVERY = 20                             # pochi-logs: a summary every 20 lines written
 BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bark", "🐾", "🐶", "🐕", "🦴", ">_<",
           "http", "www.", "@")
 
@@ -111,8 +113,10 @@ class Stats:
 
 
 class AiLines:
-    def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic):
-        self.engine, self.personas, self.clock = engine, tuple(personas), clock
+    def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic, cpu=read_cpu):
+        self.engine, self.personas, self.clock, self.cpu = engine, tuple(personas), clock, cpu
+        self.perf = AiPerf()               # response time and CPU per answer, for pochi-logs
+        self._batch: list[tuple[float, int]] = []
         self.keys = tuple(keys) if keys else tuple(
             k for k, v in vars(M.PERSONAS["pochi"]).items() if k.isupper() and isinstance(v, tuple) and k not in SKIP)
         self.ready: dict[tuple[str, str], collections.deque] = collections.defaultdict(collections.deque)
@@ -157,9 +161,18 @@ class AiLines:
                   f"at most {max(len(l) for l in pool)} characters."
                   + (f" Keep these exactly as written: {', '.join(keep)}." if keep else "")
                   + " Reply with the message only.")
-        t0 = self.clock()
+        t0, c0 = self.clock(), self.cpu()
         out = clean(await self.engine.generate(prompt, system=f"{BOT} {PROFILES[persona]}", max_tokens=60))
-        self.stats.seconds += self.clock() - t0
+        took, cpu = self.clock() - t0, cpu_percent(c0, self.cpu())
+        self.stats.seconds += took
+        self.perf.record("lines", took, cpu)
+        self._batch.append((took, cpu))
+        if len(self._batch) >= LOG_EVERY:   # a summary now and then, not a line every few seconds
+            secs, avg_cpu, n = self.perf.avg("lines")
+            log.info("🧠 %d lines written · %.1f s each · CPU %d%% · avg %.1f s · %d%% (%d lines)", len(self._batch),
+                     sum(t for t, _ in self._batch) / len(self._batch),
+                     round(sum(c for _, c in self._batch) / len(self._batch)), secs, avg_cpu, n)
+            self._batch.clear()
         why = check_line(out, persona, key)
         if why is None:
             self.ready[slot].append(out)
