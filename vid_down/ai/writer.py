@@ -192,23 +192,32 @@ VOICE = {   # who each character is when chatting (the saved lines show how she 
     "normal": "Pochi is friendly, relaxed and to the point.",
 }
 _ES_WORDS = {"hola", "que", "qué", "como", "cómo", "estas", "estás", "hablas", "español", "espanol", "gracias",
-             "eres", "tu", "tú", "por", "para", "pero", "bien", "sí", "mucho", "buenas", "oye", "oyes", "quien",
-             "quién", "donde", "dónde", "porque", "también", "tambien", "jaja", "amiga", "amigo", "pura", "vida"}
+             "eres", "tu", "tú", "tus", "por", "para", "pero", "bien", "sí", "si", "mucho", "buenas", "oye", "oyes",
+             "quien", "quién", "donde", "dónde", "porque", "también", "tambien", "jaja", "amiga", "amigo", "pura",
+             "vida", "dime", "puedes", "hacer", "haces", "eso", "esto", "servicios", "brindas", "ofreces", "quiero",
+             "necesito", "ayuda", "ayudame", "ayúdame", "mande", "envio", "envío", "mando", "video", "videos", "de",
+             "el", "la", "los", "las", "un", "una", "y", "con", "mi", "me", "te", "no", "nada", "todo", "sabes",
+             "funciona", "funcionas", "buenos", "días", "dias", "tardes", "noches", "claro", "vale", "ok"}
+_EN_WORDS = {"the", "you", "what", "how", "can", "do", "does", "is", "are", "i", "my", "hi", "hello", "hey", "please",
+             "thanks", "thank", "your", "it", "this", "that", "with", "for", "something", "help", "send", "about",
+             "good", "morning", "night", "why", "who", "where", "when", "want", "need", "speak", "talk", "tell"}
 
 
 def language(text: str, previous: str | None = None) -> str:
-    """'es' or 'en': what they asked for, else what they wrote in, else what this chat was using."""
+    """'es' or 'en': what they asked for, else which language their words look like, else the chat's language."""
     low = (text or "").lower()
     if re.search(r"\b(spanish|español|espanol|castellano)\b", low) and not re.search(r"\b(english|inglés|ingles)\b", low):
         return "es"
     if re.search(r"\b(english|inglés|ingles)\b", low):
         return "en"
-    words = set(re.findall(r"[a-záéíóúñü]+", low))
-    if re.search(r"[ñ¿¡]", low) or len(words & _ES_WORDS) >= 1 and len(words) <= 3 or len(words & _ES_WORDS) >= 2:
+    words = re.findall(r"[a-záéíóúñü']+", low)
+    es = sum(w in _ES_WORDS for w in words) + (2 if re.search(r"[ñ¿¡áéíóú]", low) else 0)
+    en = sum(w in _EN_WORDS for w in words)
+    if es > en:
         return "es"
-    if previous and len(words) <= 2:
-        return previous
-    return "en" if words else (previous or "en")
+    if en > es and en >= 2 or en > es and not previous:
+        return "en"
+    return previous or ("es" if es else "en")
 
 
 FACTS = {   # what she really does: true in every chat, so she never makes it up
@@ -237,6 +246,20 @@ _WHAT = re.compile(
 def asks_what_she_does(text: str) -> bool:
     """'What can you do?' / '¿Qué puedes hacer?' and friends: answer with the real facts."""
     return bool(_WHAT.search((text or "").lower()))
+
+
+EXAMPLES = {   # short example chats in her voice: tiny models copy examples better than they follow descriptions
+    ("pochi", "en"): ("Friend: hiii pochi\nYou: heyy bestie~ ur fav lil video grabber is here uwu 💕 what's up?\n"
+                      "Friend: what can you do?\nYou: send me a link from tiktok, insta, x or youtube and i send the "
+                      "video right back here, ez~ ✨ /audio for just the sound, /live to record a stream 🎀"),
+    ("pochi", "es"): ("Friend: holaa pochi\nYou: holiii~ aquí tu pochi favorita uwu 💕 ¿qué onda?\n"
+                      "Friend: ¿qué puedes hacer?\nYou: mándame un link de tiktok, insta, x o youtube y te devuelvo el "
+                      "video aquí mismo, fácil~ ✨ /audio pa' solo el sonido y /live pa' grabar un directo 🎀"),
+}
+STYLE = {   # the last thing she reads before answering
+    ("pochi", "en"): " Write like Pochi in the examples: cute, playful, a little bratty, emojis, all in lowercase.",
+    ("pochi", "es"): " Escribe como Pochi en los ejemplos: tierna, juguetona, un poco brat, con emojis, todo en minúsculas.",
+}
 
 
 class ChatMemory:
@@ -276,9 +299,11 @@ async def chat_reply(engine, persona: str, text: str, timeout: float = 30, memor
               "actually said, in one to three short sentences. Keep it friendly and PG-13. Never invent things you "
               "can do: only the true facts. Bring up links only if they ask what you do or how to use you."
               + ask
-              + (" Examples of how you talk: " + " | ".join(samples) if samples else "")
+              + (f"\n\nExample chats:\n{EXAMPLES[(persona, lang)]}\n\n" if (persona, lang) in EXAMPLES
+                 else (" Examples of how you talk: " + " | ".join(samples) if samples else ""))
               + (" Responde SIEMPRE en español, aunque tus ejemplos estén en inglés." if lang == "es"
-                 else " Always reply in English."))
+                 else " Always reply in English.")
+              + STYLE.get((persona, lang), ""))
     convo = "".join(f"{who}: {said}\n" for who, said in history[-8:])
     prompt = f"{convo}Friend: {text[:300]}\nYou:"
     try:

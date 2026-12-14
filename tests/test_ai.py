@@ -361,3 +361,23 @@ async def test_what_can_you_do_gets_answered_with_the_facts():
     system, _ = eng.prompts[0]
     assert "pregunta qué puedes hacer" in system.lower() or "asking what you can do" in system.lower()
     assert reply == reply_text                                   # longer answers fit for these
+
+
+# --- language, from your chat --------------------------------------------------------------------------
+
+def test_spanish_from_the_real_chat_stays_spanish():
+    from vid_down.ai.writer import language
+    for q in ("Dime, que puedes hacer", "Como puedes hacer eso?", "Que servicios brindas?", "Hola!"):
+        assert language(q) == "es", q
+    assert language("Dime, que puedes hacer", previous="es") == "es"
+    assert language("ok lol", previous="es") == "es"                    # unclear: keep the chat's language
+    assert language("what can you do?", previous="es") == "en"           # clearly English: switch
+    assert language("can you help me with something", previous="es") == "en"
+
+
+async def test_pochi_chats_with_examples_of_her_voice():
+    eng = Engine("holii~ aquí pochi uwu 💕")
+    await chat_reply(eng, "pochi", "Hola!")
+    system, _ = eng.prompts[0]
+    assert "Friend:" in system and "uwu" in system                        # example chats in her voice
+    assert system.rstrip().lower().endswith(("minúsculas.", "lowercase."))  # her style is the last thing she reads
