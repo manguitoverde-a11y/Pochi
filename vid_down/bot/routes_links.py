@@ -38,9 +38,6 @@ async def live(message: Message, app: AppState, command: CommandObject) -> None:
     await app.db.user_seen(job.user_id, time.time(), request=True)
 
 
-CHAT_STAYS_S = 300   # chatting with the AI: those messages stay 5 minutes (everything else: 1)
-
-
 @router.message(Command("livestop"))
 async def livestop(message: Message, app: AppState) -> None:
     """End your /live recording now and get what was recorded so far."""
@@ -77,8 +74,6 @@ async def links(message: Message, app: AppState) -> None:
                 reply = await app.ai.chat(M.persona_var.get(), text, message.chat.id)
             finally:
                 typing.cancel()
-            if reply:
-                tidy(after=CHAT_STAYS_S)
         await message.reply(reply or (M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK))
         return
     await enqueue_links(message, app, urls)

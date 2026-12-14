@@ -46,7 +46,7 @@ Each person picks how Pochi talks with the 🎭 button in `/settings`: **Pochi**
 
 ### 🧠 Experimental AI
 
-With the AI engine installed (the installer's optional step, or `curl -fsSL https://ollama.com/install.sh | sh`), the boss can turn on **🧠 AI** in Boss settings. The first time, Pochi downloads a small model (Gemma 3 1B, about 800 MB) and says when it's ready. While it's on:
+With the AI engine installed (the installer's optional step, or `curl -fsSL https://ollama.com/install.sh | sh`), the boss can turn on **🧠 AI** in Boss settings. The first time, Pochi downloads a small model (Qwen 2.5 1.5B, about 1 GB) and says when it's ready. The 🔄 Model button tries the others (qwen3:1.7b, qwen3.5:2b, gemma3:1b); the old one is deleted to save space. While it's on:
 
 - She writes fresh lines in each personality a couple ahead, only while nothing is being squished. Each line must keep the same `{placeholders}`, commands and numbers as the saved ones, stay short, avoid banned words (and stay lowercase for Pochi), or it's thrown away. Messages use an AI line when one is ready and a saved one otherwise, so nobody waits. Normal, the welcome and /start are never AI-written.
 - When someone sends text instead of a link, she answers in character in a sentence or two (or the usual "send me a link" if the AI is slow or misbehaves).

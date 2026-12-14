@@ -301,16 +301,17 @@ async def test_dashboard_shows_model_ram_uptime_and_speed(db):
 async def test_model_button_cycles_and_cleans_up(db):
     from vid_down.ai.switch import MODELS, AiSwitch
     eng = Measured()
+    eng.model = MODELS[0]
     sw = AiSwitch(db, eng, AiLines(eng))
     await sw.turn_on()
     sw.lines.stats.written = 5
     assert await sw.next_model() == MODELS[1] == eng.model
-    assert eng.deleted == ["gemma3:1b"] and sw.on                      # old one removed, still on
+    assert eng.deleted == [MODELS[0]] and sw.on                        # old one removed, still on
     assert sw.lines.stats.written == 0                                  # fresh numbers for a fair comparison
     sw2 = AiSwitch(db, Measured(), AiLines(Engine()))
     await sw2.restore()
     assert sw2.engine.model == MODELS[1]                                # remembered across restarts
-    assert MODELS[0] == "gemma3:1b" and "qwen2.5:3b" in MODELS
+    assert MODELS == ("qwen2.5:1.5b", "qwen3:1.7b", "qwen3.5:2b", "gemma3:1b")   # the boss's pick first
 
 
 async def test_chat_through_the_switch_is_measured(db):
@@ -407,3 +408,20 @@ async def test_mid_chat_failures_get_a_chat_line_in_the_chat_language(db):
     assert es and "link" not in es.lower() and any(w in es.lower() for w in ("otra vez", "repite", "de nuevo"))
     assert en and "link" not in en.lower() and "again" in en.lower()
     assert sw.chat_stats.fallbacks == 2
+
+
+
+def test_thinking_models_answer_without_thinking_out_loud():
+    """Qwen 3 / 3.5 'think' before answering: switched off (slow), and any stray thinking is cut out."""
+    import asyncio as aio
+    from vid_down.ai.ollama import Ollama as Real
+    sent = {}
+
+    async def fake_req(path, body=None, timeout=30, method=None):
+        sent.update(body or {})
+        return {"response": "ok"}
+    eng = Real(model="qwen3:1.7b")
+    eng._req = fake_req
+    aio.run(eng.generate("hi"))
+    assert sent["think"] is False
+    assert clean("<think>hmm let me see</think>\nur #{pos} in line~") == "ur #{pos} in line~"

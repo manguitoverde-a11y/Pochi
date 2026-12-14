@@ -84,8 +84,9 @@ def check_line(line: str, persona: str, key: str) -> str | None:
 
 
 def clean(text: str) -> str:
-    """The model's first line, without quotes or 'Message:' labels."""
-    for line in (text or "").splitlines():
+    """The model's first line, without quotes, 'Message:' labels or any thinking out loud."""
+    text = re.sub(r"<think>.*?(</think>|$)", "", text or "", flags=re.S)
+    for line in text.splitlines():
         line = line.strip().strip("\"'`“”").strip()
         line = re.sub(r"^(?:[-*•]|\d+[.)])\s*", "", line)
         line = re.sub(r"^(?:message|reply|answer)\s*:\s*", "", line, flags=re.I).strip("\"'`“”").strip()
@@ -337,7 +338,8 @@ async def chat_reply(engine, persona: str, text: str, timeout: float = 30, memor
     except Exception as e:
         log.info("AI chat fell back (%s)", "too slow" if isinstance(e, asyncio.TimeoutError) else e)
         return None
-    reply = " ".join((out or "").split()).strip("\"'`“”").strip()
+    out = re.sub(r"<think>.*?(</think>|$)", "", out or "", flags=re.S)   # thinking models, just in case
+    reply = " ".join(out.split()).strip("\"'`“”").strip()
     reply = re.sub(r"^(?:you|pochi)\s*:\s*", "", reply, flags=re.I)
     reply = re.split(r"\s(?:Friend|You)\s*:", reply)[0].strip()   # it sometimes writes the friend's next line too
     why = ("empty answer" if not reply else "too long" if len(reply) > (600 if wants_facts else 350)

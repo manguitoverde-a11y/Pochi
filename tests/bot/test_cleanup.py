@@ -138,8 +138,8 @@ async def test_failed_downloads_are_tidied_with_their_link(db):
 
 
 @pytest.mark.anyio
-async def test_chat_messages_stay_longer(db):
-    """Chatting with the AI: those messages stay 5 minutes instead of 1."""
+async def test_a_message_can_get_its_own_time(db):
+    """The cleanup can keep something longer when asked (nothing uses it right now: everything is 1 minute)."""
     clock, api = Clock(), Api()
     c = Cleaner(db, api, 60, clock)
     with tidying(5, 10, tidy=False) as t:
@@ -152,3 +152,9 @@ async def test_chat_messages_stay_longer(db):
     clock.now += 240
     await c.sweep()
     assert sorted(api.deleted) == [(5, 10), (5, 11)]
+
+
+
+def test_chat_replies_vanish_after_the_same_minute_as_everything_else():
+    from pathlib import Path
+    assert "CHAT_STAYS_S" not in Path("vid_down/bot/routes_links.py").read_text(encoding="utf-8")

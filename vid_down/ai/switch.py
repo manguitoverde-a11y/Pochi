@@ -15,7 +15,7 @@ from .writer import CHAT_OOPS, ChatMemory, chat_reply, language
 
 log = logging.getLogger(__name__)
 
-MODELS = ("gemma3:1b", "qwen2.5:1.5b", "qwen2.5:3b")   # the 🔄 Model button cycles these (small → bigger)
+MODELS = ("qwen2.5:1.5b", "qwen3:1.7b", "qwen3.5:2b", "gemma3:1b")   # the 🔄 Model button cycles these
 
 
 def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:

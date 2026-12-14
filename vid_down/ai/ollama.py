@@ -9,7 +9,7 @@ import json
 import urllib.error
 import urllib.request
 
-MODEL = "gemma3:1b"        # about 800 MB; small and quick on a Pi 5
+MODEL = "qwen2.5:1.5b"     # about 1 GB; the boss's pick (good Spanish, quick enough on a Pi 5)
 URL = "http://127.0.0.1:11434"
 THREADS = 2
 KEEP_ALIVE = "5m"
@@ -48,6 +48,7 @@ class Ollama:
     async def generate(self, prompt: str, system: str = "", max_tokens: int = 60, temperature: float = 0.9,
                        timeout: float = 60) -> str:
         body = {"model": self.model, "prompt": prompt, "system": system, "stream": False, "keep_alive": KEEP_ALIVE,
+                "think": False,   # Qwen 3 / 3.5 would think out loud first: slow, and it could leak into replies
                 "options": {"num_thread": THREADS, "num_predict": max_tokens, "temperature": temperature}}
         return (await self._req("/api/generate", body, timeout=timeout)).get("response", "")
 
