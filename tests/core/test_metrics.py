@@ -1,8 +1,8 @@
 """Pochi's own performance numbers: per-job timing records -> per-site averages, new sites, broken sites."""
 import pytest
 
-from vid_down.core.metrics import StageTimer, format_perf, looks_broken, new_sites, summarize
-from vid_down.storage.db import Database
+from pochi.core.metrics import StageTimer, format_perf, looks_broken, new_sites, summarize
+from pochi.storage.db import Database
 
 
 class Tick:

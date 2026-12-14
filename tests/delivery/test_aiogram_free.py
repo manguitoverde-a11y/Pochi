@@ -1,6 +1,6 @@
 """Pure helpers of the aiogram adapter that don't need aiogram installed."""
-from vid_down.core.errors import TooLarge
-from vid_down.delivery.download_errors import map_download_error
+from pochi.core.errors import TooLarge
+from pochi.delivery.download_errors import map_download_error
 
 
 def test_file_is_too_big_maps_to_20mb_message():

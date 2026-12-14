@@ -6,19 +6,19 @@ from pathlib import Path
 import pytest
 
 from helpers import Clock, settings
-from vid_down.core.errors import NotFound, SessionExpired
-from vid_down.core.models import FetchResult, Job, MediaItem
-from vid_down.core.pipeline import Deps, Pipeline
-from vid_down.core.queue import JobQueue
-from vid_down.core.router import Router
-from vid_down.core.scratch import Scratch
-from vid_down.delivery.telegram import SentFile
-from vid_down.engines.common import DiskFull
-from vid_down.engines.runner import SubprocessRunner
-from vid_down.guards.instagram import InstagramGuard
-from vid_down.guards.session import SessionState
-from vid_down.storage.db import Database
-from vid_down.text import messages as M
+from pochi.core.errors import NotFound, SessionExpired
+from pochi.core.models import FetchResult, Job, MediaItem
+from pochi.core.pipeline import Deps, Pipeline
+from pochi.core.queue import JobQueue
+from pochi.core.router import Router
+from pochi.core.scratch import Scratch
+from pochi.delivery.telegram import SentFile
+from pochi.engines.common import DiskFull
+from pochi.engines.runner import SubprocessRunner
+from pochi.guards.instagram import InstagramGuard
+from pochi.guards.session import SessionState
+from pochi.storage.db import Database
+from pochi.text import messages as M
 
 pytestmark = pytest.mark.anyio
 
@@ -67,7 +67,7 @@ class FakeApi:
         self.sent, self.cached = [], []
 
     async def send_one(self, chat_id, item, caption, as_document=False):
-        from vid_down.delivery.telegram import spoiler_var
+        from pochi.delivery.telegram import spoiler_var
         self.sent.append(item.path.name)
         self.captions = getattr(self, "captions", []) + [caption]
         self.spoilers = getattr(self, "spoilers", []) + [spoiler_var.get()]
@@ -232,7 +232,7 @@ async def test_too_large(env):
 
 
 async def test_job_timeout(env):
-    from vid_down.text import pochi
+    from pochi.text import pochi
     deps, src, tmp = env
     src.behaviour = ["sleep"]
     await run(deps, link())
@@ -264,8 +264,8 @@ async def test_squishing_gets_extra_time_beyond_the_base_limit(env):
 
 async def test_live_gets_its_recording_time_plus_extra(env, monkeypatch):
     import dataclasses
-    import vid_down.core.pipeline as pl
-    from vid_down.engines.streamlink import LiveRecording
+    import pochi.core.pipeline as pl
+    from pochi.engines.streamlink import LiveRecording
     deps, src, tmp = env
     deps.settings = dataclasses.replace(deps.settings, timeout_job_s=0.3, timeout_live_extra_s=0.5)
 
@@ -305,7 +305,7 @@ async def test_worker_skips_paced_instagram(env):
 
 async def test_trim_job_uses_downloaded_file(env, monkeypatch):
     deps, src, tmp = env
-    import vid_down.core.pipeline as pl
+    import pochi.core.pipeline as pl
 
     async def fake_download(file_id, dest):
         dest.write_bytes(b"x")
@@ -313,7 +313,7 @@ async def test_trim_job_uses_downloaded_file(env, monkeypatch):
     deps.api.download_file = fake_download
 
     async def fake_probe(runner, path, timeout):
-        from vid_down.processors.probe import ProbeInfo
+        from pochi.processors.probe import ProbeInfo
         return ProbeInfo("h264", "aac", 5.0, 1, 1, 1, "mp4")
 
     async def fake_trim(ctx, path, spec, duration, info=None):
@@ -422,7 +422,7 @@ async def test_local_network_link_is_refused_before_downloading(env):
 
 
 async def test_stale_cached_file_is_downloaded_again(env):
-    from vid_down.delivery.telegram import PermanentSendError
+    from pochi.delivery.telegram import PermanentSendError
     deps, src, tmp = env
     await run(deps, link())                                  # caches file_id "FID"
 
@@ -458,7 +458,7 @@ class PrefsStub:
         self.values = values
 
     async def get(self, user_id, key):
-        from vid_down.bot.prefs import DEFAULTS
+        from pochi.bot.prefs import DEFAULTS
         return self.values.get(key, DEFAULTS[key])
 
     async def persona(self, user_id):
@@ -563,7 +563,7 @@ async def test_job_lines_use_the_person_name_when_known(env, caplog):
 
 
 async def test_job_messages_use_the_senders_personality(env):
-    from vid_down.text import messages as M, normal, pochi
+    from pochi.text import messages as M, normal, pochi
     deps, src, tmp = env
     deps.prefs = PrefsStub(persona="normal")
     src.behaviour = [NotFound]
@@ -573,7 +573,7 @@ async def test_job_messages_use_the_senders_personality(env):
 
 
 async def test_spoiler_setting_blurs_this_persons_media_only(env):
-    from vid_down.delivery.telegram import spoiler_var
+    from pochi.delivery.telegram import spoiler_var
     deps, src, tmp = env
     deps.prefs = PrefsStub(spoiler=True)
     await run(deps, link())
@@ -628,7 +628,7 @@ def live_job(seconds=60):
 
 async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
     import subprocess
-    import vid_down.core.pipeline as pl
+    import pochi.core.pipeline as pl
     deps, src, tmp = env
     roomy(deps)
     seen = {}
@@ -639,7 +639,7 @@ async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
                         "-f", "lavfi", "-i", "sine=duration=2", "-c:v", "libx264", "-c:a", "aac", "-shortest",
                         "-f", "mpegts", str(out)], check=True)
-        from vid_down.engines.streamlink import LiveRecording
+        from pochi.engines.streamlink import LiveRecording
         return LiveRecording(out, "Somebody", "late stream")
     monkeypatch.setattr(pl, "record_live", fake_record)
     await run(deps, live_job(60))
@@ -650,8 +650,8 @@ async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
 
 
 async def test_offline_channel_says_not_live(env, monkeypatch):
-    import vid_down.core.pipeline as pl
-    from vid_down.core.errors import InvalidInput
+    import pochi.core.pipeline as pl
+    from pochi.core.errors import InvalidInput
     deps, src, tmp = env
 
     async def offline(runner, url, workdir, seconds, stop=None):
@@ -662,7 +662,7 @@ async def test_offline_channel_says_not_live(env, monkeypatch):
 
 
 async def test_live_links_to_private_networks_are_refused(env, monkeypatch):
-    import vid_down.core.pipeline as pl
+    import pochi.core.pipeline as pl
     deps, src, tmp = env
     called = []
 
@@ -683,7 +683,7 @@ async def test_plain_channel_link_points_to_live(env, url):
 
 
 def test_clip_and_vod_links_are_not_channels():
-    from vid_down.engines.streamlink import is_live_channel
+    from pochi.engines.streamlink import is_live_channel
     assert is_live_channel("https://twitch.tv/somebody") and is_live_channel("https://kick.com/abc")
     assert is_live_channel("https://www.tiktok.com/@somebody/live") and is_live_channel("https://tiktok.com/@a.b/live/")
     for url in ("https://twitch.tv/somebody/clip/Abc", "https://clips.twitch.tv/Abc", "https://twitch.tv/videos/123",
@@ -751,7 +751,7 @@ async def test_instagram_gives_up_after_many_tries(env):
 
 
 async def test_waiting_instagram_messages_get_a_fresh_arrival_time(env):
-    from vid_down.core.errors import SiteCoolingDown
+    from pochi.core.errors import SiteCoolingDown
     deps, src, tmp = env
     p = Pipeline(deps)
     for n in (1, 2):
@@ -817,7 +817,7 @@ async def test_milestones_are_announced_once_and_not_for_old_totals(env):
 
 
 async def test_friends_get_their_own_milestones_in_their_personality(env):
-    from vid_down.text import normal
+    from pochi.text import normal
     deps, src, tmp = env
     deps.prefs = PrefsStub(persona="normal")
     await deps.db.execute("INSERT INTO users(user_id, downloads) VALUES (5, 20)")   # already past 10
@@ -843,7 +843,7 @@ async def test_milestone_messages_can_be_turned_off(env):
 async def test_edit_command_message_is_deleted_after_delivery_too(env, monkeypatch):
     """/convert, /trim, /audio: the message with the command goes away once the result arrives, like links."""
     deps, src, tmp = env
-    import vid_down.core.pipeline as pl
+    import pochi.core.pipeline as pl
     deps.api = DeletingApi()
 
     async def fake_download(file_id, dest):
@@ -865,7 +865,7 @@ async def test_edit_command_message_is_deleted_after_delivery_too(env, monkeypat
 async def test_your_own_video_replied_to_is_deleted_too(env, monkeypatch):
     """/trim as a reply to a video you uploaded: both go once the result arrives (Pochi's own videos stay)."""
     deps, src, tmp = env
-    import vid_down.core.pipeline as pl
+    import pochi.core.pipeline as pl
     deps.api = DeletingApi()
 
     async def fake_download(file_id, dest):

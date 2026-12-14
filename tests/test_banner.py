@@ -1,5 +1,5 @@
 import time
-from vid_down.banner import cookie_line, startup_lines
+from pochi.banner import cookie_line, startup_lines
 
 DAY = 86400
 

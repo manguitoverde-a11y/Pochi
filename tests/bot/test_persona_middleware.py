@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from vid_down.bot.persona import in_persona
-from vid_down.text import messages as M, normal, pochi
+from pochi.bot.persona import in_persona
+from pochi.text import messages as M, normal, pochi
 
 pytestmark = pytest.mark.anyio
 

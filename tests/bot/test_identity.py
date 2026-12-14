@@ -2,9 +2,9 @@
 import re
 from pathlib import Path
 
-from vid_down.bot.identity import ADMIN_COMMANDS, DESCRIPTION, NAME, SHORT_DESCRIPTION, USER_COMMANDS
+from pochi.bot.identity import ADMIN_COMMANDS, DESCRIPTION, NAME, SHORT_DESCRIPTION, USER_COMMANDS
 
-ROUTES = "".join(p.read_text() for p in Path("vid_down/bot").glob("routes_*.py"))
+ROUTES = "".join(p.read_text() for p in Path("pochi/bot").glob("routes_*.py"))
 
 
 def test_telegram_limits():
@@ -28,7 +28,7 @@ def test_every_menu_command_exists():
         if cmd == "start":
             assert "CommandStart()" in ROUTES
         elif cmd in ("trim", "convert", "audio"):
-            from vid_down.bot.parsing import parse_media_command
+            from pochi.bot.parsing import parse_media_command
             assert parse_media_command(f"/{cmd}")[0] == cmd
         else:
             assert re.search(rf'Command\("{cmd}"[,)]', ROUTES), cmd

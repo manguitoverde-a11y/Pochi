@@ -186,9 +186,13 @@ class LocalServer:
     async def start(self) -> None:
         (self.workdir / "tmp").mkdir(parents=True, exist_ok=True)
         self.unit_path.parent.mkdir(parents=True, exist_ok=True)
-        self.unit_path.write_text(unit_text(self.binary, self.config_path, self.workdir), encoding="utf-8")
+        text = unit_text(self.binary, self.config_path, self.workdir)
+        moved = self.unit_path.exists() and self.unit_path.read_text(encoding="utf-8") != text
+        self.unit_path.write_text(text, encoding="utf-8")
         await self._run(["systemctl", "--user", "daemon-reload"], "server")
         await self._run(["systemctl", "--user", "enable", "--now", UNIT_NAME], "server")
+        if moved:   # its folders changed (the rename): start it again with the new ones
+            await self._run(["systemctl", "--user", "restart", UNIT_NAME], "server")
 
     async def stop(self) -> None:
         with contextlib.suppress(Exception):

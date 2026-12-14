@@ -1,6 +1,6 @@
 .env
 *.env
-!deploy/vid-down.env.example
+!deploy/pochi.env.example
 *cookies*.txt
 *.db
 *.db-*

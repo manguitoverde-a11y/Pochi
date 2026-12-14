@@ -12,7 +12,7 @@ from typing import Mapping
 
 from ..core.errors import NotFound, TimedOut, ToolFailed, TooLarge
 
-DEFAULT_UA = "Mozilla/5.0 (X11; Linux aarch64) vid-down/2"
+DEFAULT_UA = "Mozilla/5.0 (X11; Linux aarch64) pochi/2"
 
 
 class HttpClient:

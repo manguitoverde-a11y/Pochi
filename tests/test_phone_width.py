@@ -1,11 +1,11 @@
 """The boss reads these on a phone: no line should wrap (about 34 characters fits a phone with big text)."""
 import calendar
 
-from vid_down.bot.status import StatusSnapshot, format_status
-from vid_down.core.metrics import format_perf, new_sites, summarize
-from vid_down.core.report import weekly_report
-from vid_down.core.updater import UpdateResult, update_reply
-from vid_down.guards.instagram import IgStatus
+from pochi.bot.status import StatusSnapshot, format_status
+from pochi.core.metrics import format_perf, new_sites, summarize
+from pochi.core.report import weekly_report
+from pochi.core.updater import UpdateResult, update_reply
+from pochi.guards.instagram import IgStatus
 
 PHONE = 34
 

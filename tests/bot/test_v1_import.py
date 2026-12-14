@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from vid_down.bot.v1_import import V1ImportError, parse_v1_stats
-from vid_down.storage.db import Database
+from pochi.bot.v1_import import V1ImportError, parse_v1_stats
+from pochi.storage.db import Database
 
 SAMPLE = {
     "user_id": 123456789, "first_name": "Sam", "last_name": None, "username": None,
@@ -80,7 +80,7 @@ async def test_import_for_someone_who_never_used_v2(db):
     assert p["downloads"] == 1000 and p["first_seen"] == s.first_seen and p["last_seen"] == s.last_seen
 
 
-from vid_down.bot.v1_import import import_summary  # noqa: E402
+from pochi.bot.v1_import import import_summary  # noqa: E402
 
 
 def test_summary_tells_the_boss_what_happened():

@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 
-from vid_down.core.errors import InvalidInput, ToolFailed, Unsupported
-from vid_down.engines.runner import RunResult
-from vid_down.engines.streamlink import live_argv, pick_quality, record_live
-from vid_down.text import messages as M
+from pochi.core.errors import InvalidInput, ToolFailed, Unsupported
+from pochi.engines.runner import RunResult
+from pochi.engines.streamlink import live_argv, pick_quality, record_live
+from pochi.text import messages as M
 
 pytestmark = pytest.mark.anyio
 
@@ -95,17 +95,17 @@ async def test_nothing_recorded_means_not_live(tmp_path):
     ("https://example.org/tv", None, None, "🛸 <code>example.org</code> • <code>LIVE</code>"),
 ])
 def test_live_caption_shows_who_is_streaming(url, author, title, caption):
-    from vid_down.engines.streamlink import live_caption
+    from pochi.engines.streamlink import live_caption
     assert live_caption(url, author, title) == caption
 
 
 def test_live_recordings_max_out_at_three_and_a_half_minutes():
     import re
     from pathlib import Path as P
-    from vid_down.bot.parsing import LIVE_MAX_S
-    from vid_down.engines import streamlink
+    from pochi.bot.parsing import LIVE_MAX_S
+    from pochi.engines import streamlink
     assert LIVE_MAX_S == streamlink.MAX_SECONDS == 210
-    texts = "".join(P(f"vid_down/{f}").read_text(encoding="utf-8") for f in
+    texts = "".join(P(f"pochi/{f}").read_text(encoding="utf-8") for f in
                     ("text/pochi.py", "text/normal.py", "text/robot.py", "text/alien.py", "bot/identity.py"))
     assert "2:" + "00" not in texts and "2:" + "30" not in texts and "max 3:30" in texts
 
@@ -129,7 +129,7 @@ class Continuous(Runner):
         self.argv, self.timeout = argv, timeout
         if self.write:
             Path(argv[argv.index("-o") + 1]).write_bytes(b"flv data")
-        from vid_down.core.errors import TimedOut
+        from pochi.core.errors import TimedOut
         raise TimedOut(stage, minutes=timeout / 60)
 
 
@@ -142,7 +142,7 @@ async def test_continuous_streams_are_stopped_on_time_and_kept(tmp_path):
 
 
 async def test_continuous_stream_that_never_started_still_fails(tmp_path):
-    from vid_down.core.errors import TimedOut
+    from pochi.core.errors import TimedOut
     with pytest.raises(TimedOut):
         await record_live(Continuous(None, write=False, listing=TIKTOK), "https://www.tiktok.com/@x/live", tmp_path, 120)
 

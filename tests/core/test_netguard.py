@@ -1,8 +1,8 @@
 import pytest
 
-from vid_down.core.errors import InvalidInput
-from vid_down.core.netguard import ensure_public
-from vid_down.text import messages as M
+from pochi.core.errors import InvalidInput
+from pochi.core.netguard import ensure_public
+from pochi.text import messages as M
 
 pytestmark = pytest.mark.anyio
 

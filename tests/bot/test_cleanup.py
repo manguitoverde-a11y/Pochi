@@ -2,10 +2,10 @@
 Downloads and milestones stay. The list lives in the database, so a restart doesn't leave anything behind."""
 import pytest
 
-from vid_down.bot.autodelete import Cleaner, finish, keep, note_sent, tidy, tidying
-from vid_down.bot.status import ChatStatusReporter
-from vid_down.core.models import Job
-from vid_down.storage.db import Database
+from pochi.bot.autodelete import Cleaner, finish, keep, note_sent, tidy, tidying
+from pochi.bot.status import ChatStatusReporter
+from pochi.core.models import Job
+from pochi.storage.db import Database
 
 
 @pytest.fixture
@@ -157,13 +157,13 @@ async def test_a_message_can_get_its_own_time(db):
 
 def test_chat_replies_vanish_after_the_same_minute_as_everything_else():
     from pathlib import Path
-    assert "CHAT_STAYS_S" not in Path("vid_down/bot/routes_links.py").read_text(encoding="utf-8")
+    assert "CHAT_STAYS_S" not in Path("pochi/bot/routes_links.py").read_text(encoding="utf-8")
 
 
 @pytest.mark.anyio
 async def test_passing_boss_notes_vanish_but_plain_ones_stay(db):
     """'The AI is ready' and the like go away after a minute; milestones (admin()) stay."""
-    from vid_down.bot.status import AdminNotifier
+    from pochi.bot.status import AdminNotifier
     clock, api = Clock(), Api()
     c = Cleaner(db, api, 60, clock)
     n = AdminNotifier(api, 7, cleaner=c)

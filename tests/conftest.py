@@ -7,7 +7,7 @@ def anyio_backend():
 
 
 import pytest as _pytest  # noqa: E402
-from vid_down.text import messages as _messages  # noqa: E402
+from pochi.text import messages as _messages  # noqa: E402
 
 _messages.choose = lambda lines: lines[0]   # also while tests are being collected (parametrize reads messages)
 
@@ -16,5 +16,5 @@ _messages.choose = lambda lines: lines[0]   # also while tests are being collect
 def predictable_message_pools(monkeypatch):
     """Pochi picks a random line from each message pool. In tests every pool gives its first line, so a test
     can read M.SOMETHING and compare it with what was sent. (Tests that check the randomness opt out.)"""
-    from vid_down.text import messages
+    from pochi.text import messages
     monkeypatch.setattr(messages, "choose", lambda lines: lines[0])

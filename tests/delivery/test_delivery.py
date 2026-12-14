@@ -1,8 +1,8 @@
 import pytest
 
-from vid_down.text import messages as M
-from vid_down.core.models import FetchResult, MediaItem
-from vid_down.delivery.telegram import (PermanentSendError, SentFile, TransientSendError, deliver,
+from pochi.text import messages as M
+from pochi.core.models import FetchResult, MediaItem
+from pochi.delivery.telegram import (PermanentSendError, SentFile, TransientSendError, deliver,
                                         plan_cached, plan_sends, with_retries)
 
 
@@ -140,7 +140,7 @@ async def test_refused_album_is_sent_one_by_one_keeping_the_caption_first(tmp_pa
 
 @pytest.mark.anyio
 async def test_other_refusals_become_a_normal_message(tmp_path):
-    from vid_down.core.errors import TelegramRefused
+    from pochi.core.errors import TelegramRefused
 
     class Api(FakeApi):
         async def send_one(self, chat_id, item, caption, as_document=False):
@@ -151,7 +151,7 @@ async def test_other_refusals_become_a_normal_message(tmp_path):
 
 
 def test_spoiler_only_on_photos_videos_and_gifs():
-    from vid_down.delivery.telegram import spoiler_kwargs, spoiler_var
+    from pochi.delivery.telegram import spoiler_kwargs, spoiler_var
     assert spoiler_kwargs("video") == {}
     token = spoiler_var.set(True)
     try:

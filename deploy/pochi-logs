@@ -2,7 +2,7 @@
 # Pochi's console, live and in color. Ctrl+C stops watching (Pochi keeps running).
 #   pochi-logs            the last 50 lines, then live
 #   pochi-logs -n 200     any journalctl options instead
-args=(_SYSTEMD_USER_UNIT=vid-down.service -o cat -a)
+args=(_SYSTEMD_USER_UNIT=pochi.service + _SYSTEMD_USER_UNIT=vid-down.service -o cat -a)   # vid-down: her old name
 if [ $# -eq 0 ]; then args+=(-f -n 50); else args+=("$@"); fi
 if id -nG | grep -qw systemd-journal; then
   exec journalctl "${args[@]}"

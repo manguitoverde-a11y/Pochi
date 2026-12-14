@@ -8,16 +8,16 @@ import pytest
 
 from fakes import FakeRunner, tool
 from helpers import make_ctx
-from vid_down.engines.runner import RunResult
-from vid_down.guards.session import detect_rate_limit
-from vid_down.logging import RedactingFilter, make_formatter
-from vid_down.sources.instagram import Instagram
-from vid_down.sources.twitter import Twitter
-from vid_down.storage.db import Database
+from pochi.engines.runner import RunResult
+from pochi.guards.session import detect_rate_limit
+from pochi.logging import RedactingFilter, make_formatter
+from pochi.sources.instagram import Instagram
+from pochi.sources.twitter import Twitter
+from pochi.storage.db import Database
 
 
 def test_429_inside_ids_is_not_a_rate_limit():
-    assert not detect_rate_limit("/mnt/vid-down-ram/job-X/a/instagram_3429117_01.jpg")
+    assert not detect_rate_limit("/mnt/pochi-ram/job-X/a/instagram_3429117_01.jpg")
     assert not detect_rate_limit("instagram_429_01.jpg")
     assert detect_rate_limit("[instagram][error] HTTP Error 429")
 
@@ -73,7 +73,7 @@ def test_cookie_values_are_redacted(tmp_path):
     p = tmp_path / "c.txt"
     p.write_text(".instagram.com\tTRUE\t/\tTRUE\t0\tsessionid\tSESSIONSECRET123\n"
                  ".instagram.com\tTRUE\t/\tTRUE\t0\tcsrftoken\tCSRFSECRET456\n")
-    from vid_down.guards.cookies import session_cookie_values
+    from pochi.guards.cookies import session_cookie_values
     vals = session_cookie_values(p)
     assert "SESSIONSECRET123" in vals and "CSRFSECRET456" in vals
     f = RedactingFilter(["tok"])

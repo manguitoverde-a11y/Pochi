@@ -4,8 +4,8 @@ import time
 import anyio
 import pytest
 
-from vid_down.core.errors import TimedOut, ToolFailed
-from vid_down.engines.runner import RunResult, SubprocessRunner
+from pochi.core.errors import TimedOut, ToolFailed
+from pochi.engines.runner import RunResult, SubprocessRunner
 
 
 @pytest.mark.anyio
@@ -62,7 +62,7 @@ def test_tail():
 
 
 def test_tools_found_next_to_python_even_off_path(tmp_path, monkeypatch):
-    from vid_down.engines import runner as r
+    from pochi.engines import runner as r
     bindir = tmp_path / "venv-bin"
     bindir.mkdir()
     tool = bindir / "yt-dlp"
@@ -76,7 +76,7 @@ def test_tools_found_next_to_python_even_off_path(tmp_path, monkeypatch):
 
 @pytest.mark.anyio
 async def test_venv_tool_runs_without_path(tmp_path, monkeypatch):
-    from vid_down.engines import runner as r
+    from pochi.engines import runner as r
     bindir = tmp_path / "bin"
     bindir.mkdir()
     tool = bindir / "fake-tool"
@@ -89,7 +89,7 @@ async def test_venv_tool_runs_without_path(tmp_path, monkeypatch):
 
 
 def test_windows_kills_whole_tree_with_taskkill(monkeypatch):
-    from vid_down.engines import runner as r
+    from pochi.engines import runner as r
     calls = []
     monkeypatch.setattr(r, "IS_WINDOWS", True)
     monkeypatch.setattr(r.subprocess, "run", lambda argv, **kw: calls.append(argv))
@@ -104,7 +104,7 @@ def test_windows_kills_whole_tree_with_taskkill(monkeypatch):
 
 
 def test_windows_spawn_kwargs(monkeypatch):
-    from vid_down.engines import runner as r
+    from pochi.engines import runner as r
     monkeypatch.setattr(r, "IS_WINDOWS", True)
     kw = r._spawn_kwargs()
     assert "start_new_session" not in kw and "creationflags" in kw

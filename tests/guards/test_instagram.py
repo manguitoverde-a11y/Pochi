@@ -2,11 +2,11 @@ import random
 
 import pytest
 
-from vid_down.config import load_settings
-from vid_down.core.errors import SessionExpired, SiteCoolingDown
-from vid_down.guards.instagram import InstagramGuard
-from vid_down.guards.session import SessionState, detect_rate_limit, detect_session_death
-from vid_down.storage.db import Database
+from pochi.config import load_settings
+from pochi.core.errors import SessionExpired, SiteCoolingDown
+from pochi.guards.instagram import InstagramGuard
+from pochi.guards.session import SessionState, detect_rate_limit, detect_session_death
+from pochi.storage.db import Database
 
 pytestmark = pytest.mark.anyio
 
@@ -23,9 +23,9 @@ class Clock:
 
 
 def settings(**over):
-    env = {"BOT_TOKEN": "1:a", "VID_DOWN_ADMIN_ID": "1",
-           "VID_DOWN_IG_USER_AGENT": "UA/1"}
-    env.update({"VID_DOWN_" + k.upper(): str(v) for k, v in over.items()})
+    env = {"BOT_TOKEN": "1:a", "POCHI_ADMIN_ID": "1",
+           "POCHI_IG_USER_AGENT": "UA/1"}
+    env.update({"POCHI_" + k.upper(): str(v) for k, v in over.items()})
     return load_settings(env)
 
 

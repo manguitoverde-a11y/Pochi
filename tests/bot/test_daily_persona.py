@@ -4,9 +4,9 @@ import time
 
 import pytest
 
-from vid_down.bot.prefs import ROTATION, Prefs, boss_view, settings_view
-from vid_down.storage.db import Database
-from vid_down.text import messages as M
+from pochi.bot.prefs import ROTATION, Prefs, boss_view, settings_view
+from pochi.storage.db import Database
+from pochi.text import messages as M
 
 
 @pytest.fixture

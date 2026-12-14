@@ -1,5 +1,5 @@
 """The boss can open anyone's /info card: buttons under their own card, or /info name."""
-from vid_down.bot.info import find_people, format_info, people, people_buttons
+from pochi.bot.info import find_people, format_info, people, people_buttons
 
 ADMIN = 1
 

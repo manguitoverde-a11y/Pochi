@@ -1,10 +1,10 @@
 import re
 from pathlib import Path
 
-from vid_down.text import messages as M
-from vid_down.core.errors import (NotFound, SessionExpired, SiteCoolingDown, ToolFailed, TooLarge,
+from pochi.text import messages as M
+from pochi.core.errors import (NotFound, SessionExpired, SiteCoolingDown, ToolFailed, TooLarge,
                                   Unsupported, bug_message)
-from vid_down.core.models import kind_for_path, new_job_id
+from pochi.core.models import kind_for_path, new_job_id
 
 
 def test_cooldown_message_minutes():

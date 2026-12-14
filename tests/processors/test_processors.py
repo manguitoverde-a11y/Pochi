@@ -6,16 +6,16 @@ import pytest
 
 from fakes import FakeRunner
 from helpers import make_ctx
-from vid_down.core.errors import InvalidInput
-from vid_down.core.models import MediaItem
-from vid_down.engines.runner import SubprocessRunner
-from vid_down.processors.convert import convert
-from vid_down.processors.probe import ProbeInfo, probe
-from vid_down.processors.telegram_ready import make_telegram_ready
-from vid_down.processors.trim import TrimSpec, parse_trim, trim
-from vid_down.storage.db import Database
+from pochi.core.errors import InvalidInput
+from pochi.core.models import MediaItem
+from pochi.engines.runner import SubprocessRunner
+from pochi.processors.convert import convert
+from pochi.processors.probe import ProbeInfo, probe
+from pochi.processors.telegram_ready import make_telegram_ready
+from pochi.processors.trim import TrimSpec, parse_trim, trim
+from pochi.storage.db import Database
 
-from vid_down.text import messages as M
+from pochi.text import messages as M
 
 USAGE = M.TRIM_USAGE
 
@@ -111,7 +111,7 @@ async def test_reencode_timeout_scales_with_duration(tmp_path):
     import json as _j
     probe_json = _j.dumps({"format": {"duration": "1000", "size": "10", "format_name": "matroska,webm"},
                            "streams": [{"codec_type": "video", "codec_name": "vp9"}]})
-    from vid_down.engines.runner import RunResult
+    from pochi.engines.runner import RunResult
     seen = {}
 
     class R(FakeRunner):

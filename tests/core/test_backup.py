@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from vid_down.core.backup import apply_pending_restore, backup_name, backup_summary, stage_restore, validate_backup
-from vid_down.storage.db import Database
+from pochi.core.backup import apply_pending_restore, backup_name, backup_summary, stage_restore, validate_backup
+from pochi.storage.db import Database
 
 pytestmark = pytest.mark.anyio
 
@@ -71,7 +71,7 @@ class Api:
 
 
 async def test_backup_goes_to_the_boss_as_a_file_with_instructions(db):
-    from vid_down.core.backup import send_backup
+    from pochi.core.backup import send_backup
     api = Api()
     await send_backup(db, api, 77, now=time.mktime((2026, 12, 13, 20, 0, 0, 0, 0, -1)))
     [(chat, name, kind, caption)] = api.sent

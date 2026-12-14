@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from vid_down.core.errors import InvalidInput
-from vid_down.core.livestop import LiveStops
-from vid_down.engines.runner import RunResult
-from vid_down.engines.streamlink import record_live
-from vid_down.text import messages as M
+from pochi.core.errors import InvalidInput
+from pochi.core.livestop import LiveStops
+from pochi.engines.runner import RunResult
+from pochi.engines.streamlink import record_live
+from pochi.text import messages as M
 
 pytestmark = pytest.mark.anyio
 
@@ -70,8 +70,8 @@ def test_livestop_finds_your_recording():
 
 
 async def test_the_recording_message_has_the_stop_button():
-    from vid_down.bot.status import ChatStatusReporter
-    from vid_down.core.models import Job
+    from pochi.bot.status import ChatStatusReporter
+    from pochi.core.models import Job
 
     class Api:
         edits = []

@@ -1,8 +1,8 @@
 import pytest
 
-from vid_down.core.errors import (InvalidInput, NotFound, SessionExpired, SiteCoolingDown, TelegramRefused, TimedOut,
+from pochi.core.errors import (InvalidInput, NotFound, SessionExpired, SiteCoolingDown, TelegramRefused, TimedOut,
                                   ToolFailed, TooLarge, Unsupported)
-from vid_down.core.summary import describe_failure
+from pochi.core.summary import describe_failure
 
 
 @pytest.mark.parametrize("err,text", [

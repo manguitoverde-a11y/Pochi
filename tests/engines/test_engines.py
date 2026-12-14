@@ -5,11 +5,11 @@ import threading
 import pytest
 
 from fakes import FakeRunner, tool
-from vid_down.core.errors import NotFound, TimedOut, ToolFailed, TooLarge, Unsupported
-from vid_down.engines import gallerydl, ytdlp
-from vid_down.engines.common import DiskFull, classify_failure
-from vid_down.engines.http import HttpClient
-from vid_down.engines.runner import RunResult
+from pochi.core.errors import NotFound, TimedOut, ToolFailed, TooLarge, Unsupported
+from pochi.engines import gallerydl, ytdlp
+from pochi.engines.common import DiskFull, classify_failure
+from pochi.engines.http import HttpClient
+from pochi.engines.runner import RunResult
 
 
 def test_ytdlp_url_always_present_with_and_without_cookies(tmp_path):

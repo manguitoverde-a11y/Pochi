@@ -1,7 +1,7 @@
 import re
 
-from vid_down.text.captions import caption, clip
-from vid_down.text.urls import extract_urls
+from pochi.text.captions import caption, clip
+from pochi.text.urls import extract_urls
 
 
 def test_trailing_punctuation_and_dupes():

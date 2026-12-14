@@ -5,11 +5,11 @@ import pytest
 
 from fakes import FakeRunner
 from helpers import make_ctx
-from vid_down.engines.common import EngineOutput
-from vid_down.sources import chan as chan_mod
-from vid_down.sources.chan import Chan, candidate_threads, find_post, thread_title
-from vid_down.sources.reddit import Reddit, subreddit_of
-from vid_down.storage.db import Database
+from pochi.engines.common import EngineOutput
+from pochi.sources import chan as chan_mod
+from pochi.sources.chan import Chan, candidate_threads, find_post, thread_title
+from pochi.sources.reddit import Reddit, subreddit_of
+from pochi.storage.db import Database
 
 URL = "https://www.reddit.com/r/WeirdThingsToLearn/comments/1y2tx18/the_father_saw/"
 

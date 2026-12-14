@@ -2,7 +2,7 @@
 import ast
 import pathlib
 
-PKG = pathlib.Path(__file__).resolve().parent.parent / "vid_down"
+PKG = pathlib.Path(__file__).resolve().parent.parent / "pochi"
 
 
 def test_log_calls_are_ascii():
@@ -21,8 +21,8 @@ def test_log_calls_are_ascii():
 
 
 def test_remux_description_is_ascii():
-    from vid_down.processors.audio import DUP_LEFT, AudioPlan
-    from vid_down.processors.probe import ProbeInfo
+    from pochi.processors.audio import DUP_LEFT, AudioPlan
+    from pochi.processors.probe import ProbeInfo
     info = ProbeInfo("h264", "aac", 1.0, 1, 1, 1, "mp4", channels=2, abitrate=128000, pix_fmt="yuv420p")
     assert AudioPlan(False, DUP_LEFT, "sound on one side only").describe(info).isascii()
     assert AudioPlan(True, None, "x").describe(info).isascii()

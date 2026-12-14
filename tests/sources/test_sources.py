@@ -5,16 +5,16 @@ import pytest
 
 from fakes import FakeRunner, tool
 from helpers import make_ctx
-from vid_down.core.errors import SessionExpired, SiteCoolingDown, ToolFailed, Unsupported
-from vid_down.core.router import default_router
-from vid_down.engines.runner import RunResult
-from vid_down.sources import base
-from vid_down.sources.instagram import Instagram
-from vid_down.sources.tiktok import TikTok
-from vid_down.sources.twitch_clips import TwitchClips
-from vid_down.sources.twitter import Twitter
-from vid_down.sources.youtube import YouTube
-from vid_down.storage.db import Database
+from pochi.core.errors import SessionExpired, SiteCoolingDown, ToolFailed, Unsupported
+from pochi.core.router import default_router
+from pochi.engines.runner import RunResult
+from pochi.sources import base
+from pochi.sources.instagram import Instagram
+from pochi.sources.tiktok import TikTok
+from pochi.sources.twitch_clips import TwitchClips
+from pochi.sources.twitter import Twitter
+from pochi.sources.youtube import YouTube
+from pochi.storage.db import Database
 
 ROUTES = [
     ("https://www.instagram.com/reel/ABC123/?igsh=xx", "instagram", "https://www.instagram.com/reel/ABC123/"),
@@ -208,14 +208,14 @@ async def test_youtube_caption(tmp_path, db):
 @pytest.mark.anyio
 async def test_reddit_uses_cookies_for_both_engines(tmp_path, db, monkeypatch):
     monkeypatch.setattr(base, "RETRY_DELAY_S", 0)
-    from vid_down.engines import reddit_api
+    from pochi.engines import reddit_api
     seen = []
 
     def blocked(cookies):
         seen.append(cookies)
         raise OSError("blocked")                     # post data unavailable -> gallery-dl
     monkeypatch.setattr(reddit_api, "make_fetcher", blocked)
-    from vid_down.sources.reddit import Reddit
+    from pochi.sources.reddit import Reddit
     runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: [Reddit] abc: No video formats found"))
               .add(tool("gallery-dl"), writes({"reddit_1_01.jpg": "x"})))
     ctx = make_ctx(tmp_path, db, runner)
@@ -229,7 +229,7 @@ async def test_reddit_uses_cookies_for_both_engines(tmp_path, db, monkeypatch):
 
 @pytest.mark.anyio
 async def test_reddit_runs_without_cookies_when_missing(tmp_path, db):
-    from vid_down.sources.reddit import Reddit
+    from pochi.sources.reddit import Reddit
     runner = FakeRunner().add(tool("yt-dlp"), writes({"a.mp4": "v"}))
     ctx = make_ctx(tmp_path, db, runner)
     await Reddit().fetch("https://www.reddit.com/r/a/comments/b/c/", ctx.workdir, ctx)
@@ -237,7 +237,7 @@ async def test_reddit_runs_without_cookies_when_missing(tmp_path, db):
 
 
 def test_cookie_sites_listing():
-    from vid_down.guards.cookies import COOKIE_SITES
+    from pochi.guards.cookies import COOKIE_SITES
     assert COOKIE_SITES == ("instagram", "x", "reddit")
 
 
@@ -255,8 +255,8 @@ async def test_fallback_log_shows_primary_error(tmp_path, db, caplog):
 @pytest.mark.anyio
 @pytest.mark.parametrize("available", [True, False])
 async def test_reddit_impersonates_browser_when_possible(tmp_path, db, monkeypatch, available):
-    from vid_down.engines import ytdlp as y
-    from vid_down.sources.reddit import Reddit
+    from pochi.engines import ytdlp as y
+    from pochi.sources.reddit import Reddit
     monkeypatch.setattr(y, "impersonation_available", lambda: available)
     runner = FakeRunner().add(tool("yt-dlp"), writes({"a.mp4": "v"}))
     ctx = make_ctx(tmp_path, db, runner)
@@ -269,7 +269,7 @@ async def test_reddit_impersonates_browser_when_possible(tmp_path, db, monkeypat
 
 @pytest.mark.anyio
 async def test_generic_falls_back_to_gallerydl_with_caps(tmp_path, db):
-    from vid_down.sources.generic import Generic
+    from pochi.sources.generic import Generic
     runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: Unsupported URL: https://bunkr.cr/a/x"))
               .add(tool("gallery-dl"), writes({"bunkr_1_01.mp4": "v"})))
     ctx = make_ctx(tmp_path, db, runner)
@@ -281,7 +281,7 @@ async def test_generic_falls_back_to_gallerydl_with_caps(tmp_path, db):
 
 @pytest.mark.anyio
 async def test_generic_unsupported_by_both(tmp_path, db):
-    from vid_down.sources.generic import Generic
+    from pochi.sources.generic import Generic
     runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: Unsupported URL: https://x.example/"))
               .add(tool("gallery-dl"), RunResult(1, "", "[error] No suitable extractor found for 'https://x.example/'")))
     ctx = make_ctx(tmp_path, db, runner)

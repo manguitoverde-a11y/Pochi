@@ -5,12 +5,12 @@ import pytest
 
 from fakes import FakeRunner, tool
 from helpers import make_ctx
-from vid_down.engines import reddit_api
-from vid_down.engines.reddit_api import media_from_post, post_id
-from vid_down.engines.runner import RunResult
-from vid_down.sources.reddit import Reddit
-from vid_down.sources.tiktok import TikTok
-from vid_down.storage.db import Database
+from pochi.engines import reddit_api
+from pochi.engines.reddit_api import media_from_post, post_id
+from pochi.engines.runner import RunResult
+from pochi.sources.reddit import Reddit
+from pochi.sources.tiktok import TikTok
+from pochi.storage.db import Database
 
 NO_VIDEO = RunResult(1, "", "ERROR: [Reddit] 1abc: No video formats found!")
 
@@ -194,7 +194,7 @@ RATE_LIMITED = RunResult(1, "", "ERROR: [Reddit] 1ygshyw: Unable to download JSO
 @pytest.mark.anyio
 async def test_reddit_too_many_requests_stops_right_away_and_rests(tmp_path, db, monkeypatch):
     """Reddit says 'too many requests': don't try the other ways (same wall), rest Reddit instead."""
-    from vid_down.core.errors import SiteCoolingDown
+    from pochi.core.errors import SiteCoolingDown
     fetcher = FakeFetcher({})
     monkeypatch.setattr(reddit_api, "make_fetcher", lambda cookies: fetcher)
     runner = FakeRunner().add(tool("yt-dlp"), RATE_LIMITED)
@@ -212,7 +212,7 @@ async def test_reddit_too_many_requests_stops_right_away_and_rests(tmp_path, db,
 
 @pytest.mark.anyio
 async def test_reddit_network_security_block_counts_too(tmp_path, db, monkeypatch):
-    from vid_down.core.errors import SiteCoolingDown
+    from pochi.core.errors import SiteCoolingDown
     monkeypatch.setattr(reddit_api, "make_fetcher", lambda cookies: FakeFetcher({}, fail=True))
     blocked = RunResult(1, "", '[reddit][error] "You\'ve been blocked by network security."')
     runner = FakeRunner().add(tool("yt-dlp"), NO_VIDEO).add(tool("gallery-dl"), blocked)
@@ -224,7 +224,7 @@ async def test_reddit_network_security_block_counts_too(tmp_path, db, monkeypatc
 
 @pytest.mark.anyio
 async def test_reddit_rest_doubles_when_it_happens_again(tmp_path, db):
-    from vid_down.guards.session import SessionState
+    from pochi.guards.session import SessionState
     now = [1000.0]
     s = SessionState(db, clock=lambda: now[0])
     first = await s.rest("reddit") - now[0]

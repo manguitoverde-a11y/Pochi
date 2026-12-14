@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from vid_down.guards.cookies import CookieFileError, expiring_soon, install_cookie_file, parse_cookie_file
+from pochi.guards.cookies import CookieFileError, expiring_soon, install_cookie_file, parse_cookie_file
 
 NOW = time.time()
 

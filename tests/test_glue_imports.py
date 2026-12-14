@@ -6,10 +6,10 @@ import pytest
 
 pytest.importorskip("aiogram")
 
-GLUE = ["vid_down.app", "vid_down.delivery.aiogram_api", "vid_down.bot.middleware",
-        "vid_down.bot.routes_basic", "vid_down.bot.routes_admin", "vid_down.bot.routes_users",
-        "vid_down.bot.routes_settings", "vid_down.bot.routes_media", "vid_down.bot.routes_links",
-        "vid_down.bot.routes_big"]
+GLUE = ["pochi.app", "pochi.delivery.aiogram_api", "pochi.bot.middleware",
+        "pochi.bot.routes_basic", "pochi.bot.routes_admin", "pochi.bot.routes_users",
+        "pochi.bot.routes_settings", "pochi.bot.routes_media", "pochi.bot.routes_links",
+        "pochi.bot.routes_big"]
 
 
 @pytest.mark.parametrize("name", GLUE)

@@ -59,7 +59,7 @@ async def remove_user(access: AccessList, user_id: int, name: str) -> str:
     if user_id == access.settings.admin_id:
         return "You're the admin; you can't remove yourself."
     if user_id in access.settings.allowed_user_ids:
-        return (f"{name} is in the config file (VID_DOWN_ALLOWED_USER_IDS). Remove them there "
+        return (f"{name} is in the config file (POCHI_ALLOWED_USER_IDS). Remove them there "
                 f"and restart the bot.")
     if not await access.remove(user_id):
         return f"{name} wasn't on the list."

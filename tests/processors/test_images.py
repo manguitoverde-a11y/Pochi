@@ -4,13 +4,13 @@ import subprocess
 import pytest
 
 from helpers import make_ctx
-from vid_down.core.errors import ToolFailed
-from vid_down.core.models import MediaItem
-from vid_down.engines import reddit_api
-from vid_down.engines.runner import SubprocessRunner
-from vid_down.processors.images import sniff
-from vid_down.processors.telegram_ready import make_telegram_ready
-from vid_down.storage.db import Database
+from pochi.core.errors import ToolFailed
+from pochi.core.models import MediaItem
+from pochi.engines import reddit_api
+from pochi.engines.runner import SubprocessRunner
+from pochi.processors.images import sniff
+from pochi.processors.telegram_ready import make_telegram_ready
+from pochi.storage.db import Database
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 20
 JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 20

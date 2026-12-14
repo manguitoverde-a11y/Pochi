@@ -3,13 +3,13 @@ import pytest
 
 from helpers import make_ctx
 from test_processors import gen, needs_ffmpeg
-from vid_down.core.errors import InvalidInput
-from vid_down.core.models import MediaItem
-from vid_down.engines.runner import SubprocessRunner
-from vid_down.processors.audio_only import audio_bitrate, extract_audio
-from vid_down.processors.probe import probe
-from vid_down.storage.db import Database
-from vid_down.text import messages as M
+from pochi.core.errors import InvalidInput
+from pochi.core.models import MediaItem
+from pochi.engines.runner import SubprocessRunner
+from pochi.processors.audio_only import audio_bitrate, extract_audio
+from pochi.processors.probe import probe
+from pochi.storage.db import Database
+from pochi.text import messages as M
 
 MB = 1_000_000
 

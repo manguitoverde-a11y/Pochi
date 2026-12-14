@@ -1,11 +1,11 @@
 """Personal /settings and sharing to a linked Telegram channel (aiogram-free parts)."""
 import pytest
 
-from vid_down.bot.prefs import Prefs, settings_view
-from vid_down.bot.sharing import Sharing
-from vid_down.delivery.telegram import SentFile
-from vid_down.storage.db import Database
-from vid_down.text import messages as M
+from pochi.bot.prefs import Prefs, settings_view
+from pochi.bot.sharing import Sharing
+from pochi.delivery.telegram import SentFile
+from pochi.storage.db import Database
+from pochi.text import messages as M
 
 pytestmark = pytest.mark.anyio
 ADMIN = 1
@@ -133,7 +133,7 @@ def test_boss_gets_a_button_to_their_own_page():
 
 
 def test_boss_page_has_the_instagram_limit_and_todays_use():
-    from vid_down.bot.prefs import boss_view
+    from pochi.bot.prefs import boss_view
     text, rows = boss_view(budget=40, used=12)
     assert "Boss settings" in text and "12 / 40" in text
     assert rows == [[("➖ 5", "igb:-5"), ("📸 40/day", "noop"), ("➕ 5", "igb:+5")],

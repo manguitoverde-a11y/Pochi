@@ -1,6 +1,6 @@
 import pytest
 
-from vid_down.storage.db import Database, SiteState
+from pochi.storage.db import Database, SiteState
 
 pytestmark = pytest.mark.anyio
 

@@ -2,9 +2,9 @@
 Short videos are still squeezed to 40 MB (WhatsApp-friendly); long or huge ones go as they are."""
 import pytest
 
-from vid_down.config import Settings, big_settings
-from vid_down.engines.ytdlp import fit_selector
-from vid_down.processors.telegram_ready import size_plan
+from pochi.config import Settings, big_settings
+from pochi.engines.ytdlp import fit_selector
+from pochi.processors.telegram_ready import size_plan
 
 MB = 1_000_000
 
@@ -54,7 +54,7 @@ def test_format_choice_prefers_small_then_the_cap():
 
 
 def test_whatsapp_popup_fits_telegram_alerts():
-    from vid_down.text import messages as M
+    from pochi.text import messages as M
     for persona in M.ORDER:
         with M.speaking(persona):
             assert len(M.WHATSAPP_INFO) <= 200, persona
@@ -62,7 +62,7 @@ def test_whatsapp_popup_fits_telegram_alerts():
 
 
 def test_big_uploads_get_more_time():
-    from vid_down.delivery.telegram import send_timeout
+    from pochi.delivery.telegram import send_timeout
     s = normal()
     assert send_timeout(s, 40 * MB) == s.timeout_send_s          # small: the usual 10 minutes
     assert send_timeout(s, 1500 * MB) >= 1500 * MB / 150_000     # 1.5 GB even on a slow upload (~1.2 Mbps)
@@ -72,9 +72,9 @@ def test_big_uploads_get_more_time():
 import os  # noqa: E402
 
 from fakes import FakeRunner  # noqa: E402
-from vid_down.bigfiles import (BigFiles, LocalServer, big_startup, build_percent, keys_from,  # noqa: E402
+from pochi.bigfiles import (BigFiles, LocalServer, big_startup, build_percent, keys_from,  # noqa: E402
                                parse_keys, save_keys, unit_text)
-from vid_down.storage.db import Database  # noqa: E402
+from pochi.storage.db import Database  # noqa: E402
 
 HASH = "0123456789abcdef0123456789abcdef"
 
@@ -95,7 +95,7 @@ def test_keys_from_the_boss_message():
 
 
 def test_keys_are_saved_privately_and_replace_old_ones(tmp_path):
-    cfg = tmp_path / "vid-down.env"
+    cfg = tmp_path / "pochi.env"
     cfg.write_text("BOT_TOKEN=1:x\nTELEGRAM_API_ID=1\n")
     save_keys(cfg, "1234567", HASH)
     text = cfg.read_text()
@@ -106,8 +106,8 @@ def test_keys_are_saved_privately_and_replace_old_ones(tmp_path):
 
 
 def test_the_keys_survive_pochis_config_tidy(tmp_path):
-    from vid_down.config import tidy_config_file
-    cfg = tmp_path / "vid-down.env"
+    from pochi.config import tidy_config_file
+    cfg = tmp_path / "pochi.env"
     save_keys(cfg, "1234567", HASH)
     assert tidy_config_file(cfg) == [] and keys_from(cfg) == ("1234567", HASH)
 
@@ -119,15 +119,15 @@ def test_build_progress_from_cmake():
 
 
 def test_the_server_only_listens_on_the_pi_itself(tmp_path):
-    text = unit_text(tmp_path / "bin/telegram-bot-api", tmp_path / "vid-down.env", tmp_path / "bot-api")
+    text = unit_text(tmp_path / "bin/telegram-bot-api", tmp_path / "pochi.env", tmp_path / "bot-api")
     assert "--local" in text and "--http-ip-address=127.0.0.1" in text and "--http-port=8081" in text
-    assert f"EnvironmentFile={tmp_path / 'vid-down.env'}" in text
+    assert f"EnvironmentFile={tmp_path / 'pochi.env'}" in text
     assert HASH not in text and "WantedBy=default.target" in text
 
 
 def server(tmp_path, runner=None, which=lambda name: f"/usr/bin/{name}"):
     return LocalServer(runner or FakeRunner(), home=tmp_path / "home", data_dir=tmp_path / "data",
-                       config_path=tmp_path / "vid-down.env", which=which, headers=())
+                       config_path=tmp_path / "pochi.env", which=which, headers=())
 
 
 def test_missing_build_tools_are_named(tmp_path):
@@ -213,7 +213,7 @@ class Clock:
 
 
 def switch(db, tmp_path, srv=None, keys=True, clock=None):
-    cfg = tmp_path / "vid-down.env"
+    cfg = tmp_path / "pochi.env"
     if keys:
         save_keys(cfg, "1234567", HASH)
     ops = Ops()
@@ -308,7 +308,7 @@ async def test_startup_falls_back_to_normal_if_the_server_died(db, tmp_path):
 
 
 # ---- the Boss page -------------------------------------------------------------------------------------
-from vid_down.bot.prefs import big_confirm_off, big_confirm_on, boss_view  # noqa: E402
+from pochi.bot.prefs import big_confirm_off, big_confirm_on, boss_view  # noqa: E402
 
 
 def _fits(text):
@@ -338,7 +338,7 @@ def test_turning_off_asks_first_and_says_how_long_the_pause_is():
 
 
 def test_boss_messages_fit_a_phone():
-    import vid_down.bigfiles as BF
+    import pochi.bigfiles as BF
     for text in (BF.ASK_KEYS, BF.KEYS_SAVED, BF.NEEDS_TOOLS.format(apt="sudo apt install …"),
                  BF.BUILDING.format(pct=45, bar=BF.bar(45)), BF.SWITCHING_ON, BF.SWITCHING_OFF.format(mins=6),
                  BF.SWITCHING_OFF_NOW, BF.NOT_READY, BF.BUILD_FAILED.format(why="x"), *BF.NEWS.values()):

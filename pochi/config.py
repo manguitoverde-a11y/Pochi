@@ -19,14 +19,61 @@ DEFAULT_USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537
                       "Chrome/131.0.0.0 Safari/537.36")
 
 
+OLD_PREFIX = "VID_DOWN_"      # setting names from before the rename: still read, the installer renames them
+OLD_RAM = Path("/mnt/vid-down-ram")
+NEW_RAM = Path("/mnt/pochi-ram")
+
+
+DEFAULT_CONFIG = "~/.config/pochi/pochi.env"
+OLD_CONFIG = "~/.config/vid-down/vid-down.env"   # before the rename, until the installer moves it
+
+
+def config_path() -> Path:
+    import os
+    chosen = os.environ.get("POCHI_CONFIG") or os.environ.get("VID_DOWN_CONFIG")
+    if chosen:
+        return Path(chosen).expanduser()
+    new, old = Path(DEFAULT_CONFIG).expanduser(), Path(OLD_CONFIG).expanduser()
+    return old if old.exists() and not new.exists() else new
+
+
+def legacy_layout(config: Path, code_dir: Path) -> bool:
+    """Still set up under the old vid-down name (the installer moves it in one go)."""
+    return "vid-down" in str(config) or Path(code_dir).name == "vid-down"
+
+
+def default_data_dir(home: Path | None = None) -> Path:
+    """~/.local/share/pochi, or the old vid-down folder until the installer moves it."""
+    home = home or _home()
+    new, old = home / ".local/share/pochi", home / ".local/share/vid-down"
+    return old if old.is_dir() and not new.exists() else new
+
+
+def default_ram(new: Path = NEW_RAM, old: Path = OLD_RAM) -> Path:
+    """The RAM disk: /mnt/pochi-ram, or the old one until the installer makes the new one."""
+    return old if old.is_dir() and not new.is_dir() else new
+
+
+def adopt_old_db(data_dir: Path) -> bool:
+    """vid-down.db → pochi.db (with its -wal/-shm), before it's opened. Never over a newer pochi.db."""
+    old, new = Path(data_dir) / "vid-down.db", Path(data_dir) / "pochi.db"
+    if not old.exists() or new.exists():
+        return False
+    for suffix in ("-wal", "-shm", ""):
+        src = old.with_name(old.name + suffix)
+        if src.exists():
+            src.rename(new.with_name(new.name + suffix))
+    return True
+
+
 @dataclass(frozen=True)
 class Settings:
     bot_token: str
     admin_id: int
     ig_user_agent: str = DEFAULT_USER_AGENT   # should match the browser the Instagram cookies came from
     allowed_user_ids: frozenset = frozenset()
-    data_dir: Path = field(default_factory=lambda: _home() / ".local/share/vid-down")
-    ram_scratch: Path = Path("/mnt/vid-down-ram")
+    data_dir: Path = field(default_factory=default_data_dir)
+    ram_scratch: Path = field(default_factory=default_ram)
     overflow_dir: Path | None = None
     ram_margin_bytes: int = 256 * 1024 * 1024
     max_upload_bytes: int = 50_000_000     # Telegram cloud Bot API: bots send files up to 50 MB
@@ -67,7 +114,7 @@ class Settings:
 
     @property
     def db_path(self) -> Path:
-        return self.data_dir / "vid-down.db"
+        return self.data_dir / "pochi.db"
 
     @property
     def ig_cookies(self) -> Path:
@@ -89,9 +136,10 @@ _UNPREFIXED = {"bot_token": "BOT_TOKEN"}
 _REQUIRED = ("bot_token", "admin_id")
 # What only the boss can know (and where the data lives). Everything else in the config file is old:
 # Pochi uses her own defaults and comments those lines out at startup.
-BOSS_KEYS = frozenset({"BOT_TOKEN", "VID_DOWN_ADMIN_ID", "VID_DOWN_ALLOWED_USER_IDS", "VID_DOWN_IG_USER_AGENT",
-                       "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR",
-                       "TELEGRAM_API_ID", "TELEGRAM_API_HASH"})   # 🚀 big files (from my.telegram.org)
+_BOSS = ("ADMIN_ID", "ALLOWED_USER_IDS", "IG_USER_AGENT", "DATA_DIR", "OVERFLOW_DIR")
+BOSS_KEYS = frozenset({"BOT_TOKEN", "TELEGRAM_API_ID", "TELEGRAM_API_HASH"}   # 🚀 big files (my.telegram.org)
+                      | {"POCHI_" + k for k in _BOSS}
+                      | {OLD_PREFIX + k for k in _BOSS})   # old names, until the installer renames them
 
 
 BIG_MAX_BYTES = 1_500_000_000   # big files: the most Pochi sends (Telegram allows 2000 MB)
@@ -105,7 +153,7 @@ def big_settings(s: "Settings") -> "Settings":
 
 
 def env_key(name: str) -> str:
-    return _UNPREFIXED.get(name, "VID_DOWN_" + name.upper())
+    return _UNPREFIXED.get(name, "POCHI_" + name.upper())
 
 
 def env_keys() -> list[str]:
@@ -127,11 +175,19 @@ def _convert(name: str, typ: str, raw: str):
     return raw
 
 
-MANAGED_PREFIX = "VID_DOWN_TIMEOUT_"   # time limits: Pochi manages these herself, the config file can't override them
+MANAGED_PREFIX = "POCHI_TIMEOUT_"   # time limits: Pochi manages these herself, the config file can't override them
+
+
+def _get(env: Mapping[str, str], key: str) -> str:
+    """A setting by its name, or by its old (vid-down) name."""
+    value = env.get(key, "").strip()
+    if not value and key.startswith("POCHI_"):
+        value = env.get(OLD_PREFIX + key.removeprefix("POCHI_"), "").strip()
+    return value
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
-    missing = [env_key(n) for n in _REQUIRED if not env.get(env_key(n), "").strip()]
+    missing = [env_key(n) for n in _REQUIRED if not _get(env, env_key(n))]
     if missing:
         raise ConfigError("Missing required settings: " + ", ".join(missing))
     kwargs = {}
@@ -139,6 +195,8 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         key = env_key(f.name)
         if key.startswith(MANAGED_PREFIX):
             continue
+        if not env.get(key, "").strip() and key.startswith("POCHI_"):
+            key = OLD_PREFIX + key.removeprefix("POCHI_")   # a setting under the old name
         if key in env and env[key].strip() != "":
             try:
                 kwargs[f.name] = _convert(f.name, str(f.type), env[key])

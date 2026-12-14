@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 router = Router(name="admin")
 MAX_COOKIE_BYTES = 1024 * 1024
 CANDIDATE = "restore-candidate.db"   # a backup the boss sent, waiting for ✅ Restore
-REPO = Path(__file__).resolve().parents[2]   # the folder that holds vid_down/ and .git
+REPO = Path(__file__).resolve().parents[2]   # the folder that holds pochi/ and .git
 COOKIES_HELP = ("Send your cookies.txt (Netscape format, exported while logged in) as a document, "
                 "with /cookies as the caption or on its own.")
 

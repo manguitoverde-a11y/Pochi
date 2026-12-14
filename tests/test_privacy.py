@@ -5,8 +5,8 @@ import sqlite3
 
 import pytest
 
-from vid_down.logging import RedactingFilter, make_formatter
-from vid_down.storage.db import Database, cache_key, scrub_links
+from pochi.logging import RedactingFilter, make_formatter
+from pochi.storage.db import Database, cache_key, scrub_links
 
 URL = "https://www.reddit.com/r/WeirdThings/comments/1y2tx18/the_father_saw/"
 
@@ -70,7 +70,7 @@ def test_logs_never_contain_full_links():
 
 
 def test_cache_key_changes_with_caption_version(monkeypatch):
-    from vid_down.text import privacy
+    from pochi.text import privacy
     before = privacy.cache_key(URL)
     monkeypatch.setattr(privacy, "CACHE_VERSION", privacy.CACHE_VERSION + 1)
     assert privacy.cache_key(URL) != before

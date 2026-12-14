@@ -2,10 +2,10 @@
 import pytest
 
 from helpers import settings
-from vid_down.text import pochi
-from vid_down.bot.users import AccessList, add_user, format_users, remove_user
-from vid_down.delivery.telegram import PermanentSendError
-from vid_down.storage.db import Database
+from pochi.text import pochi
+from pochi.bot.users import AccessList, add_user, format_users, remove_user
+from pochi.delivery.telegram import PermanentSendError
+from pochi.storage.db import Database
 
 pytestmark = pytest.mark.anyio
 ADMIN = 1
@@ -90,8 +90,8 @@ async def test_format_users(db):
 
 
 async def test_welcome_uses_the_new_persons_personality_not_the_admins(db):
-    from vid_down.bot.prefs import Prefs
-    from vid_down.text import messages as M, normal
+    from pochi.bot.prefs import Prefs
+    from pochi.text import messages as M, normal
     await Prefs(db).next_persona(43)                  # 43 picked Normal before (re-added later)
     a, api = await access(db), Api()
     with M.speaking("normal"):                        # the admin uses Normal; 42 is new

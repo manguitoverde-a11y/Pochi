@@ -3,12 +3,12 @@ import string
 
 import pytest
 
-from vid_down.bot.prefs import Prefs, settings_view
-from vid_down.bot.status import stage_text
-from vid_down.core.errors import TooLarge, Unsupported
-from vid_down.storage.db import Database
-from vid_down.text import messages as M
-from vid_down.text import alien, normal, pochi, robot
+from pochi.bot.prefs import Prefs, settings_view
+from pochi.bot.status import stage_text
+from pochi.core.errors import TooLarge, Unsupported
+from pochi.storage.db import Database
+from pochi.text import messages as M
+from pochi.text import alien, normal, pochi, robot
 
 
 def _texts(mod):
@@ -114,7 +114,7 @@ def test_resumed_message_in_both_personalities():
 
 
 def test_no_pet_stuff_or_normie_faces_anywhere():
-    from vid_down.bot import identity
+    from pochi.bot import identity
     texts = []
     for mod in (pochi, normal, robot, alien):
         for v in vars(mod).values():
@@ -127,7 +127,7 @@ def test_no_pet_stuff_or_normie_faces_anywhere():
 
 
 def test_pochi_picks_a_line_from_a_pool_and_keeps_it_for_the_job():
-    from vid_down.bot.status import stage_text
+    from pochi.bot.status import stage_text
     assert isinstance(pochi.DOWNLOADING, tuple) and len(pochi.DOWNLOADING) >= 8
     with M.speaking("pochi"):
         first = stage_text("downloading", seed="JOB111")
@@ -143,7 +143,7 @@ def test_pochi_picks_a_line_from_a_pool_and_keeps_it_for_the_job():
 
 
 def test_progress_bar_is_hearts_for_pochi_and_plain_for_normal():
-    from vid_down.bot.status import progress_bar
+    from pochi.bot.status import progress_bar
     with M.speaking("pochi"):
         assert progress_bar(42) == "💗💗💗💗🤍🤍🤍🤍🤍🤍 42%"
     with M.speaking("normal"):
@@ -216,7 +216,7 @@ def test_robot_is_registered_and_cycles_last():
 
 
 def test_robot_progress_bar_is_blocks():
-    from vid_down.bot.status import progress_bar
+    from pochi.bot.status import progress_bar
     with M.speaking("robot"):
         assert progress_bar(42) == "████░░░░░░ 42%"
 
@@ -227,7 +227,7 @@ def test_robot_timeouts_say_the_real_minutes_and_sizes_say_mb():
 
 
 def test_alien_is_registered_last_and_uses_saucers():
-    from vid_down.bot.status import progress_bar
+    from pochi.bot.status import progress_bar
     assert M.PERSONA_NAMES["alien"] == "Alien Pochi 👽"
     with M.speaking("alien"):
         assert M.NOT_FOUND in alien.NOT_FOUND
@@ -254,7 +254,7 @@ def test_alien_glyphs_never_replace_the_meaning():
 
 def test_settings_menu_is_plain_for_everyone():
     """Personalities are for downloads; the settings menu reads the same (plain) in all of them."""
-    from vid_down.bot import prefs
+    from pochi.bot import prefs
     values = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True}
     views = []
     for persona in M.ORDER:
@@ -291,5 +291,5 @@ def test_help_explains_stopping_a_live_early(persona):
 
 
 def test_livestop_is_in_the_command_menu():
-    from vid_down.bot import identity
+    from pochi.bot import identity
     assert "livestop" in [c for c, _ in identity.USER_COMMANDS]

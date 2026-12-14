@@ -1,7 +1,7 @@
 """Files arrive as POCHI<JOBID>: nothing in the name points back to the post."""
 from pathlib import Path
 
-from vid_down.delivery.naming import pochi_names
+from pochi.delivery.naming import pochi_names
 
 
 def test_one_file():

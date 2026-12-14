@@ -1,4 +1,4 @@
-from vid_down.bot.info import format_info, format_storage
+from pochi.bot.info import format_info, format_storage
 
 
 def test_format_storage_like_v1():

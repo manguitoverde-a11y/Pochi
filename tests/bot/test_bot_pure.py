@@ -2,11 +2,11 @@ import re
 import pytest
 
 from helpers import settings
-from vid_down.bot.access import is_admin, is_allowed
-from vid_down.bot.parsing import media_target_error, parse_media_command
-from vid_down.bot.status import ChatStatusReporter, StatusSnapshot, format_status, queued_text, stage_text
-from vid_down.core.models import Job
-from vid_down.guards.instagram import IgStatus
+from pochi.bot.access import is_admin, is_allowed
+from pochi.bot.parsing import media_target_error, parse_media_command
+from pochi.bot.status import ChatStatusReporter, StatusSnapshot, format_status, queued_text, stage_text
+from pochi.core.models import Job
+from pochi.guards.instagram import IgStatus
 
 
 def test_parse_media_command():
@@ -19,7 +19,7 @@ def test_parse_media_command():
 
 def test_media_target_error():
     assert media_target_error(True) is None
-    from vid_down.text import messages as M
+    from pochi.text import messages as M
     assert media_target_error(False) == M.NO_VIDEO_TO_EDIT
 
 
@@ -29,7 +29,7 @@ def test_queued_text():
 
 
 def test_stage_text():
-    from vid_down.text import messages as M
+    from pochi.text import messages as M
     assert stage_text("downloading") in M.pool("DOWNLOADING") and stage_text("processing") in M.pool("PROCESSING")
     assert stage_text("sending") in M.pool("SENDING") and stage_text("compressing") in M.pool("COMPRESSING")
 
@@ -154,7 +154,7 @@ async def test_presence_survives_api_errors():
 
 
 def test_command_name_is_read_from_the_text():
-    from vid_down.bot.parsing import command_name
+    from pochi.bot.parsing import command_name
     assert command_name("/stats") == "stats"
     assert command_name("/Stats@PochiBot extra words") == "stats"
     assert command_name("hello /stats") is None
@@ -162,7 +162,7 @@ def test_command_name_is_read_from_the_text():
 
 
 def test_unknown_command_reply_names_the_command():
-    from vid_down.text import messages as M
+    from pochi.text import messages as M
     for persona in ("pochi", "normal"):
         with M.speaking(persona):
             text = M.UNKNOWN_COMMAND.format(cmd="/stats")
@@ -170,13 +170,13 @@ def test_unknown_command_reply_names_the_command():
 
 
 def test_audio_is_a_media_command():
-    from vid_down.bot.parsing import parse_media_command
+    from pochi.bot.parsing import parse_media_command
     assert parse_media_command("/audio https://youtu.be/x") == ("audio", "https://youtu.be/x")
     assert parse_media_command("/Audio") == ("audio", "")
 
 
 def test_what_audio_uses():
-    from vid_down.bot.parsing import audio_source
+    from pochi.bot.parsing import audio_source
     assert audio_source(["https://a"], own_video=True, reply_video=True, reply_urls=["https://b"]) == "links"
     assert audio_source([], own_video=True, reply_video=True, reply_urls=[]) == "own_video"
     assert audio_source([], own_video=False, reply_video=True, reply_urls=["https://b"]) == "reply_video"
@@ -192,22 +192,22 @@ def test_what_audio_uses():
     ("2:00 https://twitch.tv/x", ("https://twitch.tv/x", 120)),
 ])
 def test_live_args(args, expected):
-    from vid_down.bot.parsing import parse_live
+    from pochi.bot.parsing import parse_live
     assert parse_live(args) == expected
 
 
 @pytest.mark.parametrize("args", ["", "1:00", "https://twitch.tv/x 0:02", "https://twitch.tv/x abc"])
 def test_live_args_errors(args):
-    from vid_down.bot.parsing import parse_live
-    from vid_down.text import messages as M
+    from pochi.bot.parsing import parse_live
+    from pochi.text import messages as M
     with pytest.raises(ValueError) as e:
         parse_live(args)
     assert str(e.value) == M.LIVE_USAGE
 
 
 def test_chat_states_change_with_what_pochi_is_doing():
-    from vid_down.bot.status import action_for
-    from vid_down.core.models import Job
+    from pochi.bot.status import action_for
+    from pochi.core.models import Job
     link = Job(id="A", user_id=1, chat_id=1, message_id=1, kind="link", payload={"url": "u"}, site="x")
     audio_link = Job(id="B", user_id=1, chat_id=1, message_id=1, kind="link", payload={"url": "u", "audio": True},
                      site="x")
@@ -226,8 +226,8 @@ def test_chat_states_change_with_what_pochi_is_doing():
 
 
 def test_every_sending_step_has_text():
-    from vid_down.bot.status import stage_text
-    from vid_down.text import messages as M
+    from pochi.bot.status import stage_text
+    from pochi.text import messages as M
     for s in ("sending_photo", "sending_audio", "sending_document", "checking"):
         assert stage_text(s) in M.pool("SENDING") or stage_text(s) in M.pool("WORKING")
 
@@ -238,13 +238,13 @@ def test_every_sending_step_has_text():
     ("vimeo.com off", ("vimeo.com", None, None)),
 ])
 def test_label_command(args, expected):
-    from vid_down.bot.parsing import parse_label
+    from pochi.bot.parsing import parse_label
     assert parse_label(args) == expected
 
 
 @pytest.mark.parametrize("args", ["", "vimeo.com", "vimeo.com 🟦", "notadomain 🟦 X"])
 def test_label_command_errors(args):
-    from vid_down.bot.parsing import LABEL_USAGE, parse_label
+    from pochi.bot.parsing import LABEL_USAGE, parse_label
     with pytest.raises(ValueError) as e:
         parse_label(args)
     assert str(e.value) == LABEL_USAGE

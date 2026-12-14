@@ -7,13 +7,13 @@ import pytest
 
 from fakes import FakeRunner
 from helpers import make_ctx
-from vid_down.core.errors import TooLarge
-from vid_down.core.models import MediaItem
-from vid_down.engines.runner import RunResult, SubprocessRunner
-from vid_down.processors.compress import plan_compress
-from vid_down.processors.probe import probe
-from vid_down.processors.telegram_ready import make_telegram_ready
-from vid_down.storage.db import Database
+from pochi.core.errors import TooLarge
+from pochi.core.models import MediaItem
+from pochi.engines.runner import RunResult, SubprocessRunner
+from pochi.processors.compress import plan_compress
+from pochi.processors.probe import probe
+from pochi.processors.telegram_ready import make_telegram_ready
+from pochi.storage.db import Database
 
 MB = 1024 * 1024
 
@@ -44,7 +44,7 @@ def test_very_long_videos_use_the_full_room_instead_of_being_refused():
 
 def test_compress_caps_frame_rate_at_30():
     from pathlib import Path
-    from vid_down.processors.compress import compress_args
+    from pochi.processors.compress import compress_args
     args = compress_args(Path("in.mp4"), plan_compress(duration=60, limit_bytes=50 * MB))
     assert args[args.index("-fpsmax") + 1] == "30"      # 60 fps becomes 30; 24 or 30 fps stay as they are
 

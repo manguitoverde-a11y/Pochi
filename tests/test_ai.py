@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from vid_down.ai.writer import AiLines, check_line, chat_reply, clean, must_keep
-from vid_down.text import pochi, robot
+from pochi.ai.writer import AiLines, check_line, chat_reply, clean, must_keep
+from pochi.text import pochi, robot
 
 pytestmark = pytest.mark.anyio
 
@@ -93,7 +93,7 @@ async def test_the_prompt_shows_the_meaning_and_examples():
 
 
 async def test_messages_use_an_ai_line_when_there_is_one():
-    from vid_down.text import messages as M
+    from pochi.text import messages as M
     ai = AiLines(Engine("ur #{pos} in line, brb~ ✨"), personas=("pochi",), keys=("QUEUED",))
     ai.enabled = True
     await ai.fill_once()
@@ -107,8 +107,8 @@ async def test_messages_use_an_ai_line_when_there_is_one():
 
 
 async def test_a_status_line_stays_the_same_for_the_whole_job():
-    from vid_down.bot.status import stage_text
-    from vid_down.text import messages as M
+    from pochi.bot.status import stage_text
+    from pochi.text import messages as M
     ai = AiLines(Engine("grabbing it rn uwu ✨", "on it~ 💕"), personas=("pochi",), keys=("DOWNLOADING",))
     ai.enabled = True
     await ai.fill_once()
@@ -167,15 +167,15 @@ class Ollama(Engine):
 
 @pytest.fixture
 async def db(tmp_path):
-    from vid_down.storage.db import Database
+    from pochi.storage.db import Database
     d = await Database.open(tmp_path / "ai.db")
     yield d
     await d.close()
 
 
 async def test_switching_on_and_off(db):
-    from vid_down.ai.switch import AiSwitch
-    from vid_down.text import messages as M
+    from pochi.ai.switch import AiSwitch
+    from pochi.text import messages as M
     eng = Ollama()
     sw = AiSwitch(db, eng, AiLines(eng))
     assert await sw.turn_on() == "on" and sw.on and M.ai is sw.lines and sw.lines.enabled
@@ -186,8 +186,8 @@ async def test_switching_on_and_off(db):
 
 
 async def test_first_time_downloads_the_model_then_says_so(db):
-    from vid_down.ai.switch import AiSwitch
-    from vid_down.text import messages as M
+    from pochi.ai.switch import AiSwitch
+    from pochi.text import messages as M
     said = []
 
     async def notify(text):
@@ -202,14 +202,14 @@ async def test_first_time_downloads_the_model_then_says_so(db):
 
 
 async def test_without_the_ai_engine_it_stays_off_and_says_how_to_add_it(db):
-    from vid_down.ai.switch import AiSwitch
+    from pochi.ai.switch import AiSwitch
     sw = AiSwitch(db, Ollama(installed=False), AiLines(Engine()))
     assert await sw.turn_on() == "missing" and not sw.on and not await sw.wanted()
     assert "install" in sw.summary().lower()
 
 
 async def test_boss_page_shows_the_ai_row():
-    from vid_down.bot.prefs import boss_view
+    from pochi.bot.prefs import boss_view
     text, rows = boss_view(40, 3, ai="on", ai_summary="12 written · 8% rejected")
     assert ("🧠 AI (experimental)  🟢", "ai:toggle") in [b for row in rows for b in row]
     assert "12 written" in text
@@ -222,7 +222,7 @@ async def test_boss_page_shows_the_ai_row():
 # --- chatting, deeper -----------------------------------------------------------------------------
 
 def test_spanish_is_noticed():
-    from vid_down.ai.writer import language
+    from pochi.ai.writer import language
     assert language("Oyes, hablas en espanol?") == "es"
     assert language("hola pochi, ¿cómo estás?") == "es"
     assert language("Speak to me in Spanish") == "es"          # asked for it
@@ -240,7 +240,7 @@ async def test_spanish_chat_is_asked_for_in_spanish():
 
 
 async def test_chat_remembers_the_conversation():
-    from vid_down.ai.writer import ChatMemory
+    from pochi.ai.writer import ChatMemory
     mem = ChatMemory()
     eng = Engine("heyy! i'm pochi~", "u said ur name is ana, silly 💕")
     await chat_reply(eng, "pochi", "hi i'm ana", memory=mem, chat_id=5)
@@ -261,7 +261,7 @@ async def test_chat_shows_her_voice():
     eng = Engine("Greetings, Earthling.")
     await chat_reply(eng, "alien", "hello")
     system, _ = eng.prompts[0]
-    from vid_down.text import alien
+    from pochi.text import alien
     assert alien.SENDING[0] in system and "send a link" not in system.lower()   # her own lines show her voice
 
 
@@ -280,7 +280,7 @@ class Measured(Ollama):
 
 
 async def test_dashboard_shows_model_ram_uptime_and_speed(db):
-    from vid_down.ai.switch import AiSwitch
+    from pochi.ai.switch import AiSwitch
     now = [1000.0]
     eng = Measured()
     sw = AiSwitch(db, eng, AiLines(eng), clock=lambda: now[0], free_ram=lambda: 3_400_000_000)
@@ -299,7 +299,7 @@ async def test_dashboard_shows_model_ram_uptime_and_speed(db):
 
 
 async def test_model_button_cycles_and_cleans_up(db):
-    from vid_down.ai.switch import MODELS, AiSwitch
+    from pochi.ai.switch import MODELS, AiSwitch
     eng = Measured()
     eng.model = MODELS[0]
     sw = AiSwitch(db, eng, AiLines(eng))
@@ -315,7 +315,7 @@ async def test_model_button_cycles_and_cleans_up(db):
 
 
 async def test_chat_through_the_switch_is_measured(db):
-    from vid_down.ai.switch import AiSwitch
+    from pochi.ai.switch import AiSwitch
     eng = Measured()
     eng.replies = ["heyy~"]
     sw = AiSwitch(db, eng, AiLines(eng))
@@ -326,7 +326,7 @@ async def test_chat_through_the_switch_is_measured(db):
 
 
 def test_free_ram_reads_the_pi():
-    from vid_down.ai.switch import free_ram
+    from pochi.ai.switch import free_ram
     import pathlib, tempfile
     p = pathlib.Path(tempfile.mkdtemp()) / "meminfo"
     p.write_text("MemTotal:       8000000 kB\nMemAvailable:   3400000 kB\n")
@@ -336,7 +336,7 @@ def test_free_ram_reads_the_pi():
 # --- knowing what she does --------------------------------------------------------------------------
 
 def test_what_can_you_do_questions_are_spotted():
-    from vid_down.ai.writer import asks_what_she_does
+    from pochi.ai.writer import asks_what_she_does
     for q in ("Dime que puedes hacer?", "Me refiero sobre tus servicios, que ofreces?", "Que pasa si te envio un link?",
               "como funcionas?", "what can you do?", "how do I use you", "what are you for?", "que haces?"):
         assert asks_what_she_does(q), q
@@ -367,7 +367,7 @@ async def test_what_can_you_do_gets_answered_with_the_facts():
 # --- language, from your chat --------------------------------------------------------------------------
 
 def test_spanish_from_the_real_chat_stays_spanish():
-    from vid_down.ai.writer import language
+    from pochi.ai.writer import language
     for q in ("Dime, que puedes hacer", "Como puedes hacer eso?", "Que servicios brindas?", "Hola!"):
         assert language(q) == "es", q
     assert language("Dime, que puedes hacer", previous="es") == "es"
@@ -399,7 +399,7 @@ async def test_she_is_a_downloader_bot_and_her_character_is_how_she_talks():
 
 
 async def test_mid_chat_failures_get_a_chat_line_in_the_chat_language(db):
-    from vid_down.ai.switch import AiSwitch
+    from pochi.ai.switch import AiSwitch
     eng = Measured()
     sw = AiSwitch(db, eng, AiLines(eng))
     await sw.turn_on()
@@ -414,7 +414,7 @@ async def test_mid_chat_failures_get_a_chat_line_in_the_chat_language(db):
 def test_thinking_models_answer_without_thinking_out_loud():
     """Qwen 3 / 3.5 'think' before answering: switched off (slow), and any stray thinking is cut out."""
     import asyncio as aio
-    from vid_down.ai.ollama import Ollama as Real
+    from pochi.ai.ollama import Ollama as Real
     sent = {}
 
     async def fake_req(path, body=None, timeout=30, method=None):
@@ -430,7 +430,7 @@ def test_thinking_models_answer_without_thinking_out_loud():
 # --- CPU and response times in pochi-logs --------------------------------------------------------------
 
 def test_cpu_percent_comes_from_the_pi():
-    from vid_down.ai.perf import cpu_percent, read_cpu
+    from pochi.ai.perf import cpu_percent, read_cpu
     import pathlib, tempfile
     p = pathlib.Path(tempfile.mkdtemp()) / "stat"
     p.write_text("cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 1 2 3 4\n")
@@ -439,7 +439,7 @@ def test_cpu_percent_comes_from_the_pi():
 
 
 def test_perf_keeps_averages_per_kind():
-    from vid_down.ai.perf import AiPerf
+    from pochi.ai.perf import AiPerf
     perf = AiPerf()
     perf.record("chat", 6.0, 80)
     perf.record("chat", 4.0, 60)
@@ -449,7 +449,7 @@ def test_perf_keeps_averages_per_kind():
 
 async def test_chat_replies_are_logged_with_time_and_cpu(db, caplog):
     import logging
-    from vid_down.ai.switch import AiSwitch
+    from pochi.ai.switch import AiSwitch
     eng = Measured()
     eng.replies = ["heyy~", "hi again~"]
     ticks = iter([(100, 1000), (180, 1100), (300, 1200), (330, 1300)])
@@ -468,7 +468,7 @@ async def test_line_writing_logs_a_summary_every_twenty(caplog):
     eng = Engine(*["ur #{pos} in line " + "~" * i for i in range(1, 25)])
     ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",), cpu=lambda: (0, 0))
     ai.enabled = True
-    import vid_down.ai.writer as w
+    import pochi.ai.writer as w
     w.AHEAD = 50
     try:
         with caplog.at_level(logging.INFO):
@@ -500,7 +500,7 @@ async def test_a_chat_pauses_the_line_writer():
 
 
 async def test_the_switch_holds_the_writer_while_chatting(db):
-    from vid_down.ai.switch import AiSwitch
+    from pochi.ai.switch import AiSwitch
     eng = Measured()
     eng.replies = ["heyy~"]
     sw = AiSwitch(db, eng, AiLines(eng))
@@ -525,7 +525,7 @@ async def test_writer_loop_skips_while_held():
 # --- her voice: sweet, a little dramatic, never "pa'" ------------------------------------------------
 
 async def test_pochi_never_says_pa():
-    from vid_down.ai import writer
+    from pochi.ai import writer
     for key, text in writer.EXAMPLES.items():
         assert "pa'" not in text, key
     eng = Engine("mándame un link pa' bajarlo y pa' que lo veas ✨")
@@ -534,7 +534,7 @@ async def test_pochi_never_says_pa():
 
 
 async def test_pochi_is_sweet_not_bratty():
-    from vid_down.ai import writer
+    from pochi.ai import writer
     assert "bratty" not in writer.PROFILES["pochi"] and "sweet" in writer.PROFILES["pochi"]
     assert "brat" not in writer.STYLE[("pochi", "es")]
     assert "raspberry pi" in writer.VOICE["pochi"].lower()     # she knows where she lives

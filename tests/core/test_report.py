@@ -1,7 +1,7 @@
 """The Sunday report to the boss, the health warnings in it, and download milestones."""
 import time
 
-from vid_down.core.report import due_week_key, health_warnings, milestone_crossed, weekly_report
+from pochi.core.report import due_week_key, health_warnings, milestone_crossed, weekly_report
 
 
 def row(site, total, ok=True, **kw):
@@ -61,12 +61,12 @@ def test_milestones():
 import pytest  # noqa: E402
 
 from helpers import settings  # noqa: E402
-from vid_down.storage.db import Database  # noqa: E402
+from pochi.storage.db import Database  # noqa: E402
 
 
 @pytest.mark.anyio
 async def test_build_weekly_from_the_database(tmp_path):
-    from vid_down.core.report import build_weekly
+    from pochi.core.report import build_weekly
     db = await Database.open(tmp_path / "w.db")
     now = 2_000_000_000.0
     await db.metric_add(row("x", 12, finished_at=now - 3600))                 # this week

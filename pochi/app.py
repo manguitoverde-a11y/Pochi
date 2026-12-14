@@ -28,7 +28,8 @@ from .bot.middleware import AccessMiddleware, CleanupMiddleware, PersonaMiddlewa
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
-from .config import Settings, big_settings, load_settings, read_env_file, tidy_config_file
+from .config import (Settings, adopt_old_db, big_settings, config_path, legacy_layout, load_settings,
+                     read_env_file, tidy_config_file)
 from .install import take_install_marker
 from .core.errors import display
 from .text import messages as M
@@ -52,13 +53,12 @@ from .core.updater import tools_due, update_tools
 from .guards.cookies import parse_cookie_file
 from .storage.db import Database
 
-log = logging.getLogger("vid_down")
-DEFAULT_CONFIG = "~/.config/vid-down/vid-down.env"
+log = logging.getLogger("pochi")
 DAY = 24 * 3600
 
 
-def config_path() -> Path:
-    return Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG)).expanduser()
+def _env(name: str, default: str) -> str:
+    return os.environ.get("POCHI_" + name) or os.environ.get("VID_DOWN_" + name) or default
 
 
 def load_env() -> dict[str, str]:
@@ -149,11 +149,17 @@ async def weekly(settings: Settings, db: Database, notifier: AdminNotifier, api,
 
 async def amain() -> None:
     settings = load_settings(load_env())
-    redactor = setup_logging([settings.bot_token], os.environ.get("VID_DOWN_LOG_LEVEL", "INFO"),
-                             os.environ.get("VID_DOWN_LOG_STYLE", "simple").strip().lower())
+    redactor = setup_logging([settings.bot_token], _env("LOG_LEVEL", "INFO"),
+                             _env("LOG_STYLE", "simple").strip().lower())
     for site in COOKIE_SITES:
         redactor.add(session_cookie_values(settings.cookie_path(site)))
-    log.info("vid-down v2 starting")
+    log.info("Pochi starting")
+    if adopt_old_db(settings.data_dir):
+        log.info("Renamed the database to pochi.db (it was vid-down.db)")
+    old_setup = legacy_layout(config_path(), Path(__file__).resolve().parent.parent)
+    if old_setup:
+        log.warning("Still set up under the old vid-down name: run the installer once on the Pi to move "
+                    "everything to pochi")
     restored = apply_pending_restore(settings.db_path)   # a backup the boss chose to restore
     if restored:
         log.info("Backup restored; the replaced data is kept as %s", restored.name)
@@ -284,6 +290,14 @@ async def amain() -> None:
                     await notifier.admin(BF.NEWS["failed"])
                 else:
                     await notifier.passing(BF.NEWS[start.news])
+        if old_setup and await db.kv_get("rename_told") != "1":   # once: finish the move to the new name
+            with contextlib.suppress(Exception):
+                await notifier.admin("🌸 I'm called Pochi everywhere now! To finish the move on the Pi "
+                                     "(folders and service), run the installer once:\n\n"
+                                     "curl -sSL https://raw.githubusercontent.com/manguitoverde-a11y/Pochi/"
+                                     "main/install.sh | bash\n\n"
+                                     "It keeps your token, friends, stats and cookies.")
+                await db.kv_set("rename_told", "1")
         notice = await db.kv_get("restart_notice")
         if notice:
             await db.kv_set("restart_notice", "")
@@ -355,6 +369,6 @@ def main() -> None:
     except KeyboardInterrupt:
         pass  # Ctrl+C: a running job stays queued and reruns on the next start
     if RESTART["wanted"]:
-        logging.getLogger("vid_down").info("Restarting with the new version...")
+        logging.getLogger("pochi").info("Restarting with the new version...")
         sys.exit(RESTART_CODE)
-    logging.getLogger("vid_down").info("Stopped")
+    logging.getLogger("pochi").info("Stopped")

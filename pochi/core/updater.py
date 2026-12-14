@@ -44,7 +44,7 @@ async def self_update(runner, repo: Path, python: Path, timeout: float = 600) ->
                  if line.strip()]
         if dirty:
             return UpdateResult(False, "Files were changed on the Pi, so I didn't touch anything: "
-                                       + ", ".join(dirty) + ". Undo them with: git -C ~/vid-down checkout .")
+                                       + ", ".join(dirty) + f". Undo them with: git -C {repo} checkout .")
         new = (await git("rev-parse", "@{u}")).stdout.strip()
         commits: list[str] = []
         if new and new != old:

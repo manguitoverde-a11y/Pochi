@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from vid_down.core.updater import self_update
-from vid_down.engines.runner import RunResult
+from pochi.core.updater import self_update
+from pochi.engines.runner import RunResult
 
 pytestmark = pytest.mark.anyio
 PY = Path("/venv/bin/python")
@@ -21,7 +21,7 @@ class Git:
             "status": RunResult(0, "", ""),
             "rev-parse @{u}": RunResult(0, "bbb222\n", ""),
             "log": RunResult(0, "bbb222 Pochi learns to say pwease\nccc333 Fix reddit\n", ""),
-            "diff": RunResult(0, "vid_down/text/pochi.py\n", ""),
+            "diff": RunResult(0, "pochi/text/pochi.py\n", ""),
             "merge": RunResult(0, "", ""),
             "pip tools": RunResult(0, "Requirement already satisfied: yt-dlp\n", ""),
             "pip reqs": RunResult(0, "", ""),
@@ -56,7 +56,7 @@ async def test_new_code_is_pulled_listed_and_needs_a_restart(tmp_path):
 
 async def test_changed_requirements_are_installed(tmp_path):
     (tmp_path / ".git").mkdir()
-    g = Git(diff=RunResult(0, "requirements.txt\nvid_down/app.py\n", ""))
+    g = Git(diff=RunResult(0, "requirements.txt\npochi/app.py\n", ""))
     r = await self_update(g, tmp_path, PY)
     assert r.ok and ran(g, "-r requirements.txt")
 
@@ -83,7 +83,7 @@ async def test_not_a_git_install_explains_itself(tmp_path):
 
 async def test_local_edits_stop_the_update_before_touching_anything(tmp_path):
     (tmp_path / ".git").mkdir()
-    g = Git(status=RunResult(0, " M vid_down/text/pochi.py\n", ""))
+    g = Git(status=RunResult(0, " M pochi/text/pochi.py\n", ""))
     r = await self_update(g, tmp_path, PY)
     assert not r.ok and "pochi.py" in r.message and not ran(g, "merge") and not ran(g, "pip")
 
@@ -94,7 +94,7 @@ async def test_fetch_failure_is_reported(tmp_path):
     assert not r.ok and "GitHub" in r.message
 
 
-from vid_down.core.updater import UpdateResult, update_reply  # noqa: E402
+from pochi.core.updater import UpdateResult, update_reply  # noqa: E402
 
 
 def test_reply_lists_changes_and_says_it_restarts():
@@ -116,7 +116,7 @@ def test_long_change_lists_are_cut():
     assert "change 0" in text and "change 29" not in text and "and 20 more" in text
 
 
-from vid_down.core.updater import TOOLS, tools_due, update_tools, upgraded_versions  # noqa: E402
+from pochi.core.updater import TOOLS, tools_due, update_tools, upgraded_versions  # noqa: E402
 
 
 def test_versions_are_read_from_pip():

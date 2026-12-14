@@ -1,14 +1,14 @@
 import re
-"""Every user-facing message comes from vid_down/text/messages.py (the anime persona)."""
+"""Every user-facing message comes from pochi/text/messages.py (the anime persona)."""
 import pytest
 
-from vid_down.bot.parsing import media_target_error
-from vid_down.bot.status import queued_text, stage_text
-from vid_down.core.errors import (InvalidInput, NotFound, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed,
+from pochi.bot.parsing import media_target_error
+from pochi.bot.status import queued_text, stage_text
+from pochi.core.errors import (InvalidInput, NotFound, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed,
                                   TooLarge, Unsupported, bug_message)
-from vid_down.processors.compress import plan_compress
-from vid_down.processors.trim import parse_trim
-from vid_down.text import messages as M
+from pochi.processors.compress import plan_compress
+from pochi.processors.trim import parse_trim
+from pochi.text import messages as M
 
 
 def test_queue_and_stages():
@@ -61,6 +61,6 @@ def test_other_messages_have_the_persona():
 
 
 def test_no_markdown_asterisks_in_plain_text_messages():
-    from vid_down.text import normal, pochi
+    from pochi.text import normal, pochi
     texts = [v for mod in (pochi, normal) for k, v in vars(mod).items() if k.isupper() and isinstance(v, str)]
     assert texts and not any("**" in t for t in texts)

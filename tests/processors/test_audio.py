@@ -4,13 +4,13 @@ import subprocess
 import pytest
 
 from helpers import make_ctx
-from vid_down.core.models import MediaItem
-from vid_down.engines.runner import SubprocessRunner
-from vid_down.processors.audio import AudioPlan, channel_filter, decide_audio, parse_astats
-from vid_down.processors.probe import ProbeInfo, probe
-from vid_down.processors.telegram_ready import make_telegram_ready, video_plan
-from vid_down.processors.trim import TrimSpec, trim
-from vid_down.storage.db import Database
+from pochi.core.models import MediaItem
+from pochi.engines.runner import SubprocessRunner
+from pochi.processors.audio import AudioPlan, channel_filter, decide_audio, parse_astats
+from pochi.processors.probe import ProbeInfo, probe
+from pochi.processors.telegram_ready import make_telegram_ready, video_plan
+from pochi.processors.trim import TrimSpec, trim
+from pochi.storage.db import Database
 
 ASTATS = """[Parsed_astats_0 @ 0x1] Channel: 1
 [Parsed_astats_0 @ 0x1] RMS level dB: -21.073726

@@ -1,4 +1,4 @@
-"""The installer's config step (install.sh runs: .venv/bin/python -m vid_down.install CONFIG_PATH).
+"""The installer's config step (install.sh runs: .venv/bin/python -m pochi.install CONFIG_PATH).
 
 Keeps only what the boss told Pochi before (token, their ID, friends, Instagram user agent, data places),
 backs up the old file, asks for anything still missing, and writes a small, clean config. Everything
@@ -13,13 +13,13 @@ from pathlib import Path
 
 from .config import BOSS_KEYS, read_env_file
 
-REQUIRED = ("BOT_TOKEN", "VID_DOWN_ADMIN_ID")
+REQUIRED = ("BOT_TOKEN", "POCHI_ADMIN_ID")
 PLACEHOLDERS = {"123456:replace-me", "111111111"}
-ORDER = ("BOT_TOKEN", "VID_DOWN_ADMIN_ID", "VID_DOWN_ALLOWED_USER_IDS", "VID_DOWN_IG_USER_AGENT",
-         "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR", "TELEGRAM_API_ID", "TELEGRAM_API_HASH")
+ORDER = ("BOT_TOKEN", "POCHI_ADMIN_ID", "POCHI_ALLOWED_USER_IDS", "POCHI_IG_USER_AGENT",
+         "POCHI_DATA_DIR", "POCHI_OVERFLOW_DIR", "TELEGRAM_API_ID", "TELEGRAM_API_HASH")
 QUESTIONS = {
     "BOT_TOKEN": ("Bot token", "In Telegram, open @BotFather, pick your bot → API Token. Looks like 123456789:AAH..."),
-    "VID_DOWN_ADMIN_ID": ("Your Telegram ID (you'll be the boss)",
+    "POCHI_ADMIN_ID": ("Your Telegram ID (you'll be the boss)",
                           "In Telegram, message @userinfobot and it replies with your ID (just numbers)."),
 }
 BIG_INTRO = ("\n🚀 Big files (optional): lets Pochi send videos up to 1.5 GB instead of 50 MB.\n"
@@ -45,7 +45,7 @@ def parse_answers(text: str) -> dict[str, str]:
         key, value = line.split("=", 1)
         key, value = key.strip(), value.strip().strip("\"'")
         if key in BOSS_KEYS and value:
-            out[key] = value
+            out[key.replace("VID_DOWN_", "POCHI_", 1) if key.startswith("VID_DOWN_") else key] = value
     return out
 
 
@@ -57,7 +57,7 @@ def check(key: str, value: str) -> str | None:
     """None if it looks right, else what's wrong (in plain words)."""
     if key == "BOT_TOKEN" and not re.fullmatch(r"\d{5,}:[\w-]{10,}", value):
         return "That doesn't look like a bot token (numbers, a colon, then a long code)."
-    if key == "VID_DOWN_ADMIN_ID" and not value.isdigit():
+    if key == "POCHI_ADMIN_ID" and not value.isdigit():
         return "Your Telegram ID is just numbers (not your @username)."
     if key == "TELEGRAM_API_ID" and not re.fullmatch(r"\d{5,12}", value):
         return "api_id is just numbers, like 1234567."
@@ -98,7 +98,7 @@ def take_install_marker(config_path: Path) -> bool:
 
 
 def main(argv: list[str]) -> int:
-    path = Path(argv[1]).expanduser() if len(argv) > 1 else Path("~/.config/vid-down/vid-down.env").expanduser()
+    path = Path(argv[1]).expanduser() if len(argv) > 1 else Path("~/.config/pochi/pochi.env").expanduser()
     answers: dict[str, str] = {}
     if path.exists():
         answers = parse_answers(path.read_text(encoding="utf-8"))
@@ -108,8 +108,8 @@ def main(argv: list[str]) -> int:
         print(f"Kept your token, ID and friends from the old config (a copy is at {backup}).")
     for key in missing(answers):
         answers[key] = ask(key, *QUESTIONS[key], required=True)
-    if "VID_DOWN_IG_USER_AGENT" not in answers:
-        answers["VID_DOWN_IG_USER_AGENT"] = ask("VID_DOWN_IG_USER_AGENT", *UA_QUESTION, required=False)
+    if "POCHI_IG_USER_AGENT" not in answers:
+        answers["POCHI_IG_USER_AGENT"] = ask("POCHI_IG_USER_AGENT", *UA_QUESTION, required=False)
     if "TELEGRAM_API_ID" not in answers or "TELEGRAM_API_HASH" not in answers:
         print(BIG_INTRO)
         api_id = ask("TELEGRAM_API_ID", *BIG_QUESTIONS["TELEGRAM_API_ID"], required=False)

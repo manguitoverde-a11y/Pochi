@@ -4,18 +4,18 @@ from pathlib import Path
 
 import pytest
 
-from vid_down.engines.common import EngineOutput
-from vid_down.sources.chan import chan_caption
-from vid_down.sources.erome import Erome
-from vid_down.sources.facebook import Facebook
-from vid_down.sources.generic import Generic
-from vid_down.sources.instagram import instagram_caption
-from vid_down.sources.reddit import Reddit
-from vid_down.sources.tiktok import TikTok
-from vid_down.sources.twitch_clips import TwitchClips
-from vid_down.sources.twitter import Twitter
-from vid_down.sources.youtube import YouTube
-from vid_down.text import captions as C
+from pochi.engines.common import EngineOutput
+from pochi.sources.chan import chan_caption
+from pochi.sources.erome import Erome
+from pochi.sources.facebook import Facebook
+from pochi.sources.generic import Generic
+from pochi.sources.instagram import instagram_caption
+from pochi.sources.reddit import Reddit
+from pochi.sources.tiktok import TikTok
+from pochi.sources.twitch_clips import TwitchClips
+from pochi.sources.twitter import Twitter
+from pochi.sources.youtube import YouTube
+from pochi.text import captions as C
 
 
 def out(**info):
@@ -100,7 +100,7 @@ def test_escaped_and_cut_short_and_no_empty_pieces():
 
 
 def test_plain_text_fallback_strips_the_html():
-    from vid_down.text.captions import plain
+    from pochi.text.captions import plain
     assert plain("🔴 <b>A &amp; B</b>\n<i>x &lt;3</i>") == "🔴 A & B\nx <3"
 
 

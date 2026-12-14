@@ -1,15 +1,15 @@
-# ~/.config/systemd/user/vid-down.service
+# ~/.config/systemd/user/pochi.service
 [Unit]
-Description=vid-down Telegram bot
+Description=pochi Telegram bot
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 SyslogIdentifier=pochi
-WorkingDirectory=%h/vid-down
-EnvironmentFile=%h/.config/vid-down/vid-down.env
-ExecStart=%h/vid-down/.venv/bin/python -m vid_down
+WorkingDirectory=%h/pochi
+EnvironmentFile=%h/.config/pochi/pochi.env
+ExecStart=%h/pochi/.venv/bin/python -m pochi
 Restart=on-failure
 RestartSec=10
 # Kill yt-dlp/ffmpeg children too when stopping.

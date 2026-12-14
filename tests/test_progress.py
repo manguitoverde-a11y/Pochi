@@ -2,11 +2,11 @@ import asyncio
 import pytest
 
 from fakes import FakeRunner, tool
-from vid_down.bot.status import ChatStatusReporter, progress_bar, stage_text
-from vid_down.core.models import Job
-from vid_down.core.progress import Throttle, parse_ffmpeg_progress, parse_ytdlp_progress
-from vid_down.engines import ytdlp
-from vid_down.engines.runner import RunResult, SubprocessRunner
+from pochi.bot.status import ChatStatusReporter, progress_bar, stage_text
+from pochi.core.models import Job
+from pochi.core.progress import Throttle, parse_ffmpeg_progress, parse_ytdlp_progress
+from pochi.engines import ytdlp
+from pochi.engines.runner import RunResult, SubprocessRunner
 
 
 @pytest.mark.parametrize("line,pct", [

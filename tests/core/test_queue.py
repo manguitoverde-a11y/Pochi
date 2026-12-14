@@ -1,8 +1,8 @@
 import pytest
 
-from vid_down.core.models import Job
-from vid_down.core.queue import JobQueue
-from vid_down.storage.db import Database
+from pochi.core.models import Job
+from pochi.core.queue import JobQueue
+from pochi.storage.db import Database
 
 pytestmark = pytest.mark.anyio
 

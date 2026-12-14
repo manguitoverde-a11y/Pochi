@@ -5,20 +5,20 @@ import dataclasses
 
 import random
 
-from vid_down.config import load_settings
-from vid_down.core.models import Job, JobContext
-from vid_down.guards.instagram import InstagramGuard
-from vid_down.guards.session import SessionState
+from pochi.config import load_settings
+from pochi.core.models import Job, JobContext
+from pochi.guards.instagram import InstagramGuard
+from pochi.guards.session import SessionState
 
 
 def settings(tmp_path=None, **over):
-    env = {"BOT_TOKEN": "1:a", "VID_DOWN_ADMIN_ID": "1",
-           "VID_DOWN_IG_USER_AGENT": "UA/1"}
+    env = {"BOT_TOKEN": "1:a", "POCHI_ADMIN_ID": "1",
+           "POCHI_IG_USER_AGENT": "UA/1"}
     if tmp_path is not None:
-        env["VID_DOWN_DATA_DIR"] = str(tmp_path / "data")
-        env["VID_DOWN_RAM_SCRATCH"] = str(tmp_path / "ram")
+        env["POCHI_DATA_DIR"] = str(tmp_path / "data")
+        env["POCHI_RAM_SCRATCH"] = str(tmp_path / "ram")
     managed = {k: v for k, v in over.items() if k.startswith("timeout_")}   # time limits aren't read from config
-    env.update({"VID_DOWN_" + k.upper(): str(v) for k, v in over.items() if k not in managed})
+    env.update({"POCHI_" + k.upper(): str(v) for k, v in over.items() if k not in managed})
     return dataclasses.replace(load_settings(env), **managed)
 
 

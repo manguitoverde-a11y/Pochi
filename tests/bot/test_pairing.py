@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-from vid_down.bot.pairing import COMMAND_WAIT_S, VIDEO_WINDOW_S, Pairer
+from pochi.bot.pairing import COMMAND_WAIT_S, VIDEO_WINDOW_S, Pairer
 
 
 class Clock:

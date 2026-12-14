@@ -1,6 +1,6 @@
 """Console logging, with secret redaction and the job ID on every job line.
 
-Two styles (VID_DOWN_LOG_STYLE):
+Two styles (POCHI_LOG_STYLE):
   simple   (default)  21:54:05  INFO   6V0HNZ  Uploading 1 file (3.2 MB) to Telegram...
                       file:line is added only to warnings and errors, where it helps
   detailed (v1 look)  INFO    | 21:54:05 | pipeline.py | 219 | [6V0HNZ] Uploading 1 file ..."""
@@ -144,8 +144,8 @@ def make_formatter(color: bool = False, style: str = "detailed") -> logging.Form
 
 def use_color(env, isatty: bool) -> bool:
     """Colors on a terminal, and also under systemd (it sets JOURNAL_STREAM), so `journalctl` shows them.
-    VID_DOWN_LOG_COLOR=always / never overrides."""
-    choice = (env.get("VID_DOWN_LOG_COLOR") or "auto").strip().lower()
+    POCHI_LOG_COLOR=always / never overrides."""
+    choice = (env.get("POCHI_LOG_COLOR") or env.get("VID_DOWN_LOG_COLOR") or "auto").strip().lower()
     if choice in ("always", "yes", "1"):
         return True
     if choice in ("never", "no", "0"):

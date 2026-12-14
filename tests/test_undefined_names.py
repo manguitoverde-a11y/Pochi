@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 MODULE_GLOBALS = {"__file__", "__name__", "__doc__", "__spec__", "__package__"}
-FILES = sorted(p for p in Path("vid_down").rglob("*.py") if "__pycache__" not in p.parts)
+FILES = sorted(p for p in Path("pochi").rglob("*.py") if "__pycache__" not in p.parts)
 
 
 def defined_names(tree) -> set[str]:
