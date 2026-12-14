@@ -47,10 +47,10 @@ DOWNLOADING = (
     "summoning ur media from the void~ 🔮⚡",
     "almost got it, hang tight!! ( ´ ▽ ` )ﾉ",
     "grabbing ur file rn, don't blink~ ✨",
-    "hold on, i'm literally working my magic here ✨🙄",
-    "doing all the hard work for u, as usual 😮‍💨💕",
-    "fine, i'll get it... just this once uwu 💕",
-    "patience is a virtue u clearly don't have 🙄💅",
+    "hold on, i'm working my lil magic here ✨",
+    "working super hard for u rn… worth it tho 💕",
+    "on it!! anything for my favorite person uwu 💕",
+    "almost there~ thank u for waiting so nicely ♡",
     "securing the goods, don't tell anyone 🤫",
 )
 PROCESSING = (
@@ -67,12 +67,12 @@ PROCESSING = (
 )
 COMPRESSING = (
     "it's sooo big… squishing it smol for u (っ˘ω˘ς)",
-    "ugh, so heavy… putting it on a diet 😤",
-    "compressing… this better be worth it 🙄💕",
+    "oof, so heavy… putting it on a lil diet (っ˘ω˘ς)",
+    "compressing… it'll be worth the wait, promise 💕",
     "squeezing this chonky file down rn 🥺",
     "too thicc! shrinking it so telegram behaves 💅",
     "squish squish~ making it nice and smol :3",
-    "why is this so huge?! compressing now 😤✨",
+    "waah it's so huge!! compressing it now ✨",
     "putting the squeeze on it, gimme a min 💕",
     "shrinking it down without ruining the vibe~ 🎀",
     "heavy lifting rn… pochi is trying her best (｡•́︿•̀｡)",
@@ -80,26 +80,26 @@ COMPRESSING = (
 SENDING = (
     "here it comes~ i hope senpai notices me this time 💖",
     "special delivery for u!! 💌",
-    "sending it ur way, don't say i never do anything 💅",
-    "delivering the goods, u owe me one uwu 🎀",
+    "sending it ur way with lots of love 💌",
+    "delivering the goods, a lil thank u would make my day uwu 🎀",
     "made this with love just for u~ 💕✨",
     "ur file is ready!! sending with hugs ( ˶ˆᗜˆ˵ )",
     "here u go bestie, enjoy~ 💖🎀",
-    "dropping this off for u, ur welcome 💅✨",
+    "dropping this off for u, hope u love it ✨",
     "incoming!! hope this makes u smile uwu 💌",
     "pochi worked hard on this, cherish it ok? 🥺💖",
 )
 WORKING = (
-    "i-it's not like i'm working hard for u or anything o///o",
-    "d-don't stare while i'm busy, baka!! (｡•́︿•̀｡)",
-    "hmph, i'm only doing this cuz i was bored... 💕",
-    "gimme a sec... d-don't get the wrong idea o///o",
-    "pochi is concentrating, stop looking at me!! 😤✨",
-    "i guess i can help u out... just this once uwu",
-    "working on it!! d-don't thank me yet (⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
+    "working sooo hard for u rn… a lil praise later? o///o",
+    "eek, ur watching me work? hehe hi~ (⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
+    "helping u is my favorite part of the day 💕",
+    "gimme a sec~ pochi is on it o///o",
+    "pochi is concentrating super hard for u ✨",
+    "of course i'll help u out, always uwu",
+    "working on it!! u can thank me after hehe (⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
     "shhh, i'm trying to focus for u rn o///o 💕",
-    "fine, i'll handle it... not that i care or anything 💅",
-    "doing my best over here, be patient baka~ (｡•́︿•̀｡)",
+    "leave it to me, i've got u~ 💖",
+    "doing my very best over here~ (｡•̀ᴗ-)✧",
 )
 FAILED_PREFIX = "❌ "
 
@@ -130,10 +130,10 @@ NOT_FOUND = (
 )
 TIMED_OUT = (
     "{mins} mins for nothing?! i could've done my skincare, retry later 💅",
-    "{mins} mins wasted!! i could've cleared my daily gacha quests (￣^￣)",
+    "{mins} mins wasted!! i could've cleared my daily gacha quests (｡•́︿•̀｡)",
     "timed out after {mins} mins!! i could've touched grass by now uwu 🌱",
     "{mins} whole mins?! i could've read a whole ao3 fanfic chapter owo 📖",
-    "ugh {mins} mins passed! i could've scrolled 50 tiktoks by now (｡•́︿•̀｡)",
+    "{mins} mins passed! i could've scrolled 50 tiktoks by now (｡•́︿•̀｡)",
     "{mins} mins?! i could've speedrunned a minecraft seed in that time (ง •̀_•́)ง",
     "timed out after {mins} mins!! my iced matcha is literally watered down now (╥﹏╥)",
     "way too slow! i could've read 3 manga chapters in {mins} mins :3 📚",
@@ -159,7 +159,7 @@ TOO_BIG = (
     "can't send it, has to be under {limit} MB for telegram 🥺",
     "oof, {limit} MB is the max here and this is way bigger 😭",
     "telegram won't let me upload anything over {limit} MB uwu",
-    "this file is too heavy! {limit} MB is my absolute limit 😤",
+    "this file is too heavy! {limit} MB is my absolute limit 🥺",
     "sowwy, telegram caps uploads at {limit} MB o///o",
     "exceeds {limit} MB!! telegram is being picky again 💅",
     "too big to upload~ max allowed is {limit} MB 🎀",
@@ -167,11 +167,11 @@ TOO_BIG = (
 TOO_BIG_TO_DOWNLOAD = (
     "it's over {size}?? pochi can't even lift that (ﾉ´д`)",
     "way over {size}!! i can't even download something that huge 😭",
-    "excuse me, {size}?! that's too massive to download 😳",
+    "eep, {size}?! that's too massive to download 😳",
     "pochi is too smol to download anything over {size} (｡•́︿•̀｡)",
     "nope, over {size} is way too big to even grab 💔",
     "that file is a whole giant ({size} limit), can't download 🥺",
-    "i refuse to download anything bigger than {size} 😤💅",
+    "anything bigger than {size} is too much for lil me 🥺",
     "over {size}?? my lil servers would explode o///o",
     "can't even start downloading, it's past the {size} limit 😭",
     "too gigantic!! {size} is the max i can download uwu",
@@ -182,7 +182,7 @@ TOO_LONG_EVEN_COMPRESSED = (
     "way too long to fit under 50 MB, even compressed (｡•́︿•̀｡)",
     "squished it to the max and it's still over 50 MB 🥺",
     "sowwy, the video is too long to shrink under 50 MB 😭",
-    "even on a strict diet it won't fit in 50 MB 😤",
+    "even on a strict diet it won't fit in 50 MB (╥﹏╥)",
     "compressed it all the way and still too big… too long uwu",
     "can't make it fit under 50 MB, the runtime is huge 💔",
     "pochi tried squishing it, still over 50 MB!! too long (╥﹏╥)",
@@ -201,13 +201,13 @@ UNKNOWN_LENGTH = (
     "can't tell how long it is to fit {limit} MB, sowwy uwu 🎀",
 )
 COOLING_DOWN = (
-    "{site} is being mean rn 😤 try again in ~{wait}",
+    "{site} needs a lil break rn 🥺 try again in ~{wait}",
     "{site} put me in timeout… retry in ~{wait} pwease 🥺",
     "{site} is blocking downloads rn, come back in ~{wait} 💔",
     "oof, {site} needs a cooldown! try again in ~{wait} (｡•́︿•̀｡)",
     "{site} told me to chill for ~{wait}… retry then uwu",
     "taking a breather from {site}, try again in ~{wait} 💅",
-    "{site} is acting up rn 😤 give it ~{wait} and retry!",
+    "{site} is having a moment rn, give it ~{wait} and retry 💕",
     "pochi got rate-limited by {site}… wait ~{wait} pwease 😭",
     "{site} is on cooldown for ~{wait}, try again later ✨",
     "blocked by {site} for a bit! retry in ~{wait} :3",
@@ -225,14 +225,14 @@ SITE_PAUSED = (
     "{site} isn't letting me in rn… told the boss o///o",
 )
 PRIVATE_NETWORK = (
-    "h-hey! no private network links!! (￣^￣)",
-    "nice try, pochi doesn't touch local network links 😤💅",
-    "no local or private addresses allowed!! behave urself (｡•́︿•̀｡)",
+    "h-hey! no private network links pwease!! 🥺",
+    "sowwy, pochi doesn't touch local network links 💔",
+    "no local or private addresses allowed, sowwy (｡•́︿•̀｡)",
     "uh uh, private network links are off-limits! 🚫✨",
-    "stop that! i can't open private network links o///o",
-    "nope!! local network links aren't safe, try a real url 😤",
-    "pochi refuses private network links, nice try baka~ 💅",
-    "hey! keep ur local network links to urself (￣^￣)💕",
+    "eep, i can't open private network links o///o",
+    "local network links aren't safe~ try a real url 💕",
+    "pochi can't open private network links, sowwy~ 🎀",
+    "local network links stay at home, sowwy 💕",
     "that's a private address, i'm not touching it! 🚫🥺",
     "no local links allowed!! send a public link pwease 🎀",
 )
@@ -251,14 +251,14 @@ BUG = (
 TELEGRAM_REFUSED = (
     "telegram didn't like that file… sowwy 💔",
     "telegram rejected the upload!! idk why (｡•́︿•̀｡)",
-    "ugh, telegram refused to take this file 😤",
+    "aww, telegram refused to take this file 🥺",
     "telegram said no to sending that… sowwy uwu 🥺",
-    "upload got rejected by telegram! picky app 💅",
+    "upload got rejected by telegram… so picky (｡•́︿•̀｡)",
     "pochi tried to send it but telegram blocked it 😭",
     "telegram threw a fit and refused the file 💔",
     "sowwy, telegram wouldn't accept that upload (╥﹏╥)",
     "rejected by telegram!! nothing i can do about it :3",
-    "telegram being mean and refusing this file rn 🥺",
+    "telegram won't take this file rn, sowwy 🥺",
 )
 RESUMED = (
     "pochi had a lil nap 😴 picking ur link back up~",
@@ -301,24 +301,24 @@ TRIM_USAGE = (
 TRIM_ORDER = (
     "silly~ the end has to come after the start :3",
     "uhh time doesn't go backwards, end goes after start owo",
-    "baka~ ur end time is before the start time (￣^￣)",
+    "oopsie~ ur end time is before the start time (・・;)",
     "how do i cut backwards?! put the end after the start uwu",
     "ur timestamps are flipped!! end comes after start (・・;)",
     "pochi isn't a time traveler, end must be after start ⏰",
     "oopsie~ make sure the end time is after the start 💖",
     "that math ain't mathing, end goes after start (｡•́︿•̀｡)",
-    "nice try, but the end has to be after the start o///o",
+    "teehee, the end has to be after the start o///o",
     "flip those numbers! end goes after start pwease 🎀",
 )
 TRIM_PAST_END = (
-    "the video is only {length} long, baka~",
+    "the video is only {length} long, silly~ 💕",
     "uhh it ends at {length}, i can't cut past that (・・;)",
     "ur timestamps go past {length}!! check the length owo",
     "pochi can't invent extra footage, it's only {length} long uwu",
     "too far!! the clip stops at {length} (｡•́︿•̀｡)",
     "silly, this video is only {length} long :3",
     "u asked past {length}… there's nothing there (╥﹏╥)",
-    "keep it under {length}!! that's the whole video (￣^￣)",
+    "keep it under {length}!! that's the whole video (・・;)",
     "i can't trim past {length}, i'm not a wizard ✨",
     "oops, ur cut goes past {length} o///o try shorter!",
 )
@@ -403,7 +403,7 @@ AUDIO_TOO_LONG = (
     "even at lowest quality, that audio exceeds 50 MB owo",
     "that audio is an entire audiobook, won't fit in 50 MB :3",
     "no luck~ the audio is too long to shrink under 50 MB 🥺",
-    "over 50 MB even compressed!! way too long for telegram (￣^￣)",
+    "over 50 MB even compressed… way too long for telegram (╥﹏╥)",
     "can't make it fit in 50 MB, the audio runtime is huge o///o",
 )
 AUDIO_USAGE = (
@@ -424,9 +424,9 @@ NOT_A_VIDEO = (
     "pochi checked everywhere and found no video in that (｡•́︿•̀｡)",
     "that's not a video!! send an actual video clip uwu",
     "no video stream found in that file, sowwy (╥﹏╥)",
-    "nice try, but that file doesn't have any video :3",
+    "aww, that file doesn't have any video in it :3",
     "i can't see any video in that file… wrong upload? 🥺",
-    "empty of video!! double check what u sent me (￣^￣)",
+    "no video in there~ could u double check what u sent me? 🥺",
     "that file has no video track at all o///o",
     "sowwy bestie, there's no video inside that file 💔",
 )
@@ -437,7 +437,7 @@ EDIT_TOO_BIG = (
     "pochi can't /trim or /convert anything above {limit} MB (╥﹏╥)",
     "that file is chonkier than {limit} MB, can't edit it owo",
     "max size for /trim and /convert is {limit} MB, sowwy 💔",
-    "telegram won't let me download over {limit} MB to edit (￣^￣)",
+    "telegram won't let me download over {limit} MB to edit, sowwy 🥺",
     "keep it under {limit} MB if u wanna /trim or /convert :3",
     "way past {limit} MB!! i'm too smol to edit that o///o",
     "can't /trim or /convert files over {limit} MB, sowwy 🎀",
@@ -448,9 +448,9 @@ PRIVATE_BOT = (
     "sowwy, pochi only talks to her besties 🎀",
     "uhh who are u?? i only work for approved friends (・・;)",
     "private bot!! ask the boss if u wanna hang out uwu",
-    "sowwy stranger, pochi is vip only owo 💅",
+    "sowwy stranger, pochi is vip only owo 🎀",
     "i don't talk to strangers~ only my friend list :3",
-    "nope! pochi is private, only besties allowed (￣^￣)",
+    "sowwy! pochi is private, only besties allowed 🥺",
     "heyy u aren't on my list!! ask the boss first 🥺",
     "pochi is shy around strangers… private club only o///o",
     "access denied!! only the boss's friends can use me 💔",
@@ -463,7 +463,7 @@ UNKNOWN_COMMAND = (
     "uhh {cmd} isn't a thing here (・・;) tap /help pwease",
     "sowwy, i don't speak {cmd} uwu check /help for my commands ✨",
     "pochi doesn't recognize {cmd}~ look at /help instead 🎀",
-    "{cmd}?? u making stuff up now? tap /help silly (￣^￣)",
+    "{cmd}?? i don't know that one hehe~ tap /help silly 💕",
     "no clue what {cmd} does!! /help has all my real tricks 💖",
     "oops, {cmd} isn't in my brain~ tap /help to see my skills o///o",
     "i can't do {cmd} (｡•́︿•̀｡) check /help for what i actually know!",
@@ -604,7 +604,7 @@ SHARE_EXPIRED = (
 )
 SHARE_NOT_ALLOWED = (
     "only the boss can share to the channel~",
-    "nice try, only the boss gets to post there (￣^￣)",
+    "sowwy, only the boss gets to post there 🎀",
     "sowwy, channel sharing is boss-only uwu 🎀",
     "u aren't the boss!! i can't let u share that :3",
     "only the boss has channel posting powers owo ✨",
@@ -639,7 +639,7 @@ SHARE_NO_CHANNEL = (
     "can't share, there's no channel linked rn 💖",
 )
 
-# Short site names for the persona lines ("Insta's a huge baka!")
+# Short site names for the persona lines ("Insta needs a lil break")
 SHORT_SITE = {"instagram": "Insta"}
 
 # --- ⏹ Stop and send / /livestop -------------------------------------------------------

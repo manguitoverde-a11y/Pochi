@@ -27,15 +27,15 @@ def test_errors():
     assert ToolFailed("t", "e").user_message == "i twied my best but it bwoke 💔 try again?"
     assert TooLarge(1).user_message == "way too thicc for telegram, max 50 MB 😳"
     assert TooLarge(1, limit_mb=20).user_message == "way too thicc for telegram, max 20 MB 😳"
-    assert M.PRIVATE_NETWORK == "h-hey! no private network links!! (￣^￣)"
+    assert M.PRIVATE_NETWORK == "h-hey! no private network links pwease!! 🥺"
     assert bug_message("ABC123") == "uwaa pochi tripped and fell 💫 (job ABC123)"
 
 
 def test_site_names_and_waits_are_live():
     assert SiteCoolingDown("instagram", until=1000 + 24 * 60 + 5, now=1000).user_message == \
-        "Insta is being mean rn 😤 try again in ~25m"
+        "Insta needs a lil break rn 🥺 try again in ~25m"
     assert SiteCoolingDown("instagram", until=10_000 + 150 * 60, now=10_000).user_message == \
-        "Insta is being mean rn 😤 try again in ~3h"
+        "Insta needs a lil break rn 🥺 try again in ~3h"
     assert SessionExpired("instagram").user_message == "Insta bwoke… i told the boss 🥺"
     assert SessionExpired("x").user_message == "X bwoke… i told the boss 🥺"
 
@@ -57,7 +57,7 @@ def test_other_messages_have_the_persona():
     assert media_target_error(False) == M.NO_VIDEO_TO_EDIT
     assert "kyaa" in M.WELCOME and "/help" in M.WELCOME
     assert "besties" in M.PRIVATE_BOT and "sowwy" in M.PRIVATE_BOT
-    assert InvalidInput(M.trim_past_end("0:05")).user_message == "the video is only 0:05 long, baka~"
+    assert InvalidInput(M.trim_past_end("0:05")).user_message == "the video is only 0:05 long, silly~ 💕"
 
 
 def test_no_markdown_asterisks_in_plain_text_messages():

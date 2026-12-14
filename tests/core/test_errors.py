@@ -9,7 +9,7 @@ from pochi.core.models import kind_for_path, new_job_id
 
 def test_cooldown_message_minutes():
     e = SiteCoolingDown("instagram", until=1000 + 24 * 60 + 5, now=1000)
-    assert e.user_message == "Insta is being mean rn 😤 try again in ~25m"
+    assert e.user_message == "Insta needs a lil break rn 🥺 try again in ~25m"
 
 
 def test_cooldown_message_hours():

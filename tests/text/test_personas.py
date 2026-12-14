@@ -293,3 +293,15 @@ def test_help_explains_stopping_a_live_early(persona):
 def test_livestop_is_in_the_command_menu():
     from pochi.bot import identity
     assert "livestop" in [c for c, _ in identity.USER_COMMANDS]
+
+
+def test_pochi_is_sweet_everywhere_not_bratty():
+    """Same voice as her AI chat: sweet, bubbly, a little dramatic about working hard, never rude."""
+    rude = ("baka", "hmph", "🙄", "😤", "nice try", "i refuse", "ugh", "excuse me", "patience is a virtue",
+            "being mean", "not that i care", "stop looking", "don't stare", "u owe me", "don't say i never",
+            "ur welcome 💅", "behave urself", "stop that", "(￣^￣)", "pa'")
+    for key, value in _texts(pochi).items():
+        for line in (value if isinstance(value, tuple) else (value,)):
+            for word in rude:
+                import re
+                assert not re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", line.lower()), (key, word, line)
