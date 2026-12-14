@@ -17,7 +17,18 @@ RAM="/mnt/pochi-ram"
 
 say() { printf '\n\033[1;35m💕 %s\033[0m\n' "$*"; }
 ok()  { printf '   ✅ %s\n' "$*"; }
-die() { printf '\n❌ %s\n' "$*" >&2; exit 1; }
+LOG="$HOME/pochi-install.log"
+die() { printf '\n❌ %s\n   (everything the installer did is in %s)\n' "$*" "$LOG" >&2; exit 1; }
+step() { printf '   … %s\n' "$*"; }
+# Show progress, one short line per package or download; the full output goes to the log.
+show_apt() { tee -a "$LOG" | { grep --line-buffered -E '^(Unpacking|Setting up) ' \
+                                 | sed -u -E 's/^(Unpacking|Setting up) ([^ ]+).*/   · \1 \2/' || true; }; }
+show_pip() { tee -a "$LOG" | { grep --line-buffered -E '^(Collecting|Successfully installed)' \
+                                 | sed -u -E 's/^(Collecting [^ ]+).*/   · \1/; s/^(Successfully installed).*/   · \1/' || true; }; }
+apt_install() {
+  sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 NEEDRESTART_MODE=l \
+    apt-get install -y -o Dpkg::Use-Pty=0 "$@" 2>&1 | show_apt
+}
 
 [ "$(id -u)" -ne 0 ] || die "Run this as your normal user, not with sudo. It asks for your password when it needs it."
 command -v apt-get >/dev/null || die "This installer is for Raspberry Pi OS (or Debian/Ubuntu)."
@@ -25,9 +36,20 @@ command -v apt-get >/dev/null || die "This installer is for Raspberry Pi OS (or 
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 say "1/9 Installing what Pochi needs (ffmpeg, git, Python, build tools for 🚀 big files)…"
-sudo apt-get update -qq
-sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq ffmpeg git python3-venv python3-pip >/dev/null
-sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq cmake g++ gperf make zlib1g-dev libssl-dev >/dev/null   # only used if big files is on
+: > "$LOG"
+if [ -d /etc/needrestart/conf.d ]; then
+  # The "Restarting services…" check after installing packages can hang for a long time: make it only
+  # list what could be restarted (it never restarts anything, never asks).
+  echo "\$nrconf{restart} = 'l';" | sudo tee /etc/needrestart/conf.d/pochi.conf >/dev/null
+fi
+step "finishing anything a stopped install left half done"
+sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 dpkg --configure -a >>"$LOG" 2>&1 || true
+step "checking for package updates (about a minute)"
+sudo apt-get update -q >>"$LOG" 2>&1 || die "Couldn't check for packages (is the Pi online?)"
+step "ffmpeg, git and Python"
+apt_install ffmpeg git python3-venv python3-pip || die "Couldn't install ffmpeg, git or Python"
+step "build tools for 🚀 big files (only used if you turn it on; a few minutes the first time)"
+apt_install cmake g++ gperf make zlib1g-dev libssl-dev || die "Couldn't install the build tools"
 ok "packages ready"
 
 # Pochi used to be called vid-down: move an old setup to the new names once (keeps everything).
@@ -43,7 +65,7 @@ if [ -d "$OLD_APP" ] || [ -d "$OLD_CONF_DIR" ] || [ -d "$OLD_DATA" ] || [ -f "$U
   if [ -f "$CONF_DIR/vid-down.env" ] && [ ! -e "$CONF" ]; then mv "$CONF_DIR/vid-down.env" "$CONF"; fi
   if [ -d "$OLD_DATA" ] && [ ! -e "$DATA" ]; then mv "$OLD_DATA" "$DATA"; fi
   if [ -f "$DATA/vid-down.db" ] && [ ! -e "$DATA/pochi.db" ]; then
-    for s in "" -wal -shm; do [ -f "$DATA/vid-down.db$s" ] && mv "$DATA/vid-down.db$s" "$DATA/pochi.db$s"; done
+    for s in "" -wal -shm; do if [ -f "$DATA/vid-down.db$s" ]; then mv "$DATA/vid-down.db$s" "$DATA/pochi.db$s"; fi; done
   fi
   sudo sed -i "\\| $OLD_RAM |d" /etc/fstab
   if mountpoint -q "$OLD_RAM"; then sudo umount "$OLD_RAM" || true; fi
@@ -68,8 +90,9 @@ say "3/9 Setting up Python…"
 if [ -n "$MOVED" ] || ! "$APP/.venv/bin/python" -c 'import sys' 2>/dev/null; then
   python3 -m venv --clear "$APP/.venv"      # new, moved (its paths changed), or broken by a Python upgrade
 fi
-"$APP/.venv/bin/pip" install -q --upgrade pip
-"$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt"
+step "Python's tools (a few minutes the first time)"
+"$APP/.venv/bin/pip" install --upgrade pip 2>&1 | show_pip || die "Couldn't update pip"
+"$APP/.venv/bin/pip" install -r "$APP/requirements.txt" 2>&1 | show_pip || die "Couldn't install Python's tools"
 ok "Python ready"
 
 say "4/9 Config…"
