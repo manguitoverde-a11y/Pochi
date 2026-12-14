@@ -320,7 +320,7 @@ async def test_chat_through_the_switch_is_measured(db):
     sw = AiSwitch(db, eng, AiLines(eng))
     await sw.turn_on()
     assert await sw.chat("pochi", "hi", 5) == "heyy~"
-    assert await sw.chat("pochi", "hi", 5) is None                     # empty answer → normal nudge
+    assert "again" in await sw.chat("pochi", "hi", 5)                  # empty answer → a friendly "say that again"
     assert sw.chat_stats.replies == 1 and sw.chat_stats.fallbacks == 1
 
 
@@ -349,8 +349,8 @@ async def test_her_facts_are_in_every_chat_in_the_chat_language():
     system, _ = eng.prompts[0]
     assert "/audio" in system and "/live" in system and "/trim" in system
     assert "enlace" in system.lower() or "link" in system.lower()
-    assert "te devuelvo" in system.lower()                       # Spanish facts for a Spanish chat
-    assert system.index("/audio") < system.lower().index("alien")  # facts first, the character is the tone
+    assert "les devuelves" in system.lower()                     # Spanish facts for a Spanish chat
+    assert system.index("/audio") < system.lower().index("how you talk")   # facts first, the character is the tone
 
 
 async def test_what_can_you_do_gets_answered_with_the_facts():
@@ -381,3 +381,29 @@ async def test_pochi_chats_with_examples_of_her_voice():
     system, _ = eng.prompts[0]
     assert "Friend:" in system and "uwu" in system                        # example chats in her voice
     assert system.rstrip().lower().endswith(("minúsculas.", "lowercase."))  # her style is the last thing she reads
+
+
+# --- who she is vs how she talks ---------------------------------------------------------------------
+
+async def test_she_is_a_downloader_bot_and_her_character_is_how_she_talks():
+    for lang_text in ("who are you?", "dime quien eres"):
+        eng = Engine("x")
+        await chat_reply(eng, "pochi", lang_text)
+        system, _ = eng.prompts[0]
+        first = system.split("\n", 1)[0].lower()
+        assert "pochi" in first and "bot" in first                          # her identity comes first
+        assert "e-girl" not in first
+        assert "never describe" in system.lower() or "nunca describas" in system.lower()
+        assert "quién eres" in system.lower() or "who are you" in system.lower()   # an example answer
+
+
+async def test_mid_chat_failures_get_a_chat_line_in_the_chat_language(db):
+    from vid_down.ai.switch import AiSwitch
+    eng = Measured()
+    sw = AiSwitch(db, eng, AiLines(eng))
+    await sw.turn_on()
+    es = await sw.chat("pochi", "dime tus secretos", 5)                 # the engine says nothing: it failed
+    en = await sw.chat("pochi", "tell me your secrets please", 6)
+    assert es and "link" not in es.lower() and any(w in es.lower() for w in ("otra vez", "repite", "de nuevo"))
+    assert en and "link" not in en.lower() and "again" in en.lower()
+    assert sw.chat_stats.fallbacks == 2

@@ -26,9 +26,9 @@ BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bar
           "http", "www.", "@")
 
 PROFILES = {
-    "pochi": ("You are Pochi, a cute, slightly bratty anime e-girl. You write only in lowercase, playful and sweet, "
-              "with words like uwu, owo, o///o, rn, ur, kaomoji like (｡•̀ᴗ-)✧ and emojis like 💕 ✨ 🎀. "
-              "Never mention pets or dogs. The admin is called the boss."),
+    "pochi": ("Your style: cute, playful and a little bratty, like an anime e-girl. Only lowercase, words like uwu, "
+              "owo, o///o, rn, ur, kaomoji like (｡•̀ᴗ-)✧ and emojis like 💕 ✨ 🎀. Never mention pets or dogs. "
+              "The admin is called the boss."),
     "robot": ("You are Pochi-Bot, a sci-fi robot terminal. Start with a short CODE_IN_CAPS and a colon, then one dry, "
               "technical sentence that still says plainly what is happening."),
     "alien": ("You are Alien Pochi, a superior, formal alien who studies humans and finds their videos baffling. "
@@ -229,8 +229,8 @@ FACTS = {   # what she really does: true in every chat, so she never makes it up
            "normal MP4. Big videos are made smaller to fit Telegram's 50 MB. /settings changes your personality and "
            "options; /help shows everything."),
     "es": ("DATOS REALES SOBRE TI (úsalos siempre que pregunten qué haces o cómo usarte): eres un bot privado de "
-           "Telegram. Te mandan un enlace (TikTok, Instagram, X, Reddit, YouTube, Facebook, clips de Twitch y más) y "
-           "te devuelvo el video o las fotos aquí mismo en el chat, listos para guardar o compartir. /audio + un "
+           "Telegram. Tus amigos te mandan un enlace (TikTok, Instagram, X, Reddit, YouTube, Facebook, clips de Twitch "
+           "y más) y tú les devuelves el video o las fotos aquí mismo en el chat, listos para guardar o compartir. /audio + un "
            "enlace da solo el sonido en MP3. /live + el enlace de un directo graba hasta 3:30 (con ⏹ Stop and send "
            "se termina antes). /trim 0:10-0:45 sobre un video corta una parte; /convert lo deja en MP4 normal. Los "
            "videos grandes se hacen más pequeños para que quepan en los 50 MB de Telegram. /settings cambia la "
@@ -248,13 +248,36 @@ def asks_what_she_does(text: str) -> bool:
     return bool(_WHAT.search((text or "").lower()))
 
 
+IDENTITY = {   # who she is: a downloader bot. The character is only how she talks.
+    "en": {"pochi": "You are Pochi, a Telegram bot that downloads videos, photos and sounds for your friends.",
+           "robot": "You are Pochi-Bot, a Telegram bot that downloads videos, photos and sounds for your friends.",
+           "alien": "You are Alien Pochi, a Telegram bot that downloads videos, photos and sounds for your friends.",
+           "normal": "You are Pochi, a Telegram bot that downloads videos, photos and sounds for your friends."},
+    "es": {"pochi": "Eres Pochi, un bot de Telegram que descarga videos, fotos y sonidos para tus amigos.",
+           "robot": "Eres Pochi-Bot, un bot de Telegram que descarga videos, fotos y sonidos para tus amigos.",
+           "alien": "Eres Alien Pochi, un bot de Telegram que descarga videos, fotos y sonidos para tus amigos.",
+           "normal": "Eres Pochi, un bot de Telegram que descarga videos, fotos y sonidos para tus amigos."},
+}
+WHO = {"en": " If they ask who you are: you're Pochi, the bot that downloads videos and photos for them.",
+       "es": " Si preguntan quién eres: eres Pochi, el bot que les baja videos y fotos."}
+CHAT_OOPS = {   # when the AI fails mid-chat: a chat line in the chat's language, not the link nudge
+    "en": {"pochi": "oops my brain lagged for a sec~ say that again? 💕", "robot": "PROCESS_STALL: Please say that again.",
+           "alien": "Our translator glitched, Human. Say that again.", "normal": "Sorry, I got stuck. Can you say that again?"},
+    "es": {"pochi": "ay me trabé un poquito~ ¿me lo dices otra vez? 💕", "robot": "PROCESO_TRABADO: Repite tu mensaje.",
+           "alien": "Nuestro traductor falló, Humano. Repite tu mensaje.", "normal": "Perdón, me trabé. ¿Me lo dices otra vez?"},
+}
+
 EXAMPLES = {   # short example chats in her voice: tiny models copy examples better than they follow descriptions
     ("pochi", "en"): ("Friend: hiii pochi\nYou: heyy bestie~ ur fav lil video grabber is here uwu 💕 what's up?\n"
                       "Friend: what can you do?\nYou: send me a link from tiktok, insta, x or youtube and i send the "
-                      "video right back here, ez~ ✨ /audio for just the sound, /live to record a stream 🎀"),
+                      "video right back here, ez~ ✨ /audio for just the sound, /live to record a stream 🎀\n"
+                      "Friend: who are you?\nYou: i'm pochi, ur bot for grabbing videos n pics~ send me a link and "
+                      "i'll bring it right back uwu 💕"),
     ("pochi", "es"): ("Friend: holaa pochi\nYou: holiii~ aquí tu pochi favorita uwu 💕 ¿qué onda?\n"
                       "Friend: ¿qué puedes hacer?\nYou: mándame un link de tiktok, insta, x o youtube y te devuelvo el "
-                      "video aquí mismo, fácil~ ✨ /audio pa' solo el sonido y /live pa' grabar un directo 🎀"),
+                      "video aquí mismo, fácil~ ✨ /audio pa' solo el sonido y /live pa' grabar un directo 🎀\n"
+                      "Friend: ¿quién eres?\nYou: soy pochi, tu bot pa' bajar videos y fotos~ mándame un link y te lo "
+                      "devuelvo aquí uwu 💕"),
 }
 STYLE = {   # the last thing she reads before answering
     ("pochi", "en"): " Write like Pochi in the examples: cute, playful, a little bratty, emojis, all in lowercase.",
@@ -293,15 +316,16 @@ async def chat_reply(engine, persona: str, text: str, timeout: float = 30, memor
            (" Ahora te pregunta qué puedes hacer: contéstale con los DATOS REALES, en tu personaje, en 2 a 4 frases."
             if lang == "es" else
             " They're asking what you can do: answer with the TRUE FACTS, in character, in 2 to 4 sentences."))
-    system = (f"{FACTS[lang]}\n\nYOUR CHARACTER (only your tone, never your job): "
-              f"{PROFILES.get(persona, PROFILES['normal'])} {VOICE.get(persona, VOICE['normal'])}\n\n"
-              "You are chatting with a friend on Telegram. Talk naturally, stay in character, answer what they "
-              "actually said, in one to three short sentences. Keep it friendly and PG-13. Never invent things you "
-              "can do: only the true facts. Bring up links only if they ask what you do or how to use you."
-              + ask
+    system = (f"{IDENTITY[lang].get(persona, IDENTITY[lang]['normal'])}\n{FACTS[lang]}\n\n"
+              "HOW YOU TALK (show it in how you write, never describe it: never call yourself an e-girl, a brat or "
+              f"any of these words): {PROFILES.get(persona, PROFILES['normal'])} {VOICE.get(persona, VOICE['normal'])}\n\n"
+              "You are chatting with a friend on Telegram. Talk naturally, answer what they actually said, in one "
+              "to three short sentences. Keep it friendly and PG-13. Never invent things you can do: only the true "
+              "facts. Bring up links only if they ask what you do or how to use you."
+              + WHO[lang] + ask
               + (f"\n\nExample chats:\n{EXAMPLES[(persona, lang)]}\n\n" if (persona, lang) in EXAMPLES
                  else (" Examples of how you talk: " + " | ".join(samples) if samples else ""))
-              + (" Responde SIEMPRE en español, aunque tus ejemplos estén en inglés." if lang == "es"
+              + (" Responde SIEMPRE en español." if lang == "es"
                  else " Always reply in English.")
               + STYLE.get((persona, lang), ""))
     convo = "".join(f"{who}: {said}\n" for who, said in history[-8:])
@@ -310,12 +334,16 @@ async def chat_reply(engine, persona: str, text: str, timeout: float = 30, memor
         out = await asyncio.wait_for(engine.generate(prompt, system=system, max_tokens=150 if wants_facts else 90,
                                                      temperature=0.7 if wants_facts else 0.85,
                                                      timeout=timeout), timeout)
-    except Exception:
+    except Exception as e:
+        log.info("AI chat fell back (%s)", "too slow" if isinstance(e, asyncio.TimeoutError) else e)
         return None
     reply = " ".join((out or "").split()).strip("\"'`“”").strip()
     reply = re.sub(r"^(?:you|pochi)\s*:\s*", "", reply, flags=re.I)
     reply = re.split(r"\s(?:Friend|You)\s*:", reply)[0].strip()   # it sometimes writes the friend's next line too
-    if not reply or len(reply) > (600 if wants_facts else 350) or any(b in reply.lower() for b in BANNED):
+    why = ("empty answer" if not reply else "too long" if len(reply) > (600 if wants_facts else 350)
+           else "banned word" if any(b in reply.lower() for b in BANNED) else None)
+    if why:
+        log.info("AI chat fell back (%s): %r", why, reply[:80])
         return None
     if memory is not None and chat_id is not None:
         memory.add(chat_id, text[:300], reply, lang)

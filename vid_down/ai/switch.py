@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..text import messages as M
-from .writer import ChatMemory, chat_reply
+from .writer import CHAT_OOPS, ChatMemory, chat_reply, language
 
 log = logging.getLogger(__name__)
 
@@ -148,6 +148,9 @@ class AiSwitch:
         t0 = self.clock()
         reply = await chat_reply(self.engine, persona, text, memory=self.memory, chat_id=chat_id)
         self.chat_stats.record(self.clock() - t0, ok=reply is not None)
+        if reply is None:   # mid-chat: a chat line in the chat's language, not the link nudge
+            lang = language(text, self.memory.get(chat_id)[1])
+            return CHAT_OOPS[lang].get(persona, CHAT_OOPS[lang]["normal"])
         return reply
 
     async def dashboard(self) -> str:
