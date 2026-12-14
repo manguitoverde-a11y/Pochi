@@ -29,4 +29,5 @@ def test_readme_covers_cutover_and_smoke():
     text = (DEPLOY / "README.md").read_text()
     for needle in ("/cookies", "Smoke checklist", "/trim exact", "install.sh", "pochi-logs", "50 MB", "20 MB"):
         assert needle in text, needle
-    assert "logOut" not in text and "telegram-bot-api" not in text
+    # the local server is optional (🚀 big files, off by default), never part of the normal setup
+    assert "logOut" not in text and "Off by default" in text and "1.5 GB" in text

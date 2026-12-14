@@ -110,15 +110,47 @@ def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bo
 AI_MARK = {"on": ON, "downloading": "⏳"}
 
 
+BIG_MARK = {"on": ON, "building": "⏳", "starting": "⏳"}
+BIG_LINE = {"on": "🚀 Big files: on · up to 1.5 GB",
+            "building": "🚀 Big files: setting up…",
+            "starting": "🚀 Big files: switching on…",
+            "off": "🚀 Big files: off · 50 MB limit\nTap 🚀 to send up to 1.5 GB."}
+
+
 def boss_view(budget: int, used: int, daily: bool = False, ai: str = "off", ai_summary: str = "",
-              ai_model: str = "") -> tuple[str, list[list[tuple[str, str]]]]:
+              ai_model: str = "", big: str = "off") -> tuple[str, list[list[tuple[str, str]]]]:
     """The boss's page (plain words, no persona)."""
     text = (f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕.\n\n"
             "🎲 Daily personality: everyone gets the same one each day (Pochi, Pochi-Bot or Alien Pochi). "
-            "People who picked Normal keep Normal."
+            "People who picked Normal keep Normal.\n\n" + BIG_LINE.get(big, BIG_LINE["off"])
             + (f"\n\n{ai_summary}" if ai_summary else ""))
     return text, [[("➖ 5", "igb:-5"), (f"📸 {budget}/day", "noop"), ("➕ 5", "igb:+5")],
                   [(f"🎲 Daily personality  {ON if daily else OFF}", "daily:toggle")],
+                  [(f"🚀 Big files  {BIG_MARK.get(big, OFF)}", "big:ask")],
                   [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")]
                   + ([(f"🔄 Model: {ai_model}", "ai:model")] if ai_model else []),
                   [("‹ Back", "boss:back")]]
+
+
+def big_confirm_on() -> tuple[str, list]:
+    """🚀 Asked before turning big files on, so a stray tap does nothing."""
+    return ("🚀 Turn on big files?\n\n"
+            "• Videos up to 1.5 GB\n"
+            "• Short ones still squeezed\n"
+            "  to 40 MB (WhatsApp-friendly)\n"
+            "• First time: setup takes\n"
+            "  about 30–60 min\n\n"
+            "⚠️ Downloads pause for a\n"
+            "moment while I switch.",
+            [[("✅ Yes, turn on", "big:on"), ("❌ Cancel", "big:cancel")]])
+
+
+def big_confirm_off(mins: int) -> tuple[str, list]:
+    """🚀 Asked before turning big files off."""
+    pause = (f"⚠️ I'll pause for {mins} min\n(Telegram's rule). Links sent\nmeanwhile wait in line.\n\n"
+             if mins else "")
+    return ("🚀 Turn off big files?\n\n"
+            "• Back to the 50 MB limit\n"
+            "• Frees the Pi's RAM and CPU\n"
+            "• Turn it on again anytime\n\n" + pause + "Videos already sent stay.",
+            [[("⬇️ Yes, turn off", "big:off"), ("Keep it on", "big:cancel")]])

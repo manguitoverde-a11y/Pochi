@@ -3,7 +3,7 @@
 #
 #   curl -sSL https://raw.githubusercontent.com/manguitoverde-a11y/Pochi/main/install.sh | bash
 #
-# It asks two things (bot token, your Telegram ID) and does the rest: packages, code, Python,
+# It asks two things (bot token, your Telegram ID), offers 🚀 big files, and does the rest: packages, code, Python,
 # a clean config, the RAM disk, the logs and `pochi-logs`, the service, start at boot,
 # and (if you want it) the small AI engine for the experimental 🧠 switch.
 set -euo pipefail
@@ -24,9 +24,10 @@ command -v apt-get >/dev/null || die "This installer is for Raspberry Pi OS (or 
 { : </dev/tty; } 2>/dev/null || die "Run this in a terminal: it needs to ask you two questions."
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
-say "1/9 Installing what Pochi needs (ffmpeg, git, Python)…"
+say "1/9 Installing what Pochi needs (ffmpeg, git, Python, build tools for 🚀 big files)…"
 sudo apt-get update -qq
 sudo apt-get install -y -qq ffmpeg git python3-venv python3-pip >/dev/null
+sudo apt-get install -y -qq cmake g++ gperf make zlib1g-dev libssl-dev >/dev/null   # only used if big files is on
 ok "packages ready"
 
 say "2/9 Getting Pochi's code…"

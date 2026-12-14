@@ -90,7 +90,8 @@ _REQUIRED = ("bot_token", "admin_id")
 # What only the boss can know (and where the data lives). Everything else in the config file is old:
 # Pochi uses her own defaults and comments those lines out at startup.
 BOSS_KEYS = frozenset({"BOT_TOKEN", "VID_DOWN_ADMIN_ID", "VID_DOWN_ALLOWED_USER_IDS", "VID_DOWN_IG_USER_AGENT",
-                       "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR"})
+                       "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR",
+                       "TELEGRAM_API_ID", "TELEGRAM_API_HASH"})   # 🚀 big files (from my.telegram.org)
 
 
 BIG_MAX_BYTES = 1_500_000_000   # big files: the most Pochi sends (Telegram allows 2000 MB)

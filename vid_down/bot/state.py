@@ -24,6 +24,8 @@ class AppState:
     sharing: Any = None  # bot.sharing.Sharing
     runner: Any = None   # engines.runner.SubprocessRunner (for /update)
     ai: Any = None           # ai.switch.AiSwitch (🧠 experimental)
+    big: Any = None          # bigfiles.BigFiles (🚀 big files: Pochi's own Telegram server)
+    cleaner: Any = None      # bot.autodelete.Cleaner (to tidy messages sent outside a handler's reply)
     live_stops: Any = None   # core.livestop.LiveStops (⏹ Stop and send / /livestop)
     pairer: Any = None   # bot.pairing.Pairer (a forwarded video + its /trim comment)
     request_restart: Any = None   # callable: stop polling and exit so systemd restarts the bot

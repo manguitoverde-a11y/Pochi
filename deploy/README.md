@@ -8,9 +8,9 @@ In a terminal on the Pi, as your normal user (not root):
 curl -sSL https://raw.githubusercontent.com/manguitoverde-a11y/Pochi/main/install.sh | bash
 ```
 
-It asks two things, the **bot token** (from @BotFather) and **your Telegram ID** (message @userinfobot), plus your browser's user agent for Instagram, which you can skip. Then it does everything else:
+It asks two things, the **bot token** (from @BotFather) and **your Telegram ID** (message @userinfobot), plus your browser's user agent for Instagram and the two numbers for 🚀 big files, which you can both skip. Then it does everything else:
 
-1. installs ffmpeg, git and Python's tools
+1. installs ffmpeg, git and Python's tools (and the build tools big files needs)
 2. downloads Pochi into `~/vid-down` and sets up her Python environment
 3. writes a small config with just your answers
 4. sets up the RAM disk for downloads (half your RAM, up to 2 GB)
@@ -31,7 +31,7 @@ It asks two things, the **bot token** (from @BotFather) and **your Telegram ID**
 
 The config file (`~/.config/vid-down/vid-down.env`) only holds what Pochi can't know herself: the bot token, your ID, friends added there, the Instagram user agent, and where data lives if you moved it. Every time she starts, she comments out anything else she finds in it and uses her own defaults (time limits, sizes, Instagram pacing, logging). Settings meant to be changed live in Telegram: `/settings` for everyone, **👑 Boss settings** for you (Instagram's daily limit, the daily personality).
 
-The bot uses Telegram's regular Bot API, so Telegram's bot limits apply:
+Normally the bot uses Telegram's regular Bot API, so Telegram's bot limits apply (🚀 big files, below, raises them):
 
 - **50 MB**: the largest file the bot can send. For bigger videos, yt-dlp first picks the best quality that fits (e.g. 720p instead of 1080p). If no version fits, or the site only offers one file (Instagram, Erome, 4chan), ffmpeg compresses the video to fit. That can take several minutes on the Pi. Very long videos that would come out unwatchable get "That video is too long to fit in 50 MB, even compressed."
 - **1 GB**: the most the bot will download from a site. Bigger videos are refused.
@@ -51,6 +51,21 @@ With the AI engine installed (the installer's optional step, or `curl -fsSL http
 - She writes fresh lines in each personality a couple ahead, only while nothing is being squished. Each line must keep the same `{placeholders}`, commands and numbers as the saved ones, stay short, avoid banned words (and stay lowercase for Pochi), or it's thrown away. Messages use an AI line when one is ready and a saved one otherwise, so nobody waits. Normal, the welcome and /start are never AI-written.
 - When someone sends text instead of a link, she answers in character in a sentence or two (or the usual "send me a link" if the AI is slow or misbehaves).
 - The model uses 2 of the 4 cores and unloads itself after 5 idle minutes. Turning the switch off unloads it right away. The Boss page shows lines written, % rejected and average time, to judge whether to keep it.
+
+### 🚀 Big files
+
+Off by default. With it on, Pochi runs her own Telegram server on the Pi (`telegram-bot-api`, made by Telegram) and can send **and receive** files up to **1.5 GB**:
+
+- Videos up to **150 MB and 5 minutes** are still squeezed to about 40 MB, so they play inside WhatsApp chats.
+- Anything longer or bigger is only repackaged (seconds, no quality lost) and sent as it is, up to 1.5 GB. Over that: "try /trim".
+- Videos over 64 MB get a **📱 WhatsApp?** button. It opens a pop-up: WhatsApp only takes them as a Document (Attach → Document).
+- `/trim` and `/convert` work on videos people send up to 1.5 GB (instead of 20 MB).
+
+**Turning it on:** 👑 Boss settings → 🚀 Big files → ✅ Yes, turn on. Telegram needs two numbers, `api_id` and `api_hash`: log in at my.telegram.org → API development tools (any app name). The installer asks for them, or paste both in the chat (`1234567 a1b2…`) when Pochi asks; she deletes that message right away and keeps them in the private config. The first time she builds the server (about 30–60 minutes, progress shown in the chat), then switches and restarts herself.
+
+**Turning it off:** tap 🚀 again → ⬇️ Yes, turn off. She stops the server (frees its RAM and CPU) and goes back to Telegram's regular server. Telegram makes a bot wait **10 minutes** after leaving the regular server before it can come back, so if big files was on for less than that she pauses for the rest; links sent meanwhile wait and nothing is lost. Both buttons ask first, with a warning, so a stray tap does nothing.
+
+If the server doesn't answer at startup, she goes back to normal by herself and tells you (a wrong `api_id`/`api_hash` is the usual reason). The server is its own service, `pochi-bigfiles`; its program is `~/.local/bin/telegram-bot-api` and its files are in `~/.local/share/vid-down/bot-api` (files older than a day are tidied at each start).
 
 ### Reading the console
 
@@ -141,6 +156,7 @@ Run this after install and after big changes. Watch `journalctl --user -u vid-do
 | Config (token etc.) | `~/.config/vid-down/vid-down.env` |
 | Database, cookies | `~/.local/share/vid-down/` (`secrets/` is mode 700) |
 | Scratch | `/mnt/vid-down-ram` (tmpfs), overflow `~/.local/share/vid-down/overflow` |
+| 🚀 Big files server | `~/.local/bin/telegram-bot-api`, data `~/.local/share/vid-down/bot-api`, service `pochi-bigfiles` |
 
 ## 8. Testing on a Windows PC
 

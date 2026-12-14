@@ -16,11 +16,20 @@ from .config import BOSS_KEYS, read_env_file
 REQUIRED = ("BOT_TOKEN", "VID_DOWN_ADMIN_ID")
 PLACEHOLDERS = {"123456:replace-me", "111111111"}
 ORDER = ("BOT_TOKEN", "VID_DOWN_ADMIN_ID", "VID_DOWN_ALLOWED_USER_IDS", "VID_DOWN_IG_USER_AGENT",
-         "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR")
+         "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR", "TELEGRAM_API_ID", "TELEGRAM_API_HASH")
 QUESTIONS = {
     "BOT_TOKEN": ("Bot token", "In Telegram, open @BotFather, pick your bot → API Token. Looks like 123456789:AAH..."),
     "VID_DOWN_ADMIN_ID": ("Your Telegram ID (you'll be the boss)",
                           "In Telegram, message @userinfobot and it replies with your ID (just numbers)."),
+}
+BIG_INTRO = ("\n🚀 Big files (optional): lets Pochi send videos up to 1.5 GB instead of 50 MB.\n"
+             "  You turn it on later in Telegram (👑 Boss settings → 🚀). It needs two numbers from Telegram:\n"
+             "  1. Open my.telegram.org on your phone or computer and log in with your phone number\n"
+             "  2. Tap API development tools (any app name works) and copy api_id and api_hash\n"
+             "  You can also skip this and paste them in Telegram later.")
+BIG_QUESTIONS = {
+    "TELEGRAM_API_ID": ("api_id (press Enter to skip)", "Just numbers, like 1234567."),
+    "TELEGRAM_API_HASH": ("api_hash", "32 letters and numbers, like a1b2c3d4…"),
 }
 UA_QUESTION = ("Your browser's user agent, for Instagram (press Enter to skip)",
                "On the computer you'll export Instagram cookies from, search \"what is my user agent\" and paste it.")
@@ -50,6 +59,10 @@ def check(key: str, value: str) -> str | None:
         return "That doesn't look like a bot token (numbers, a colon, then a long code)."
     if key == "VID_DOWN_ADMIN_ID" and not value.isdigit():
         return "Your Telegram ID is just numbers (not your @username)."
+    if key == "TELEGRAM_API_ID" and not re.fullmatch(r"\d{5,12}", value):
+        return "api_id is just numbers, like 1234567."
+    if key == "TELEGRAM_API_HASH" and not re.fullmatch(r"[0-9a-fA-F]{32}", value):
+        return "api_hash is 32 letters and numbers (copy it exactly)."
     return None
 
 
@@ -97,6 +110,13 @@ def main(argv: list[str]) -> int:
         answers[key] = ask(key, *QUESTIONS[key], required=True)
     if "VID_DOWN_IG_USER_AGENT" not in answers:
         answers["VID_DOWN_IG_USER_AGENT"] = ask("VID_DOWN_IG_USER_AGENT", *UA_QUESTION, required=False)
+    if "TELEGRAM_API_ID" not in answers or "TELEGRAM_API_HASH" not in answers:
+        print(BIG_INTRO)
+        api_id = ask("TELEGRAM_API_ID", *BIG_QUESTIONS["TELEGRAM_API_ID"], required=False)
+        if api_id:
+            answers["TELEGRAM_API_ID"] = api_id
+            answers["TELEGRAM_API_HASH"] = ask("TELEGRAM_API_HASH", *BIG_QUESTIONS["TELEGRAM_API_HASH"],
+                                               required=True).lower()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(build_config(answers), encoding="utf-8")
     path.chmod(0o600)

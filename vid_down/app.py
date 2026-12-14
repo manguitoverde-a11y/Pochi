@@ -12,20 +12,23 @@ from pathlib import Path
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 
-from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_settings, routes_users
+from .bot import (routes_admin, routes_basic, routes_big, routes_links, routes_media, routes_settings,
+                  routes_users)
 from .bot.pairing import Pairer
 from .bot.prefs import Prefs
 from .bot.sharing import Sharing
 from .ai.ollama import Ollama
 from .ai.switch import AiSwitch
 from .ai.writer import AiLines
+from . import bigfiles as BF
 from .bot.autodelete import Cleaner
 from .bot.middleware import AccessMiddleware, CleanupMiddleware, PersonaMiddleware, SentMessages
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
-from .config import Settings, load_settings, read_env_file, tidy_config_file
+from .config import Settings, big_settings, load_settings, read_env_file, tidy_config_file
 from .install import take_install_marker
 from .core.errors import display
 from .text import messages as M
@@ -54,8 +57,12 @@ DEFAULT_CONFIG = "~/.config/vid-down/vid-down.env"
 DAY = 24 * 3600
 
 
+def config_path() -> Path:
+    return Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG)).expanduser()
+
+
 def load_env() -> dict[str, str]:
-    path = Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG)).expanduser()
+    path = config_path()
     tidied: list[str] = []
     try:
         tidied = tidy_config_file(path)
@@ -147,13 +154,31 @@ async def amain() -> None:
     for site in COOKIE_SITES:
         redactor.add(session_cookie_values(settings.cookie_path(site)))
     log.info("vid-down v2 starting")
-    session = AiohttpSession(timeout=settings.timeout_send_s)  # regular cloud Bot API
-    bot = Bot(settings.bot_token, session=session)
     restored = apply_pending_restore(settings.db_path)   # a backup the boss chose to restore
     if restored:
         log.info("Backup restored; the replaced data is kept as %s", restored.name)
     db = await Database.open(settings.db_path)
-    api = AiogramApi(bot)
+    keys = BF.keys_from(config_path())
+    if keys:
+        redactor.add([keys[1]])
+    server = BF.server_for(SubprocessRunner(), settings.data_dir, config_path())
+    server.ping = lambda: ping_local(settings.bot_token)
+    start = await BF.big_startup(db, server)     # 🚀 big files: which Telegram server to talk to
+    if start.wait_s:
+        log.info("Big files off: Telegram asks for a %d min pause before the cloud server takes Pochi back",
+                 round(start.wait_s / 60) or 1)
+        await asyncio.sleep(start.wait_s)
+    if start.local:
+        settings = big_settings(settings)
+        removed = server.tidy()
+        log.info("Big files on: using Pochi's own Telegram server (up to 1.5 GB)%s",
+                 f", tidied {removed} old file(s)" if removed else "")
+        session = AiohttpSession(api=TelegramAPIServer.from_base(BF.LOCAL_URL, is_local=True),
+                                 timeout=settings.timeout_send_s)
+    else:
+        session = AiohttpSession(timeout=settings.timeout_send_s)  # regular cloud Bot API
+    bot = Bot(settings.bot_token, session=session)
+    api = AiogramApi(bot, local=start.local)
     sessions = SessionState(db)
     ig_guard = InstagramGuard(db, sessions, settings)
     queue = JobQueue(db)
@@ -169,6 +194,8 @@ async def amain() -> None:
         with contextlib.suppress(Exception):
             await notifier.passing(text)   # AI notes vanish after a minute like everything else
     ai_switch = AiSwitch(db, ai_engine, AiLines(ai_engine), notify=tell_boss)
+    big = BF.BigFiles(db, server, config_path(), log_out=bot.log_out, restart=lambda: app.request_restart(),
+                      notify=tell_boss, local=start.local)
     deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),
                 ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
                 scratch=scratch, settings=settings)
@@ -210,11 +237,11 @@ async def amain() -> None:
     dp.message.middleware(PersonaMiddleware(deps.prefs))          # reply in each person's personality
     dp.callback_query.middleware(PersonaMiddleware(deps.prefs))
     dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_settings.router,
-                       routes_media.router, routes_links.router)
+                       routes_big.router, routes_media.router, routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
-                   pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch)
+                   pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner)
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True
@@ -246,11 +273,17 @@ async def amain() -> None:
                 await cleaner.later(settings.admin_id, await api.send_text(
                     settings.admin_id, f"✅ Backup restored! The data it replaced is saved on the Pi as "
                                        f"{restored.name}, just in case."))
-        if take_install_marker(Path(os.environ.get("VID_DOWN_CONFIG", DEFAULT_CONFIG))):
+        if take_install_marker(config_path()):
             with contextlib.suppress(Exception):
                 await api.send_text(settings.admin_id, "✅ I'm set up and running! 💕\n\n"
                                     "Moving from another Pi? Send me your latest /backup file and tap ✅ Restore.\n"
                                     "Then send your cookies.txt files (Instagram, X, Reddit) as documents.")
+        if start.news:   # 🚀 big files just switched (or couldn't)
+            with contextlib.suppress(Exception):
+                if start.news == "failed":
+                    await notifier.admin(BF.NEWS["failed"])
+                else:
+                    await notifier.passing(BF.NEWS[start.news])
         notice = await db.kv_get("restart_notice")
         if notice:
             await db.kv_set("restart_notice", "")
@@ -280,6 +313,15 @@ async def amain() -> None:
         await asyncio.gather(worker, live_worker, etas, maint, report, tools, tidier, ai_writer, return_exceptions=True)
         await db.close()
         await bot.session.close()
+
+
+async def ping_local(token: str) -> bool:
+    """🚀 Is Pochi's own Telegram server up and logged in?"""
+    import aiohttp
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as s:
+        async with s.get(f"{BF.LOCAL_URL}/bot{token}/getMe") as r:
+            data = await r.json(content_type=None)
+            return bool(data.get("ok"))
 
 
 RESTART = {"wanted": False}

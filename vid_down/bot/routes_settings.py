@@ -27,6 +27,7 @@ async def _view(app: AppState, uid: int, persona: str | None = None):
 async def _boss_view(app: AppState):
     return boss_view(await app.ig_guard.daily_budget(), (await app.ig_guard.status()).used_today,
                      daily=await app.prefs.daily(), ai=app.ai.state if app.ai else "off",
+                     big=app.big.state if app.big else "off",
                      ai_summary=await app.ai.dashboard() if app.ai else "",
                      ai_model=app.ai.engine.model if app.ai else "")
 
