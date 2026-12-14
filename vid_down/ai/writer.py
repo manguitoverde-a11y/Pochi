@@ -169,7 +169,7 @@ class AiLines:
         self._batch.append((took, cpu))
         if len(self._batch) >= LOG_EVERY:   # a summary now and then, not a line every few seconds
             secs, avg_cpu, n = self.perf.avg("lines")
-            log.info("🧠 %d lines written · %.1f s each · CPU %d%% · avg %.1f s · %d%% (%d lines)", len(self._batch),
+            log.info("AI: %d lines written, %.1f s each, CPU %d%% | avg %.1f s, %d%% (%d lines)", len(self._batch),
                      sum(t for t, _ in self._batch) / len(self._batch),
                      round(sum(c for _, c in self._batch) / len(self._batch)), secs, avg_cpu, n)
             self._batch.clear()

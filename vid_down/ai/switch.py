@@ -153,8 +153,8 @@ class AiSwitch:
         self.chat_stats.record(took, ok=reply is not None)
         self.lines.perf.record("chat", took, cpu)
         secs, avg_cpu, n = self.lines.perf.avg("chat")
-        log.info("🧠 Chat reply in %.1f s · CPU %d%% · avg %.1f s · %d%% (%d chat%s)%s", took, cpu, secs, avg_cpu, n,
-                 "" if n == 1 else "s", "" if reply is not None else " · fell back")
+        log.info("AI: Chat reply in %.1f s, CPU %d%% | avg %.1f s, %d%% (%d chat%s)%s", took, cpu, secs, avg_cpu, n,
+                 "" if n == 1 else "s", "" if reply is not None else " - fell back")
         if reply is None:   # mid-chat: a chat line in the chat's language, not the link nudge
             lang = language(text, self.memory.get(chat_id)[1])
             return CHAT_OOPS[lang].get(persona, CHAT_OOPS[lang]["normal"])
