@@ -43,6 +43,18 @@ def _pick(value):
     return choose(value) if isinstance(value, tuple) else value
 
 
+ai = None   # 🧠 experimental: ai.writer.AiLines when the boss turns the AI on
+
+
+def _line(name: str):
+    """A fresh AI-written line when one is ready (not for Normal), else one of the saved lines."""
+    if ai is not None and persona_var.get() != "normal":
+        got = ai.take(persona_var.get(), name)
+        if got:
+            return got
+    return _pick(_raw(name))
+
+
 def pool(name: str) -> tuple:
     """All the lines this personality has for a message (status messages pick one per job from this)."""
     value = _raw(name)
@@ -52,7 +64,7 @@ def pool(name: str) -> tuple:
 def __getattr__(name: str):
     if not name.isupper():
         raise AttributeError(name)
-    return _pick(_raw(name))
+    return _line(name)
 
 
 @contextlib.contextmanager
@@ -73,17 +85,16 @@ def queue_message(pos: int, ig_wait_s: float | None, now: float) -> str:
     """'#2 in line', or for Instagram the clock time it should arrive ('around 19:42')."""
     import math
     import time as _time
-    p = current()
     if not ig_wait_s:
-        return _pick(p.QUEUED).format(pos=pos)
+        return _line("QUEUED").format(pos=pos)
     eta = math.ceil((now + ig_wait_s) / 60) * 60   # round up to the next minute
-    return _pick(p.QUEUED_IG_AT).format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(eta)))
+    return _line("QUEUED_IG_AT").format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(eta)))
 
 
 
 def queued_exact(pos: int) -> str:
-    return _pick(current().QUEUED_EXACT).format(pos=pos)
+    return _line("QUEUED_EXACT").format(pos=pos)
 
 
 def trim_past_end(length: str) -> str:
-    return _pick(current().TRIM_PAST_END).format(length=length)
+    return _line("TRIM_PAST_END").format(length=length)

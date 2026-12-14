@@ -4,7 +4,8 @@
 #   curl -sSL https://raw.githubusercontent.com/manguitoverde-a11y/Pochi/main/install.sh | bash
 #
 # It asks two things (bot token, your Telegram ID) and does the rest: packages, code, Python,
-# a clean config, the RAM disk, the logs and `pochi-logs`, the service, start at boot.
+# a clean config, the RAM disk, the logs and `pochi-logs`, the service, start at boot,
+# and (if you want it) the small AI engine for the experimental 🧠 switch.
 set -euo pipefail
 
 REPO="https://github.com/manguitoverde-a11y/Pochi.git"
@@ -23,12 +24,12 @@ command -v apt-get >/dev/null || die "This installer is for Raspberry Pi OS (or 
 { : </dev/tty; } 2>/dev/null || die "Run this in a terminal: it needs to ask you two questions."
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
-say "1/8 Installing what Pochi needs (ffmpeg, git, Python)…"
+say "1/9 Installing what Pochi needs (ffmpeg, git, Python)…"
 sudo apt-get update -qq
 sudo apt-get install -y -qq ffmpeg git python3-venv python3-pip >/dev/null
 ok "packages ready"
 
-say "2/8 Getting Pochi's code…"
+say "2/9 Getting Pochi's code…"
 if [ -d "$APP/.git" ]; then
   git -C "$APP" pull --ff-only -q || die "Couldn't update $APP (were files changed by hand?). Move that folder away and run this again."
   ok "updated $APP"
@@ -41,7 +42,7 @@ else
   ok "downloaded to $APP"
 fi
 
-say "3/8 Setting up Python…"
+say "3/9 Setting up Python…"
 if ! "$APP/.venv/bin/python" -c 'import sys' 2>/dev/null; then
   python3 -m venv --clear "$APP/.venv"      # new, or broken by a system Python upgrade
 fi
@@ -49,12 +50,12 @@ fi
 "$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt"
 ok "Python ready"
 
-say "4/8 Config…"
+say "4/9 Config…"
 mkdir -p "$CONF_DIR"
 (cd "$APP" && .venv/bin/python -m vid_down.install "$CONF" </dev/tty)
 ok "config ready (everything else uses Pochi's own defaults)"
 
-say "5/8 RAM disk for downloads (so the SD card isn't worn out)…"
+say "5/9 RAM disk for downloads (so the SD card isn't worn out)…"
 mem_mb=$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
 size_mb=$(( mem_mb / 2 < 2048 ? mem_mb / 2 : 2048 ))
 line="tmpfs  $RAM  tmpfs  size=${size_mb}M,mode=0700,uid=$(id -u),gid=$(id -g),noatime,nodev,nosuid  0  0"
@@ -64,7 +65,7 @@ sudo mkdir -p "$RAM"
 if mountpoint -q "$RAM"; then sudo mount -o remount "$RAM"; else sudo mount "$RAM"; fi
 ok "${size_mb} MB RAM disk at $RAM"
 
-say "6/8 Logs and the pochi-logs command…"
+say "6/9 Logs and the pochi-logs command…"
 sudo mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/pochi.conf >/dev/null
 sudo systemctl restart systemd-journald
@@ -74,7 +75,21 @@ sudo ln -sf "$APP/deploy/pochi-logs" /usr/local/bin/pochi-logs
 [ -f "$HOME/.bashrc" ] && sed -i '/alias pochi-logs=/d' "$HOME/.bashrc"
 ok "logs are kept across restarts; type pochi-logs to watch her"
 
-say "7/8 Starting Pochi (she'll start by herself at every boot)…"
+say "7/9 Experimental AI (optional)…"
+if command -v ollama >/dev/null; then
+  ok "the AI engine (Ollama) is already installed; turn the AI on in Telegram: /settings → 👑 Boss settings → 🧠"
+else
+  printf '   Pochi can use a small AI model (about 1 GB) to write fresh lines and chat back.\n'
+  printf '   It only uses RAM while you have it switched on in Telegram. Install it? [y/N] '
+  read -r want_ai </dev/tty || want_ai=""
+  case "$want_ai" in
+    [yYsS]*) curl -fsSL https://ollama.com/install.sh | sh
+             ok "AI engine installed; turn it on in Telegram: /settings → 👑 Boss settings → 🧠" ;;
+    *)       ok "skipped (run this installer again any time to add it)" ;;
+  esac
+fi
+
+say "8/9 Starting Pochi (she'll start by herself at every boot)…"
 mkdir -p "$UNIT_DIR"
 cp "$APP/deploy/vid-down.service" "$UNIT_DIR/vid-down.service"
 systemctl --user disable --now vid-down-update.timer >/dev/null 2>&1 || true   # old Monday updater
@@ -89,7 +104,7 @@ touch "$CONF_DIR/just-installed"
 systemctl --user enable -q vid-down.service
 systemctl --user restart vid-down.service
 
-say "8/8 Checking she's awake…"
+say "9/9 Checking she's awake…"
 sleep 10
 restarts=$(systemctl --user show vid-down.service -p NRestarts --value 2>/dev/null || echo 0)
 if systemctl --user is-active -q vid-down.service && [ "${restarts:-0}" = "0" ]; then

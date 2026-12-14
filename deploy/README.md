@@ -44,6 +44,14 @@ Every video is remuxed so it plays in Telegram **and WhatsApp**: MP4 with fastst
 
 Each person picks how Pochi talks with the 🎭 button in `/settings`: **Pochi** (anime girl, the default), **Normal** (plain), **Pochi-Bot** (robot) or **Alien Pochi**. With 🎲 Daily personality on (Boss settings), everyone gets the same one each day, except people on Normal. The wording lives in `vid_down/text/`. Edit the lines there, but keep the `{placeholders}`; the tests check every personality has every message. Pochi sets her own name, bio and "/" menus every time she starts, from `vid_down/bot/identity.py`. Only the profile picture needs @BotFather (`/setuserpic`). To see someone's stats, tap their name under your `/info` card, or send `/info Ana`. To bring over someone's numbers from the old bot, send their v1 `stats.json` as a file.
 
+### 🧠 Experimental AI
+
+With the AI engine installed (the installer's optional step, or `curl -fsSL https://ollama.com/install.sh | sh`), the boss can turn on **🧠 AI** in Boss settings. The first time, Pochi downloads a small model (Gemma 3 1B, about 800 MB) and says when it's ready. While it's on:
+
+- She writes fresh lines in each personality a couple ahead, only while nothing is being squished. Each line must keep the same `{placeholders}`, commands and numbers as the saved ones, stay short, avoid banned words (and stay lowercase for Pochi), or it's thrown away. Messages use an AI line when one is ready and a saved one otherwise, so nobody waits. Normal, the welcome and /start are never AI-written.
+- When someone sends text instead of a link, she answers in character in a sentence or two (or the usual "send me a link" if the AI is slow or misbehaves).
+- The model uses 2 of the 4 cores and unloads itself after 5 idle minutes. Turning the switch off unloads it right away. The Boss page shows lines written, % rejected and average time, to judge whether to keep it.
+
 ### Reading the console
 
 Type `pochi-logs` to watch Pochi live and in color (Ctrl+C stops watching; she keeps running). `pochi-logs -n 200` shows older lines instead. Until you log out and back in once after installing, it asks for your password.

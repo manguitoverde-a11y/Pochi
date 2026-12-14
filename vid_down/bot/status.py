@@ -49,8 +49,20 @@ def progress_bar(pct: float, cells: int = 10) -> str:
 def stage_text(stage: str, seed: str | None = None) -> str:
     """A step's message. Pochi has a pool of lines per step: she picks one per job (the seed), so it
     doesn't change every time the progress bar updates, but varies from job to job."""
-    lines = M.pool(STAGES.get(stage, "WORKING"))
+    key = STAGES.get(stage, "WORKING")
+    if seed and M.ai is not None:   # 🧠 a fresh AI line, kept for this job's whole step
+        memo = (seed, stage, M.persona_var.get())
+        if memo not in _AI_STAGE:
+            _AI_STAGE[memo] = M.ai.take(M.persona_var.get(), key) if M.persona_var.get() != "normal" else None
+            while len(_AI_STAGE) > 500:
+                _AI_STAGE.pop(next(iter(_AI_STAGE)))
+        if _AI_STAGE[memo]:
+            return _AI_STAGE[memo]
+    lines = M.pool(key)
     return random.Random(f"{seed}:{stage}").choice(lines) if seed else random.choice(lines)
+
+
+_AI_STAGE: dict[tuple, str | None] = {}   # (job, step, personality) -> the AI line it got
 
 
 @dataclass

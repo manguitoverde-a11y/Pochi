@@ -26,7 +26,8 @@ async def _view(app: AppState, uid: int, persona: str | None = None):
 
 async def _boss_view(app: AppState):
     return boss_view(await app.ig_guard.daily_budget(), (await app.ig_guard.status()).used_today,
-                     daily=await app.prefs.daily())
+                     daily=await app.prefs.daily(), ai=app.ai.state if app.ai else "off",
+                     ai_summary=app.ai.summary() if app.ai else "")
 
 
 @router.message(Command("settings"))
@@ -45,6 +46,25 @@ async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
     text, rows = await _boss_view(app)
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer(f"Instagram: {n} downloads a day")
+
+
+@router.callback_query(F.data == "ai:toggle")
+async def ai_toggle(cb: CallbackQuery, app: AppState) -> None:
+    """🧠 Experimental AI on/off (boss only). Off frees its RAM right away."""
+    if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
+        await cb.answer()
+        return
+    if app.ai.state in ("on", "downloading"):
+        await app.ai.turn_off()
+        note, alert = "🧠 AI off (its RAM is free again)", False
+    else:
+        state = await app.ai.turn_on()
+        note, alert = {"on": ("🧠 AI on", False),
+                       "downloading": ("🧠 Downloading the model first (a few minutes). I'll tell you when it's ready.", True),
+                       "missing": (app.ai.summary(), True)}.get(state, ("🧠 AI off", False))
+    text, rows = await _boss_view(app)
+    await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    await cb.answer(note, show_alert=alert)
 
 
 @router.callback_query(F.data == "daily:toggle")

@@ -137,9 +137,10 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
     text, rows = boss_view(budget=40, used=12)
     assert "Boss settings" in text and "12 / 40" in text
     assert rows == [[("➖ 5", "igb:-5"), ("📸 40/day", "noop"), ("➕ 5", "igb:+5")],
-                    [("🎲 Daily personality  ⚪", "daily:toggle")], [("‹ Back", "boss:back")]]
+                    [("🎲 Daily personality  ⚪", "daily:toggle")],
+                    [("🧠 AI (experimental)  ⚪", "ai:toggle")], [("‹ Back", "boss:back")]]
 
 
 def test_friends_never_see_the_boss_page():
     _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
-    assert not any(cb.startswith(("igb:", "boss:", "daily:")) for row in rows for _, cb in row)
+    assert not any(cb.startswith(("igb:", "boss:", "daily:", "ai:")) for row in rows for _, cb in row)

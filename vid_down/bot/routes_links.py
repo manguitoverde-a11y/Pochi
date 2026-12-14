@@ -10,6 +10,7 @@ from aiogram.types import CallbackQuery, Message
 from ..core.models import Job, new_job_id
 from ..text import messages as M
 from ..text.urls import extract_urls
+from ..ai.writer import chat_reply
 from .access import is_admin
 from .autodelete import keep, tidy
 from .parsing import command_name, parse_live
@@ -61,7 +62,11 @@ async def links(message: Message, app: AppState) -> None:
     if not urls:   # a stray command or chat: nudge, then both are tidied away
         cmd = command_name(text)
         tidy()
-        await message.reply(M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK)
+        reply = None
+        if not cmd and text and app.ai is not None and app.ai.on:   # 🧠 chat back in character
+            await app.api.send_chat_action(message.chat.id, "typing")
+            reply = await chat_reply(app.ai.engine, M.persona_var.get(), text)
+        await message.reply(reply or (M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK))
         return
     await enqueue_links(message, app, urls)
 

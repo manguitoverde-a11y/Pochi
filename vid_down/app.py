@@ -17,6 +17,9 @@ from .bot import routes_admin, routes_basic, routes_links, routes_media, routes_
 from .bot.pairing import Pairer
 from .bot.prefs import Prefs
 from .bot.sharing import Sharing
+from .ai.ollama import Ollama
+from .ai.switch import AiSwitch
+from .ai.writer import AiLines
 from .bot.autodelete import Cleaner
 from .bot.middleware import AccessMiddleware, CleanupMiddleware, PersonaMiddleware, SentMessages
 from .bot.state import AppState
@@ -160,6 +163,12 @@ async def amain() -> None:
     bot.session.middleware(SentMessages())
     status = ChatStatusReporter(api, cleaner=cleaner)
     notifier = AdminNotifier(api, settings.admin_id)
+    ai_engine = Ollama()   # 🧠 experimental, off until the boss turns it on
+
+    async def tell_boss(text: str) -> None:
+        with contextlib.suppress(Exception):
+            await notifier.admin(text)
+    ai_switch = AiSwitch(db, ai_engine, AiLines(ai_engine), notify=tell_boss)
     deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),
                 ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
                 scratch=scratch, settings=settings)
@@ -205,7 +214,7 @@ async def amain() -> None:
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
-                   pairer=Pairer(), live_stops=pipeline.live_stops)
+                   pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch)
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True
@@ -257,15 +266,18 @@ async def amain() -> None:
     report = asyncio.create_task(weekly(settings, db, notifier, api, stop), name="weekly")
     tools = asyncio.create_task(nightly_tools(settings, db, queue, deps.runner, notifier, stop, cleaner), name="tools")
     tidier = asyncio.create_task(cleaner.loop(stop), name="cleanup")
+    ai_writer = asyncio.create_task(ai_switch.lines.loop(stop, busy=pipeline.heavy.locked), name="ai")
+    with contextlib.suppress(Exception):
+        await ai_switch.restore()   # 🧠 back on if the boss left it on
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
     finally:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        for t in (worker, live_worker, etas, maint, report, tools, tidier):
+        for t in (worker, live_worker, etas, maint, report, tools, tidier, ai_writer):
             t.cancel()
-        await asyncio.gather(worker, live_worker, etas, maint, report, tools, tidier, return_exceptions=True)
+        await asyncio.gather(worker, live_worker, etas, maint, report, tools, tidier, ai_writer, return_exceptions=True)
         await db.close()
         await bot.session.close()
 

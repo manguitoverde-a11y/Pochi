@@ -1,0 +1,198 @@
+"""🧠 Experimental: a small model writes fresh lines in each personality, a few ahead, and chats back.
+
+Every line has to pass the same rules as the saved ones (same {placeholders}, same commands and numbers,
+short, no banned words, Pochi in lowercase) or it's thrown away. Messages take an AI line when one is
+ready and a saved line otherwise, so nobody ever waits on the model."""
+from __future__ import annotations
+
+import asyncio
+import collections
+import contextlib
+import logging
+import random
+import re
+import string
+import time
+from dataclasses import dataclass
+
+from ..text import messages as M
+
+log = logging.getLogger(__name__)
+
+PERSONAS = ("pochi", "robot", "alien")     # Normal stays plain
+SKIP = {"WELCOME", "START"}                # instructions stay exactly as written
+AHEAD = 2                                  # lines kept ready per message
+BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bark", "🐾", "🐶", "🐕", "🦴", ">_<",
+          "http", "www.", "@")
+
+PROFILES = {
+    "pochi": ("You are Pochi, a cute, slightly bratty anime e-girl. You write only in lowercase, playful and sweet, "
+              "with words like uwu, owo, o///o, rn, ur, kaomoji like (｡•̀ᴗ-)✧ and emojis like 💕 ✨ 🎀. "
+              "Never mention pets or dogs. The admin is called the boss."),
+    "robot": ("You are Pochi-Bot, a sci-fi robot terminal. Start with a short CODE_IN_CAPS and a colon, then one dry, "
+              "technical sentence that still says plainly what is happening."),
+    "alien": ("You are Alien Pochi, a superior, formal alien who studies humans and finds their videos baffling. "
+              "Proper capitalization, formal and a little smug; you may call the reader Human or Earthling."),
+    "normal": "You are Pochi, a friendly helper. Plain, short and clear, no emojis.",
+}
+BOT = ("You are a private Telegram bot that downloads videos, photos and sounds from links people send you "
+       "(TikTok, Instagram, X, Reddit, YouTube and more).")
+
+
+def _fields(text: str) -> set[str]:
+    return {f for _, f, _, _ in string.Formatter().parse(text) if f is not None}
+
+
+_TOKEN = re.compile(r"/[a-z]+|\d+(?::\d+)?(?: ?MB)?")
+
+
+def must_keep(lines) -> set[str]:
+    """Commands and numbers every saved line has ('/live', '3:30', '50 MB'): the AI's line must have them too."""
+    sets = [set(_TOKEN.findall(re.sub(r"\{\w+\}", "", l))) for l in lines]
+    return set.intersection(*sets) if sets else set()
+
+
+def _pool(persona: str, key: str) -> tuple:
+    value = getattr(M.PERSONAS[persona], key)
+    return value if isinstance(value, tuple) else (value,)
+
+
+def check_line(line: str, persona: str, key: str) -> str | None:
+    """None if the line may be used, else why not."""
+    pool = _pool(persona, key)
+    if not line or "\n" in line:
+        return "empty or several lines"
+    try:
+        fields = _fields(line)
+    except ValueError:
+        return "broken braces"
+    if fields != _fields(pool[0]):
+        return f"placeholders {sorted(fields)}"
+    missing = [t for t in must_keep(pool) if t not in line]
+    if missing:
+        return f"dropped {missing}"
+    if len(line) > max(len(l) for l in pool) + 10:
+        return "too long"
+    low = line.lower()
+    if any(b in low for b in BANNED):
+        return "banned word"
+    if persona == "pochi" and re.search(r"[A-Z]", re.sub(r"\{\w+\}|[KMG]B|/\w+", "", line)):
+        return "pochi writes in lowercase"
+    if line in pool:
+        return "a copy of a saved line"
+    return None
+
+
+def clean(text: str) -> str:
+    """The model's first line, without quotes or 'Message:' labels."""
+    for line in (text or "").splitlines():
+        line = line.strip().strip("\"'`“”").strip()
+        line = re.sub(r"^(?:[-*•]|\d+[.)])\s*", "", line)
+        line = re.sub(r"^(?:message|reply|answer)\s*:\s*", "", line, flags=re.I).strip("\"'`“”").strip()
+        if line:
+            return line
+    return ""
+
+
+@dataclass
+class Stats:
+    written: int = 0
+    rejected: int = 0
+    used: int = 0
+    seconds: float = 0.0
+
+    def summary(self) -> str:
+        tries = self.written + self.rejected
+        if not tries:
+            return "no lines yet"
+        return (f"{self.written} written · {round(100 * self.rejected / tries)}% rejected · "
+                f"avg {self.seconds / tries:.1f} s · {self.used} used")
+
+
+class AiLines:
+    def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic):
+        self.engine, self.personas, self.clock = engine, tuple(personas), clock
+        self.keys = tuple(keys) if keys else tuple(
+            k for k, v in vars(M.PERSONAS["pochi"]).items() if k.isupper() and isinstance(v, tuple) and k not in SKIP)
+        self.ready: dict[tuple[str, str], collections.deque] = collections.defaultdict(collections.deque)
+        self.stats = Stats()
+        self.enabled = False
+        self._next = 0
+
+    def take(self, persona: str, key: str) -> str | None:
+        if not self.enabled or persona not in self.personas or key not in self.keys:
+            return None
+        q = self.ready.get((persona, key))
+        if not q:
+            return None
+        self.stats.used += 1
+        return q.popleft()
+
+    def clear(self) -> None:
+        self.ready.clear()
+
+    def _wanted(self) -> tuple[str, str] | None:
+        slots = [(p, k) for p in self.personas for k in self.keys]
+        for i in range(len(slots)):
+            slot = slots[(self._next + i) % len(slots)]
+            if len(self.ready[slot]) < AHEAD:
+                self._next = (self._next + i + 1) % len(slots)
+                return slot
+        return None
+
+    async def fill_once(self) -> bool:
+        """Write one line for whichever message needs one most. False when every message has enough."""
+        slot = self._wanted()
+        if slot is None:
+            return False
+        persona, key = slot
+        pool = _pool(persona, key)
+        plain = _pool("normal", key)[0]
+        examples = random.sample(pool, min(4, len(pool)))
+        keep = sorted(_fields(pool[0])) + sorted(must_keep(pool))
+        prompt = (f"What the message means: {plain}\n"
+                  "How you said it before:\n" + "\n".join(f"- {e}" for e in examples) + "\n\n"
+                  "Write ONE new message with the same meaning, in the same style, different from the examples, "
+                  f"at most {max(len(l) for l in pool)} characters."
+                  + (f" Keep these exactly as written: {', '.join(keep)}." if keep else "")
+                  + " Reply with the message only.")
+        t0 = self.clock()
+        out = clean(await self.engine.generate(prompt, system=f"{BOT} {PROFILES[persona]}", max_tokens=60))
+        self.stats.seconds += self.clock() - t0
+        why = check_line(out, persona, key)
+        if why is None:
+            self.ready[slot].append(out)
+            self.stats.written += 1
+        else:
+            self.stats.rejected += 1
+            log.debug("AI line for %s/%s rejected (%s): %r", persona, key, why, out)
+        return True
+
+    async def loop(self, stop: asyncio.Event, busy=lambda: False) -> None:
+        """While on: keep a couple of fresh lines ready per message, only when the Pi isn't squishing."""
+        while not stop.is_set():
+            wait = 5.0
+            if self.enabled and not busy():
+                try:
+                    wait = 0.5 if await self.fill_once() else 30.0
+                except Exception as e:   # engine stopped, model unloaded mid-call...
+                    log.info("AI couldn't write a line (%s); trying again in a minute", e)
+                    wait = 60.0
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(stop.wait(), wait)
+
+
+async def chat_reply(engine, persona: str, text: str, timeout: float = 25) -> str | None:
+    """A short in-character answer to someone chatting instead of sending a link (None = use the usual nudge)."""
+    system = (f"{BOT} {PROFILES.get(persona, PROFILES['normal'])} Answer your friend in one or two short "
+              "sentences, under 200 characters, friendly and PG-13. Don't promise things you can't do. "
+              "If it fits, remind them to send you a link.")
+    try:
+        out = await asyncio.wait_for(engine.generate(f"Your friend says: {text[:300]}", system=system,
+                                                     max_tokens=80, temperature=0.8, timeout=timeout), timeout)
+    except Exception:
+        return None
+    reply = " ".join((out or "").split()).strip("\"'`“”").strip()
+    if not reply or len(reply) > 300 or any(b in reply.lower() for b in BANNED):
+        return None
+    return reply
