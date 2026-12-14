@@ -21,10 +21,10 @@ class Cleaner:
     def __init__(self, db, api, after_s: float, clock=time.time):
         self.db, self.api, self.after_s, self.clock = db, api, after_s, clock
 
-    async def later(self, chat_id: int, *message_ids: int) -> None:
+    async def later(self, chat_id: int, *message_ids: int, after: float | None = None) -> None:
         ids = [m for m in message_ids if m]
         if ids:
-            await self.db.cleanup_add(chat_id, ids, self.clock() + self.after_s)
+            await self.db.cleanup_add(chat_id, ids, self.clock() + (after or self.after_s))
 
     async def bump(self, chat_id: int, message_id: int) -> None:
         """Someone tapped a button on it: give them the full time again."""
@@ -54,6 +54,7 @@ class Tidy:
     user_message_id: int | None
     tidy: bool
     keep: bool = False
+    after: float | None = None   # a different time than usual (chatting with the AI: 5 minutes)
     sent: list[int] = field(default_factory=list)
 
 
@@ -77,11 +78,13 @@ def keep() -> None:
         t.keep = True
 
 
-def tidy() -> None:
+def tidy(after: float | None = None) -> None:
     """Tidy this one even though it isn't a command (a 'send me a link' nudge, a file the boss sent)."""
     t = _current.get()
     if t is not None:
         t.tidy = True
+        if after:
+            t.after = after
 
 
 def note_sent(method: str, chat_id: int | None, message_id: int | None) -> None:
@@ -95,6 +98,6 @@ async def finish(cleaner: Cleaner | None, t: Tidy) -> None:
     if cleaner is None or t.keep or not t.tidy:
         return
     try:
-        await cleaner.later(t.chat_id, *([t.user_message_id] if t.user_message_id else []), *t.sent)
+        await cleaner.later(t.chat_id, *([t.user_message_id] if t.user_message_id else []), *t.sent, after=t.after)
     except Exception:
         log.exception("could not schedule cleanup")

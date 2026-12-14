@@ -110,8 +110,8 @@ def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bo
 AI_MARK = {"on": ON, "downloading": "⏳"}
 
 
-def boss_view(budget: int, used: int, daily: bool = False, ai: str = "off",
-              ai_summary: str = "") -> tuple[str, list[list[tuple[str, str]]]]:
+def boss_view(budget: int, used: int, daily: bool = False, ai: str = "off", ai_summary: str = "",
+              ai_model: str = "") -> tuple[str, list[list[tuple[str, str]]]]:
     """The boss's page (plain words, no persona)."""
     text = (f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕.\n\n"
             "🎲 Daily personality: everyone gets the same one each day (Pochi, Pochi-Bot or Alien Pochi). "
@@ -119,5 +119,6 @@ def boss_view(budget: int, used: int, daily: bool = False, ai: str = "off",
             + (f"\n\n{ai_summary}" if ai_summary else ""))
     return text, [[("➖ 5", "igb:-5"), (f"📸 {budget}/day", "noop"), ("➕ 5", "igb:+5")],
                   [(f"🎲 Daily personality  {ON if daily else OFF}", "daily:toggle")],
-                  [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")],
+                  [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")]
+                  + ([(f"🔄 Model: {ai_model}", "ai:model")] if ai_model else []),
                   [("‹ Back", "boss:back")]]

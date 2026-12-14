@@ -213,6 +213,8 @@ async def test_boss_page_shows_the_ai_row():
     text, rows = boss_view(40, 3, ai="on", ai_summary="12 written · 8% rejected")
     assert ("🧠 AI (experimental)  🟢", "ai:toggle") in [b for row in rows for b in row]
     assert "12 written" in text
+    _, rows = boss_view(40, 3, ai="on", ai_model="qwen2.5:1.5b")
+    assert ("🔄 Model: qwen2.5:1.5b", "ai:model") in [b for row in rows for b in row]
     _, rows = boss_view(40, 3, ai="downloading")
     assert ("🧠 AI (experimental)  ⏳", "ai:toggle") in [b for row in rows for b in row]
 
@@ -261,3 +263,70 @@ async def test_chat_shows_her_voice():
     system, _ = eng.prompts[0]
     from vid_down.text import alien
     assert alien.SENDING[0] in system and "send a link" not in system.lower()   # her own lines show her voice
+
+
+# --- the AI dashboard and the model button ----------------------------------------------------------
+
+class Measured(Ollama):
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.model, self.deleted, self.ram_bytes = "gemma3:1b", [], 1_100_000_000
+
+    async def ram(self):
+        return self.ram_bytes
+
+    async def delete(self, name):
+        self.deleted.append(name)
+
+
+async def test_dashboard_shows_model_ram_uptime_and_speed(db):
+    from vid_down.ai.switch import AiSwitch
+    now = [1000.0]
+    eng = Measured()
+    sw = AiSwitch(db, eng, AiLines(eng), clock=lambda: now[0], free_ram=lambda: 3_400_000_000)
+    await sw.turn_on()
+    sw.lines.stats.written, sw.lines.stats.rejected, sw.lines.stats.seconds = 9, 1, 23.0
+    sw.chat_stats.record(6.0, ok=True)
+    sw.chat_stats.record(4.0, ok=False)
+    now[0] += 2 * 3600 + 13 * 60
+    text = await sw.dashboard()
+    for bit in ("gemma3:1b", "1.1 GB", "3.4 GB free", "2h 13m", "9 written", "10% rejected", "2.3 s",
+                "1 reply", "5.0 s", "1 fell back"):
+        assert bit in text, bit
+    assert all(len(line) <= 40 for line in text.splitlines())          # fits a phone
+    eng.ram_bytes = 0
+    assert "asleep" in await sw.dashboard()                             # unloaded after idle minutes
+
+
+async def test_model_button_cycles_and_cleans_up(db):
+    from vid_down.ai.switch import MODELS, AiSwitch
+    eng = Measured()
+    sw = AiSwitch(db, eng, AiLines(eng))
+    await sw.turn_on()
+    sw.lines.stats.written = 5
+    assert await sw.next_model() == MODELS[1] == eng.model
+    assert eng.deleted == ["gemma3:1b"] and sw.on                      # old one removed, still on
+    assert sw.lines.stats.written == 0                                  # fresh numbers for a fair comparison
+    sw2 = AiSwitch(db, Measured(), AiLines(Engine()))
+    await sw2.restore()
+    assert sw2.engine.model == MODELS[1]                                # remembered across restarts
+    assert MODELS[0] == "gemma3:1b" and "qwen2.5:3b" in MODELS
+
+
+async def test_chat_through_the_switch_is_measured(db):
+    from vid_down.ai.switch import AiSwitch
+    eng = Measured()
+    eng.replies = ["heyy~"]
+    sw = AiSwitch(db, eng, AiLines(eng))
+    await sw.turn_on()
+    assert await sw.chat("pochi", "hi", 5) == "heyy~"
+    assert await sw.chat("pochi", "hi", 5) is None                     # empty answer → normal nudge
+    assert sw.chat_stats.replies == 1 and sw.chat_stats.fallbacks == 1
+
+
+def test_free_ram_reads_the_pi():
+    from vid_down.ai.switch import free_ram
+    import pathlib, tempfile
+    p = pathlib.Path(tempfile.mkdtemp()) / "meminfo"
+    p.write_text("MemTotal:       8000000 kB\nMemAvailable:   3400000 kB\n")
+    assert free_ram(p) == 3_481_600_000

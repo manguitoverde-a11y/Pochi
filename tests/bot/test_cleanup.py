@@ -135,3 +135,20 @@ async def test_failed_downloads_are_tidied_with_their_link(db):
     clock.now += 61
     await c.sweep()
     assert sorted(api.deleted) == [(5, 10), (5, 11), (5, 20), (5, 501)]
+
+
+@pytest.mark.anyio
+async def test_chat_messages_stay_longer(db):
+    """Chatting with the AI: those messages stay 5 minutes instead of 1."""
+    clock, api = Clock(), Api()
+    c = Cleaner(db, api, 60, clock)
+    with tidying(5, 10, tidy=False) as t:
+        note_sent("SendMessage", 5, 11)
+        tidy(after=300)
+    await finish(c, t)
+    clock.now += 61
+    await c.sweep()
+    assert api.deleted == []
+    clock.now += 240
+    await c.sweep()
+    assert sorted(api.deleted) == [(5, 10), (5, 11)]

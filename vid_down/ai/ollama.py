@@ -19,15 +19,15 @@ class Ollama:
     def __init__(self, url: str = URL, model: str = MODEL):
         self.url, self.model = url.rstrip("/"), model
 
-    def _call(self, path: str, body: dict | None, timeout: float) -> dict:
+    def _call(self, path: str, body: dict | None, timeout: float, method: str | None = None) -> dict:
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path, data=data, headers={"Content-Type": "application/json"},
-                                     method="POST" if body is not None else "GET")
+                                     method=method or ("POST" if body is not None else "GET"))
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode() or "{}")
 
-    async def _req(self, path: str, body: dict | None = None, timeout: float = 30) -> dict:
-        return await asyncio.to_thread(self._call, path, body, timeout)
+    async def _req(self, path: str, body: dict | None = None, timeout: float = 30, method: str | None = None) -> dict:
+        return await asyncio.to_thread(self._call, path, body, timeout, method)
 
     async def available(self) -> bool:
         try:
@@ -50,6 +50,16 @@ class Ollama:
         body = {"model": self.model, "prompt": prompt, "system": system, "stream": False, "keep_alive": KEEP_ALIVE,
                 "options": {"num_thread": THREADS, "num_predict": max_tokens, "temperature": temperature}}
         return (await self._req("/api/generate", body, timeout=timeout)).get("response", "")
+
+    async def ram(self) -> int:
+        """Bytes of RAM the model is using right now (0 = not loaded)."""
+        running = await self._req("/api/ps", timeout=5)
+        return sum(m.get("size", 0) for m in running.get("models", [])
+                   if m.get("name") in (self.model, f"{self.model}:latest"))
+
+    async def delete(self, name: str) -> None:
+        """Remove a model from the SD card."""
+        await self._req("/api/delete", {"model": name}, timeout=60, method="DELETE")
 
     async def unload(self) -> None:
         """Free the model's RAM right away."""
