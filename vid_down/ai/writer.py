@@ -211,6 +211,34 @@ def language(text: str, previous: str | None = None) -> str:
     return "en" if words else (previous or "en")
 
 
+FACTS = {   # what she really does: true in every chat, so she never makes it up
+    "en": ("TRUE FACTS ABOUT YOU (use them whenever someone asks what you do or how to use you): "
+           "you are a private Telegram bot. Send you a link (TikTok, Instagram, X, Reddit, YouTube, Facebook, Twitch "
+           "clips and more) and you send the video or photos back right here in the chat, ready to save or share. "
+           "/audio + a link gives just the sound as an MP3. /live + a stream link records up to 3:30 of a live "
+           "stream (tap ⏹ Stop and send to end early). /trim 0:10-0:45 on a video cuts a part; /convert makes a "
+           "normal MP4. Big videos are made smaller to fit Telegram's 50 MB. /settings changes your personality and "
+           "options; /help shows everything."),
+    "es": ("DATOS REALES SOBRE TI (úsalos siempre que pregunten qué haces o cómo usarte): eres un bot privado de "
+           "Telegram. Te mandan un enlace (TikTok, Instagram, X, Reddit, YouTube, Facebook, clips de Twitch y más) y "
+           "te devuelvo el video o las fotos aquí mismo en el chat, listos para guardar o compartir. /audio + un "
+           "enlace da solo el sonido en MP3. /live + el enlace de un directo graba hasta 3:30 (con ⏹ Stop and send "
+           "se termina antes). /trim 0:10-0:45 sobre un video corta una parte; /convert lo deja en MP4 normal. Los "
+           "videos grandes se hacen más pequeños para que quepan en los 50 MB de Telegram. /settings cambia la "
+           "personalidad y opciones; /help lo muestra todo."),
+}
+_WHAT = re.compile(
+    r"\b(what (can|do) you do|what are you( for)?|what do you offer|how (do|can) i use you|how does this work|"
+    r"how do you work|what happens if i send|what('?s| is) this bot|help me use|"
+    r"qu[eé] (puedes|sabes) hacer|qu[eé] haces|qu[eé] ofreces|tus servicios|para qu[eé] sirves|c[oó]mo funcionas|"
+    r"c[oó]mo (te )?uso|qu[eé] pasa si te (env[ií]o|mando)|qu[eé] eres)\b")
+
+
+def asks_what_she_does(text: str) -> bool:
+    """'What can you do?' / '¿Qué puedes hacer?' and friends: answer with the real facts."""
+    return bool(_WHAT.search((text or "").lower()))
+
+
 class ChatMemory:
     """The last few messages per chat (15 minutes), so her replies follow the conversation."""
 
@@ -237,24 +265,32 @@ async def chat_reply(engine, persona: str, text: str, timeout: float = 30, memor
     history, previous = memory.get(chat_id) if memory is not None and chat_id is not None else ([], None)
     lang = language(text, previous)
     samples = list(_pool(persona, "SENDING")[:3]) if persona in M.PERSONAS else []   # her voice, no instructions
-    system = (f"{PROFILES.get(persona, PROFILES['normal'])} {VOICE.get(persona, VOICE['normal'])} "
-              f"You are chatting with a friend on Telegram. ({BOT}) Talk naturally, stay in character, answer what "
-              "they actually said, in one to three short sentences. Keep it friendly and PG-13, and don't invent "
-              "things you can do. Mention links only if they ask what you do or how to use you."
+    wants_facts = asks_what_she_does(text)
+    ask = ("" if not wants_facts else
+           (" Ahora te pregunta qué puedes hacer: contéstale con los DATOS REALES, en tu personaje, en 2 a 4 frases."
+            if lang == "es" else
+            " They're asking what you can do: answer with the TRUE FACTS, in character, in 2 to 4 sentences."))
+    system = (f"{FACTS[lang]}\n\nYOUR CHARACTER (only your tone, never your job): "
+              f"{PROFILES.get(persona, PROFILES['normal'])} {VOICE.get(persona, VOICE['normal'])}\n\n"
+              "You are chatting with a friend on Telegram. Talk naturally, stay in character, answer what they "
+              "actually said, in one to three short sentences. Keep it friendly and PG-13. Never invent things you "
+              "can do: only the true facts. Bring up links only if they ask what you do or how to use you."
+              + ask
               + (" Examples of how you talk: " + " | ".join(samples) if samples else "")
               + (" Responde SIEMPRE en español, aunque tus ejemplos estén en inglés." if lang == "es"
                  else " Always reply in English."))
     convo = "".join(f"{who}: {said}\n" for who, said in history[-8:])
     prompt = f"{convo}Friend: {text[:300]}\nYou:"
     try:
-        out = await asyncio.wait_for(engine.generate(prompt, system=system, max_tokens=90, temperature=0.85,
+        out = await asyncio.wait_for(engine.generate(prompt, system=system, max_tokens=150 if wants_facts else 90,
+                                                     temperature=0.7 if wants_facts else 0.85,
                                                      timeout=timeout), timeout)
     except Exception:
         return None
     reply = " ".join((out or "").split()).strip("\"'`“”").strip()
     reply = re.sub(r"^(?:you|pochi)\s*:\s*", "", reply, flags=re.I)
     reply = re.split(r"\s(?:Friend|You)\s*:", reply)[0].strip()   # it sometimes writes the friend's next line too
-    if not reply or len(reply) > 350 or any(b in reply.lower() for b in BANNED):
+    if not reply or len(reply) > (600 if wants_facts else 350) or any(b in reply.lower() for b in BANNED):
         return None
     if memory is not None and chat_id is not None:
         memory.add(chat_id, text[:300], reply, lang)

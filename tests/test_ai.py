@@ -330,3 +330,34 @@ def test_free_ram_reads_the_pi():
     p = pathlib.Path(tempfile.mkdtemp()) / "meminfo"
     p.write_text("MemTotal:       8000000 kB\nMemAvailable:   3400000 kB\n")
     assert free_ram(p) == 3_481_600_000
+
+
+# --- knowing what she does --------------------------------------------------------------------------
+
+def test_what_can_you_do_questions_are_spotted():
+    from vid_down.ai.writer import asks_what_she_does
+    for q in ("Dime que puedes hacer?", "Me refiero sobre tus servicios, que ofreces?", "Que pasa si te envio un link?",
+              "como funcionas?", "what can you do?", "how do I use you", "what are you for?", "que haces?"):
+        assert asks_what_she_does(q), q
+    for q in ("hola!", "how are you", "jaja que risa", "i love cats"):
+        assert not asks_what_she_does(q), q
+
+
+async def test_her_facts_are_in_every_chat_in_the_chat_language():
+    eng = Engine("¡Hola, Humano!")
+    await chat_reply(eng, "alien", "Hola! Que haces?")
+    system, _ = eng.prompts[0]
+    assert "/audio" in system and "/live" in system and "/trim" in system
+    assert "enlace" in system.lower() or "link" in system.lower()
+    assert "te devuelvo" in system.lower()                       # Spanish facts for a Spanish chat
+    assert system.index("/audio") < system.lower().index("alien")  # facts first, the character is the tone
+
+
+async def test_what_can_you_do_gets_answered_with_the_facts():
+    reply_text = ("¡Claro, Humano! Mándame un enlace de TikTok, Instagram o YouTube y te devuelvo el video. "
+                  "También: /audio para el sonido, /live para grabar directos y /trim para cortar.")
+    eng = Engine(reply_text)
+    reply = await chat_reply(eng, "alien", "Dime que puedes hacer?")
+    system, _ = eng.prompts[0]
+    assert "pregunta qué puedes hacer" in system.lower() or "asking what you can do" in system.lower()
+    assert reply == reply_text                                   # longer answers fit for these
