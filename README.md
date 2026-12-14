@@ -38,7 +38,7 @@ Every platform has its own emoji and layout, kept in one easy-to-edit list. Site
 - **`/live`**: record up to 3:30 of a live stream (Twitch, YouTube, TikTok and more) and get it as a video. Lives record in their own lane, so other links don't have to wait.
 - **`/trim 0:10-0:45`**: cut the part you want, fast or frame-perfect
 - **`/convert`**: turn any video into a normal MP4 that plays everywhere
-- **📢 Share button**: post anything you got straight to your Telegram channel with one tap
+- **📢 Share button**: post anything you got straight to your Telegram channel with one tap (it tidies itself away after 30 seconds)
 
 ## 📏 Smart about big videos
 
@@ -52,6 +52,8 @@ grabbing it rn hehe ✨
 Pochi's status at the top of the chat changes with what she's doing: *typing…* while she checks a link, *recording video…* while downloading, *recording a video message…* during lives, *recording voice…* for `/audio`, and *choosing a sticker…* while she squishes a big video.
 
 Every video is quietly re-packed to play smoothly on phones and in WhatsApp. Mono or one-sided audio gets fixed so it comes out of both ears, while real stereo is kept as it is.
+
+🚀 **Big files** (one switch for the boss): Pochi runs her own little Telegram server on the Pi and sends up to **1.5 GB**. Short videos are still squeezed to about 40 MB so they play inside WhatsApp chats; long ones go as they are, and a 📱 *WhatsApp?* button explains how to share them there. Switching it on or off always asks first.
 
 ## 🎀 Two voices
 
@@ -87,11 +89,12 @@ Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each 
 
 ## 👑 For the boss
 
-- **🧠 Experimental AI**: one switch in Boss settings lets a small local model (no cloud) write Pochi's lines fresh in every personality and chat back when friends say hi. Every line is checked against the same rules as the hand-written ones, and switching it off frees its memory at once
-- **Plug and play**: one command installs Pochi on a fresh Pi (packages, service, logs, everything) and asks just two questions. Running it again repairs and updates her, and she keeps her own settings clean
+- **🧠 Experimental AI**: one switch in Boss settings lets a small local model (no cloud) write fresh Pochi lines and chat back when friends say hi, in English or Spanish, in Pochi's voice or the Concierge's. Every line is checked against the same rules as the hand-written ones, chats always come first, and `pochi-logs` shows its speed and CPU with running averages. Switching it off frees its memory at once
+- **🚀 Big files**: up to 1.5 GB through Pochi's own Telegram server, switched on and off from Boss settings (details above)
+- **Plug and play**: one command installs Pochi on a fresh Pi (packages, service, logs, everything) and asks just two questions, showing each step as it goes. Running it again repairs and updates her, and she keeps her own settings clean
 - **Backups**: every Sunday Pochi sends the boss a copy of her data (`/backup` any time). Sending it back restores everything with one tap, and the replaced data is kept as a safety copy
 - **Fresh tools every night**: yt-dlp, gallery-dl and streamlink update themselves at 4:30 am, without a restart
-- **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back
+- **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back. If a download is running she finishes it first, tells anyone waiting in line, and picks their links back up after the restart
 - **Easy invites**: add friends by sharing their contact, and Pochi greets them
 - **Cookies**: refresh site logins by sending the file
 - **Instagram on a leash**: pacing, a daily budget (adjustable from `/settings`) and automatic cool-downs keep the account safe. When Instagram needs a rest, links wait in line with a clock time (*"should arrive around 19:42"*) that stays up to date, while every other link keeps flowing.
@@ -114,7 +117,7 @@ Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each 
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
-- **Tests:** 618 automated tests, run on GitHub for every change (Python 3.11 and 3.13)
+- **Tests:** 802 automated tests, run on GitHub for every change (Python 3.11 and 3.13)
 
 ## 💕 Made by
 
