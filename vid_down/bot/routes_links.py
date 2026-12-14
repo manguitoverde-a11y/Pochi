@@ -1,6 +1,8 @@
 """/live <link> records a stream; any other message with links → one job per link."""
 from __future__ import annotations
 
+import asyncio
+
 import time
 
 from aiogram import F, Router
@@ -64,8 +66,16 @@ async def links(message: Message, app: AppState) -> None:
         tidy()
         reply = None
         if not cmd and text and app.ai is not None and app.ai.on:   # 🧠 chat back in character
-            await app.api.send_chat_action(message.chat.id, "typing")
-            reply = await chat_reply(app.ai.engine, M.persona_var.get(), text)
+            async def keep_typing():   # "typing…" fades after 5 s: keep it on while she thinks
+                while True:
+                    await app.api.send_chat_action(message.chat.id, "typing")
+                    await asyncio.sleep(4)
+            typing = asyncio.create_task(keep_typing())
+            try:
+                reply = await chat_reply(app.ai.engine, M.persona_var.get(), text, memory=app.ai.memory,
+                                         chat_id=message.chat.id)
+            finally:
+                typing.cancel()
         await message.reply(reply or (M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK))
         return
     await enqueue_links(message, app, urls)

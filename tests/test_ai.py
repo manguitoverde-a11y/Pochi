@@ -215,3 +215,49 @@ async def test_boss_page_shows_the_ai_row():
     assert "12 written" in text
     _, rows = boss_view(40, 3, ai="downloading")
     assert ("🧠 AI (experimental)  ⏳", "ai:toggle") in [b for row in rows for b in row]
+
+
+# --- chatting, deeper -----------------------------------------------------------------------------
+
+def test_spanish_is_noticed():
+    from vid_down.ai.writer import language
+    assert language("Oyes, hablas en espanol?") == "es"
+    assert language("hola pochi, ¿cómo estás?") == "es"
+    assert language("Speak to me in Spanish") == "es"          # asked for it
+    assert language("hi pochi how are you") == "en"
+    assert language("ok", previous="es") == "es"               # stays Spanish in that chat
+    assert language("Speak to me in English", previous="es") == "en"
+
+
+async def test_spanish_chat_is_asked_for_in_spanish():
+    eng = Engine("¡hola! claro que sí, hablo español uwu 💕")
+    reply = await chat_reply(eng, "pochi", "Oyes, hablas en espanol?")
+    assert reply.startswith("¡hola!")
+    system, _ = eng.prompts[0]
+    assert "español" in system.lower()
+
+
+async def test_chat_remembers_the_conversation():
+    from vid_down.ai.writer import ChatMemory
+    mem = ChatMemory()
+    eng = Engine("heyy! i'm pochi~", "u said ur name is ana, silly 💕")
+    await chat_reply(eng, "pochi", "hi i'm ana", memory=mem, chat_id=5)
+    await chat_reply(eng, "pochi", "what's my name?", memory=mem, chat_id=5)
+    _, prompt = eng.prompts[1]
+    assert "hi i'm ana" in prompt and "heyy! i'm pochi~" in prompt and "what's my name?" in prompt
+    await chat_reply(Engine("hi"), "pochi", "who am i?", memory=mem, chat_id=6)   # other chats don't share it
+
+
+async def test_chat_doesnt_push_links_every_time():
+    eng = Engine("hehe i'm good~")
+    await chat_reply(eng, "pochi", "how are u")
+    system, _ = eng.prompts[0]
+    assert "only" in system.lower() and "link" in system.lower()   # links only when they ask what she does
+
+
+async def test_chat_shows_her_voice():
+    eng = Engine("Greetings, Earthling.")
+    await chat_reply(eng, "alien", "hello")
+    system, _ = eng.prompts[0]
+    from vid_down.text import alien
+    assert alien.SENDING[0] in system and "send a link" not in system.lower()   # her own lines show her voice

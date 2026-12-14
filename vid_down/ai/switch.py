@@ -8,6 +8,7 @@ import contextlib
 import logging
 
 from ..text import messages as M
+from .writer import ChatMemory
 
 log = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ class AiSwitch:
     def __init__(self, db, engine, lines, notify=None):
         self.db, self.engine, self.lines, self.notify = db, engine, lines, notify
         self.state = "off"
+        self.memory = ChatMemory()   # the last few messages per chat, for chatting back
         self._pull: asyncio.Task | None = None
 
     @property
@@ -73,6 +75,7 @@ class AiSwitch:
         self.state = "off"
         self.lines.enabled = False
         self.lines.clear()
+        self.memory = ChatMemory()
         M.ai = None
         if self._pull is not None:
             self._pull.cancel()

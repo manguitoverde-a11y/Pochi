@@ -182,17 +182,80 @@ class AiLines:
                 await asyncio.wait_for(stop.wait(), wait)
 
 
-async def chat_reply(engine, persona: str, text: str, timeout: float = 25) -> str | None:
+VOICE = {   # who each character is when chatting (the saved lines show how she talks)
+    "pochi": ("Pochi is sweet, playful and a little bratty, loves cute things, memes and gossip, teases her friends "
+              "affectionately and gets dramatic over small stuff."),
+    "robot": ("Pochi-Bot is a deadpan machine with dry humor: it reports feelings as system status, finds humans "
+              "illogical but likes them anyway."),
+    "alien": ("Alien Pochi is a smug alien anthropologist studying Earth through its videos: curious, formal, "
+              "baffled by human habits, secretly fond of the humans."),
+    "normal": "Pochi is friendly, relaxed and to the point.",
+}
+_ES_WORDS = {"hola", "que", "qué", "como", "cómo", "estas", "estás", "hablas", "español", "espanol", "gracias",
+             "eres", "tu", "tú", "por", "para", "pero", "bien", "sí", "mucho", "buenas", "oye", "oyes", "quien",
+             "quién", "donde", "dónde", "porque", "también", "tambien", "jaja", "amiga", "amigo", "pura", "vida"}
+
+
+def language(text: str, previous: str | None = None) -> str:
+    """'es' or 'en': what they asked for, else what they wrote in, else what this chat was using."""
+    low = (text or "").lower()
+    if re.search(r"\b(spanish|español|espanol|castellano)\b", low) and not re.search(r"\b(english|inglés|ingles)\b", low):
+        return "es"
+    if re.search(r"\b(english|inglés|ingles)\b", low):
+        return "en"
+    words = set(re.findall(r"[a-záéíóúñü]+", low))
+    if re.search(r"[ñ¿¡]", low) or len(words & _ES_WORDS) >= 1 and len(words) <= 3 or len(words & _ES_WORDS) >= 2:
+        return "es"
+    if previous and len(words) <= 2:
+        return previous
+    return "en" if words else (previous or "en")
+
+
+class ChatMemory:
+    """The last few messages per chat (15 minutes), so her replies follow the conversation."""
+
+    def __init__(self, turns: int = 6, ttl: float = 900, clock=time.monotonic):
+        self.turns, self.ttl, self.clock = turns, ttl, clock
+        self._chats: dict[int, tuple[float, collections.deque, str]] = {}
+
+    def get(self, chat_id: int) -> tuple[list[tuple[str, str]], str | None]:
+        entry = self._chats.get(chat_id)
+        if not entry or self.clock() - entry[0] > self.ttl:
+            return [], None
+        return list(entry[1]), entry[2]
+
+    def add(self, chat_id: int, said: str, replied: str, lang: str) -> None:
+        history, _ = self.get(chat_id)
+        q = collections.deque(history, maxlen=self.turns * 2)
+        q.extend([("Friend", said), ("You", replied)])
+        self._chats[chat_id] = (self.clock(), q, lang)
+
+
+async def chat_reply(engine, persona: str, text: str, timeout: float = 30, memory: ChatMemory | None = None,
+                     chat_id: int | None = None) -> str | None:
     """A short in-character answer to someone chatting instead of sending a link (None = use the usual nudge)."""
-    system = (f"{BOT} {PROFILES.get(persona, PROFILES['normal'])} Answer your friend in one or two short "
-              "sentences, under 200 characters, friendly and PG-13. Don't promise things you can't do. "
-              "If it fits, remind them to send you a link.")
+    history, previous = memory.get(chat_id) if memory is not None and chat_id is not None else ([], None)
+    lang = language(text, previous)
+    samples = list(_pool(persona, "SENDING")[:3]) if persona in M.PERSONAS else []   # her voice, no instructions
+    system = (f"{PROFILES.get(persona, PROFILES['normal'])} {VOICE.get(persona, VOICE['normal'])} "
+              f"You are chatting with a friend on Telegram. ({BOT}) Talk naturally, stay in character, answer what "
+              "they actually said, in one to three short sentences. Keep it friendly and PG-13, and don't invent "
+              "things you can do. Mention links only if they ask what you do or how to use you."
+              + (" Examples of how you talk: " + " | ".join(samples) if samples else "")
+              + (" Responde SIEMPRE en español, aunque tus ejemplos estén en inglés." if lang == "es"
+                 else " Always reply in English."))
+    convo = "".join(f"{who}: {said}\n" for who, said in history[-8:])
+    prompt = f"{convo}Friend: {text[:300]}\nYou:"
     try:
-        out = await asyncio.wait_for(engine.generate(f"Your friend says: {text[:300]}", system=system,
-                                                     max_tokens=80, temperature=0.8, timeout=timeout), timeout)
+        out = await asyncio.wait_for(engine.generate(prompt, system=system, max_tokens=90, temperature=0.85,
+                                                     timeout=timeout), timeout)
     except Exception:
         return None
     reply = " ".join((out or "").split()).strip("\"'`“”").strip()
-    if not reply or len(reply) > 300 or any(b in reply.lower() for b in BANNED):
+    reply = re.sub(r"^(?:you|pochi)\s*:\s*", "", reply, flags=re.I)
+    reply = re.split(r"\s(?:Friend|You)\s*:", reply)[0].strip()   # it sometimes writes the friend's next line too
+    if not reply or len(reply) > 350 or any(b in reply.lower() for b in BANNED):
         return None
+    if memory is not None and chat_id is not None:
+        memory.add(chat_id, text[:300], reply, lang)
     return reply
