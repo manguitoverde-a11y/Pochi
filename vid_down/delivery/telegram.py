@@ -32,6 +32,25 @@ class SentFile:
     kind: str        # video | photo | animation | audio | document
     file_id: str
     message_id: int | None = None   # where it landed (for the Share button); not stored in the cache
+    size: int | None = None         # bytes, as Telegram reports it (for the 📱 WhatsApp? button)
+
+
+SLOW_UPLOAD_BPS = 150_000   # ~1.2 Mbps: a slow home upload, so big files never time out halfway
+
+
+def send_timeout(settings, nbytes: int) -> float:
+    """How long an upload may take: the usual limit, more for big files (🚀)."""
+    return max(settings.timeout_send_s, 60 + nbytes / SLOW_UPLOAD_BPS)
+
+
+def whatsapp_rows(files: list[SentFile], limit: int) -> list | None:
+    """🚀 One big video (over what WhatsApp plays inline): a button that explains how to share it."""
+    if len(files) != 1 or files[0].kind not in ("video", "document") or not files[0].size:
+        return None
+    if files[0].size <= limit:
+        return None
+    from ..text import messages as M
+    return [[(M.WHATSAPP_BUTTON, "wa:info")]]
 
 
 class TransientSendError(Exception):

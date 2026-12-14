@@ -1,8 +1,10 @@
-"""TelegramApi implemented with aiogram on Telegram's regular cloud Bot API (50 MB up / 20 MB down)."""
+"""TelegramApi implemented with aiogram: Telegram's regular cloud Bot API (50 MB up / 20 MB down), or
+🚀 Pochi's own local server (big files: 1.5 GB both ways; files go to it straight from the disk)."""
 from __future__ import annotations
 
 import logging
 import re
+import shutil
 from pathlib import Path
 
 from aiogram import Bot
@@ -13,7 +15,7 @@ from aiogram.types import (FSInputFile, InlineKeyboardButton, InlineKeyboardMark
 
 from ..core.models import MediaItem
 from .download_errors import map_download_error
-from .telegram import PermanentSendError, SentFile, TransientSendError, spoiler_kwargs
+from .telegram import SLOW_UPLOAD_BPS, PermanentSendError, SentFile, TransientSendError, spoiler_kwargs
 
 log = logging.getLogger(__name__)
 CAPTION_MODE = "HTML"   # captions are built as Telegram HTML (text/captions.py)
@@ -45,15 +47,15 @@ def keyboard(rows) -> InlineKeyboardMarkup | None:
 def sent_from(msg: Message, as_document: bool = False) -> SentFile:
     mid = msg.message_id
     if msg.video:
-        return SentFile("video", msg.video.file_id, mid)
+        return SentFile("video", msg.video.file_id, mid, size=msg.video.file_size)
     if msg.photo:
         return SentFile("photo", msg.photo[-1].file_id, mid)
     if msg.animation:
-        return SentFile("animation", msg.animation.file_id, mid)
+        return SentFile("animation", msg.animation.file_id, mid, size=msg.animation.file_size)
     if msg.audio:
-        return SentFile("audio", msg.audio.file_id, mid)
+        return SentFile("audio", msg.audio.file_id, mid, size=msg.audio.file_size)
     if msg.document:
-        return SentFile("document", msg.document.file_id, mid)
+        return SentFile("document", msg.document.file_id, mid, size=msg.document.file_size)
     raise PermanentSendError("sent message carries no file")
 
 
@@ -66,8 +68,19 @@ def _media(kind: str, ref, caption: str | None, parse_mode: str | None):
 
 
 class AiogramApi:
-    def __init__(self, bot: Bot):
-        self.bot = bot
+    def __init__(self, bot: Bot, local: bool = False):
+        self.bot, self.local = bot, local   # local: 🚀 Pochi's own server (big files)
+
+    def _file(self, path: Path):
+        """What to hand Telegram: the local server reads the file straight from the disk."""
+        return Path(path).resolve().as_uri() if self.local else upload(path)
+
+    def _time(self, *paths: Path) -> dict:
+        """Big uploads get more time than the usual request (the call waits until Telegram has the file)."""
+        if not self.local:
+            return {}
+        total = sum(Path(p).stat().st_size for p in paths if Path(p).exists())
+        return {"request_timeout": int(max(600, 60 + total / SLOW_UPLOAD_BPS))}
 
     async def _with_caption(self, fn, caption: str | None):
         """Call fn(caption, parse_mode); if Telegram can't parse the caption, resend it as plain text."""
@@ -84,10 +97,11 @@ class AiogramApi:
         except TelegramAPIError as e:
             raise translate(e) from None
 
-    async def _send_single(self, chat_id: int, kind: str, ref, caption: str | None) -> Message:
+    async def _send_single(self, chat_id: int, kind: str, ref, caption: str | None, extra: dict | None = None
+                           ) -> Message:
         b = self.bot
 
-        blur = spoiler_kwargs(kind)
+        blur = {**spoiler_kwargs(kind), **(extra or {})}
 
         async def fn(cap, pm):
             if kind == "video":
@@ -97,20 +111,20 @@ class AiogramApi:
             if kind == "animation":
                 return await b.send_animation(chat_id, animation=ref, caption=cap, parse_mode=pm, **blur)
             if kind == "audio":
-                return await b.send_audio(chat_id, audio=ref, caption=cap, parse_mode=pm)
-            return await b.send_document(chat_id, document=ref, caption=cap, parse_mode=pm)
+                return await b.send_audio(chat_id, audio=ref, caption=cap, parse_mode=pm, **(extra or {}))
+            return await b.send_document(chat_id, document=ref, caption=cap, parse_mode=pm, **(extra or {}))
         return await self._with_caption(fn, caption)
 
     async def send_one(self, chat_id: int, item: MediaItem, caption: str | None,
                        as_document: bool = False) -> SentFile:
         kind = "document" if as_document else item.kind
-        msg = await self._send_single(chat_id, kind, upload(item.path), caption)
+        msg = await self._send_single(chat_id, kind, self._file(item.path), caption, self._time(item.path))
         return sent_from(msg)
 
     async def send_group(self, chat_id: int, items: list[MediaItem], caption: str | None) -> list[SentFile]:
         async def fn(cap, pm):
-            media = [_media(it.kind, upload(it.path), cap if i == 0 else None, pm) for i, it in enumerate(items)]
-            return await self.bot.send_media_group(chat_id, media=media)
+            media = [_media(it.kind, self._file(it.path), cap if i == 0 else None, pm) for i, it in enumerate(items)]
+            return await self.bot.send_media_group(chat_id, media=media, **self._time(*(i.path for i in items)))
         msgs = await self._with_caption(fn, caption)
         return [sent_from(m) for m in msgs]
 
@@ -167,6 +181,10 @@ class AiogramApi:
         dest.parent.mkdir(parents=True, exist_ok=True)
         try:
             f = await self.bot.get_file(file_id)
+            here = Path(f.file_path or "")
+            if self.local and here.is_absolute() and here.exists():
+                shutil.move(str(here), str(dest))   # 🚀 the local server already has it on disk: take it
+                return dest
             await self.bot.download_file(f.file_path, destination=dest)
         except TelegramAPIError as e:
             mapped = map_download_error(str(e))

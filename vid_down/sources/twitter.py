@@ -51,7 +51,8 @@ class Twitter(BaseSource):
             outdir.mkdir(parents=True, exist_ok=True)
             limit = ctx.settings.max_fetch_bytes
             cmd = ytdlp.build_command(url, outdir, cookies=cookies, max_bytes=limit,
-                                      fit_bytes=ctx.settings.max_upload_bytes)
+                                      fit_bytes=ctx.settings.squeeze_to_bytes,
+                                      cap_bytes=ctx.settings.max_upload_bytes)
             res = await ctx.runner.run(cmd,
                                        timeout=ctx.settings.timeout_engine_s, stage="download")
             await self._check(ctx, res.stderr)

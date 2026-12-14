@@ -688,3 +688,12 @@ SHORT_SITE: dict[str, str] = {}   # full site names
 STOPPING = "⏹ HALT_ACK: Terminating capture. Transmitting recorded data."
 NO_RECORDING = "NULL_SESSION: No active recording for this user."
 STOPPED_EMPTY = "CAPTURE_EMPTY: Stopped before any data was recorded."
+
+# 🚀 big files
+TOO_BIG_EVEN_BIG = (
+    "MASS_OVERLOAD: Payload exceeds 1.5 GB hard cap. Use /trim to extract a segment.",
+    "CARGO_BREACH: 1.5 GB limit surpassed. Recommend /trim for partial transmission.",
+)
+WHATSAPP_BUTTON = "📱 WhatsApp?"
+WHATSAPP_INFO = ("FORMAT_NOTICE: Too large for inline WhatsApp playback.\n"
+                 "PROCEDURE: WhatsApp → Attach → Document → select video. Recipients download, then play.")

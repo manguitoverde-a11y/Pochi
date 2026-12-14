@@ -646,3 +646,13 @@ SHORT_SITE = {"instagram": "Insta"}
 STOPPING = "⏹ okii stopping~ sending what i got so far 💕"
 NO_RECORDING = "ur not recording anything rn uwu"
 STOPPED_EMPTY = "stopped before i caught anything… sowwy (╥﹏╥)"
+
+# 🚀 big files
+TOO_BIG_EVEN_BIG = (
+    "this one's over 1.5 GB, too big even for me 😭 try /trim to grab just a part~",
+    "waaay over 1.5 GB (｡•́︿•̀｡) send it with /trim and i'll cut the part u want",
+)
+WHATSAPP_BUTTON = "📱 WhatsApp?"
+WHATSAPP_INFO = ("too big to play in the WhatsApp chat uwu\n"
+                 "📎 in WhatsApp tap Attach → Document and pick the video. "
+                 "ur friends download it, then it plays ✨")

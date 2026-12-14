@@ -15,12 +15,17 @@ from .runner import Runner, RunResult
 FORMAT_SORT = "vcodec:h264,res:1080,acodec:m4a"
 
 
-def fit_selector(fit_bytes: int) -> str:
-    """Best quality whose (known or approximate) size fits; otherwise plain best (compressed later)."""
+def fit_selector(fit_bytes: int, cap_bytes: int | None = None) -> str:
+    """Best quality whose (known or approximate) size fits; with big files, then the best under the cap;
+    otherwise plain best (compressed later)."""
     def lim(n: float) -> str:
         n = int(n)
         return f"[filesize<?{n}][filesize_approx<?{n}]"
-    return f"bv*{lim(fit_bytes * 0.85)}+ba{lim(fit_bytes * 0.12)}/b{lim(fit_bytes * 0.97)}/bv*+ba/b"
+
+    def tier(n: int) -> str:
+        return f"bv*{lim(n * 0.85)}+ba{lim(n * 0.12)}/b{lim(n * 0.97)}"
+    tiers = [tier(fit_bytes)] + ([tier(cap_bytes)] if cap_bytes and cap_bytes > fit_bytes else [])
+    return "/".join(tiers) + "/bv*+ba/b"
 
 
 @lru_cache(maxsize=1)
@@ -30,12 +35,13 @@ def impersonation_available() -> bool:
 
 
 def build_command(url: str, outdir: Path, *, cookies: Path | None = None, max_bytes: int | None = None,
-                  fit_bytes: int | None = None, impersonate: str | None = None) -> list[str]:
+                  fit_bytes: int | None = None, impersonate: str | None = None,
+                  cap_bytes: int | None = None) -> list[str]:
     cmd = ["yt-dlp", "--no-playlist", "--no-progress", "--newline", "--no-mtime", "--playlist-end", "10",
            "-S", FORMAT_SORT, "--merge-output-format", "mp4", "--write-info-json",
            "-o", f"{outdir}/%(id).80s.%(ext)s"]
     if fit_bytes:
-        cmd += ["-f", fit_selector(fit_bytes)]
+        cmd += ["-f", fit_selector(fit_bytes, cap_bytes)]
     if max_bytes:
         cmd += ["--max-filesize", str(max_bytes)]  # skip the download when the size is known to be too big
     if cookies is not None:
@@ -55,10 +61,11 @@ def check_skipped_for_size(result: RunResult, max_bytes: int | None) -> None:
 
 async def download(runner: Runner, url: str, outdir: Path, *, cookies: Path | None = None,
                    timeout: float = 600, max_bytes: int | None = None,
-                   fit_bytes: int | None = None, impersonate: str | None = None, on_progress=None) -> EngineOutput:
+                   fit_bytes: int | None = None, impersonate: str | None = None, on_progress=None,
+                   cap_bytes: int | None = None) -> EngineOutput:
     outdir.mkdir(parents=True, exist_ok=True)
     cmd = build_command(url, outdir, cookies=cookies, max_bytes=max_bytes, fit_bytes=fit_bytes,
-                        impersonate=impersonate)
+                        impersonate=impersonate, cap_bytes=cap_bytes)
     if on_progress is None:
         result = await runner.run(cmd, timeout=timeout, stage="download")
     else:

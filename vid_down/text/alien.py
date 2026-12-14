@@ -690,3 +690,13 @@ SHORT_SITE: dict[str, str] = {}   # full site names
 STOPPING = "⏹ As you wish. Beaming down what we recorded so far."
 NO_RECORDING = "You are not recording anything right now, Human."
 STOPPED_EMPTY = "Stopped before we captured anything. Nothing to beam down."
+
+# 🚀 big files
+TOO_BIG_EVEN_BIG = (
+    "Over 1.5 GB. Even my vessel has limits, Human 🛸 Use /trim to take a part.",
+    "That exceeds 1.5 GB 👽 Send it with /trim and I will cut what you need.",
+)
+WHATSAPP_BUTTON = "📱 WhatsApp?"
+WHATSAPP_INFO = ("Too large to play inside your WhatsApp chat, Human.\n"
+                 "In WhatsApp tap Attach → Document and choose the video. "
+                 "Your companions download it, then it plays 👽")

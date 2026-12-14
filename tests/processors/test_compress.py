@@ -180,3 +180,18 @@ async def test_live_recordings_trust_the_recorded_length(tmp_path, db):
         f.truncate(80 * MB)
     await make_telegram_ready(ctx, MediaItem(src, "video"), max_duration=150)
     assert r.kbps[0] >= 1500                                              # planned for 2:30, not 83 minutes
+
+
+@pytest.mark.anyio
+async def test_big_files_send_it_as_is_when_squeezing_fails(tmp_path, db):
+    """🚀 Big files: a short video that won't squeeze to 40 MB still goes out (it's under the cap)."""
+    ctx = make_ctx(tmp_path, db, SubprocessRunner(), big_files=True, max_upload_bytes=50_000_000,
+                   squeeze_to_bytes=20_000, squeeze_under_bytes=50_000_000, squeeze_max_s=60,
+                   compress_min_video_kbps=20_000, timeout_reencode_min_s=120)
+    src = ctx.workdir / "clip.mkv"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=3",
+                    "-c:v", "libx264", "-b:v", "2M", str(src)], check=True)
+    out = await make_telegram_ready(ctx, MediaItem(src, "video"))
+    info = await probe(ctx.runner, out.path, timeout=30)
+    assert out.path.exists() and out.path.suffix == ".mp4" and info.vcodec == "h264"
+    assert out.path.stat().st_size > 20_000

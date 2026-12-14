@@ -55,6 +55,12 @@ async def livestop_button(cb: CallbackQuery, app: AppState) -> None:
     await cb.answer(M.STOPPING if stopped else M.NO_RECORDING)
 
 
+@router.callback_query(F.data == "wa:info")
+async def whatsapp_info(cb: CallbackQuery) -> None:
+    """📱 WhatsApp? under a big video: how to share it there (a pop-up, nothing added to the chat)."""
+    await cb.answer(M.WHATSAPP_INFO, show_alert=True)
+
+
 @router.message()   # must stay last: it answers everything
 async def links(message: Message, app: AppState) -> None:
     text = message.text if message.text is not None else message.caption

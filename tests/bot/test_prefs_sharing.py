@@ -144,3 +144,18 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
 def test_friends_never_see_the_boss_page():
     _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
     assert not any(cb.startswith(("igb:", "boss:", "daily:", "ai:")) for row in rows for _, cb in row)
+
+
+async def test_extra_rows_ride_along_with_the_share_button(db):
+    """🚀 The 📱 WhatsApp? button sits under the Share button on the same video."""
+    api = Api()
+    s = await linked(db, api)
+    wa = [[("📱 WhatsApp?", "wa:info")]]
+    assert await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10], extra_rows=wa) is True
+    (kind, chat, mid, rows), = api.calls
+    assert rows[0][0][1].startswith("share:") and rows[1] == wa[0]
+
+
+async def test_offer_says_when_it_added_nothing(db):
+    s = Sharing(db, Api(), ADMIN)
+    assert await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10], extra_rows=[[("x", "y")]]) is False

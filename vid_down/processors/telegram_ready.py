@@ -10,6 +10,7 @@ from typing import Literal
 from ..core.errors import ToolFailed, TooLarge
 from ..core.models import JobContext, MediaItem
 from ..core.progress import parse_ffmpeg_progress
+from ..text import messages as M
 from .audio import plan_audio
 from .probe import ProbeInfo, probe
 
@@ -61,6 +62,19 @@ async def remux_for_telegram(ctx: JobContext, src: Path, out: Path, info: ProbeI
                             None if vp == "copy" else info.duration)
 
 
+def size_plan(settings, size: int, duration: float | None) -> Literal["send", "squeeze", "too_big"]:
+    """send it, squeeze it to ~40 MB first, or too big.
+    Normal: everything over 50 MB is squeezed. Big files: only what's ≤150 MB and ≤5 min (it still looks
+    good at 40 MB and plays inline in WhatsApp); anything else goes as it is, up to 1.5 GB."""
+    if size <= min(settings.squeeze_to_bytes, settings.max_upload_bytes):
+        return "send"
+    if not settings.big_files:
+        return "squeeze"
+    if size <= settings.squeeze_under_bytes and (duration is None or duration <= settings.squeeze_max_s):
+        return "squeeze"
+    return "send" if size <= settings.max_upload_bytes else "too_big"
+
+
 def check_size(ctx: JobContext, path: Path) -> None:
     size = path.stat().st_size
     if size > ctx.settings.max_upload_bytes:
@@ -68,10 +82,25 @@ def check_size(ctx: JobContext, path: Path) -> None:
 
 
 async def fit(ctx: JobContext, path: Path, info: ProbeInfo) -> MediaItem:
-    """A finished MP4 video: send it, or compress it first if it's over Telegram's limit."""
-    if path.stat().st_size > ctx.settings.max_upload_bytes:
+    """A finished MP4 video: send it, or compress it first (see size_plan)."""
+    size = path.stat().st_size
+    plan = size_plan(ctx.settings, size, info.duration)
+    if plan == "squeeze":
         from .compress import compress_to_fit
-        return await compress_to_fit(ctx, path, info)
+        try:
+            return await compress_to_fit(ctx, path, info)
+        except TooLarge:
+            if not ctx.settings.big_files:
+                raise
+            log.info("Couldn't squeeze %s to 40 MB; big files: sending it as it is", path.name)
+            if path.suffix != ".mp4" or not path.stem.endswith(".tg"):
+                out = path.with_name(path.stem + ".tg.mp4")
+                await remux_for_telegram(ctx, path, out, info)
+                path.unlink(missing_ok=True)
+                path = out
+            return MediaItem(path, "video")
+    if plan == "too_big":
+        raise TooLarge(size, limit_mb=ctx.settings.max_upload_bytes // 1_000_000, message=M.TOO_BIG_EVEN_BIG)
     return MediaItem(path, "video")
 
 
@@ -91,7 +120,7 @@ async def make_telegram_ready(ctx: JobContext, item: MediaItem, max_duration: fl
     if not info.vcodec:
         check_size(ctx, item.path)
         return MediaItem(item.path, "audio" if info.acodec else item.kind)
-    if item.path.stat().st_size > ctx.settings.max_upload_bytes:
+    if size_plan(ctx.settings, item.path.stat().st_size, info.duration) != "send":
         return await fit(ctx, item.path, info)  # compressing also converts: skip the separate remux
     out = item.path.with_name(item.path.stem + ".tg.mp4")
     await remux_for_telegram(ctx, item.path, out, info)

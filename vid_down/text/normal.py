@@ -107,3 +107,10 @@ SHORT_SITE: dict[str, str] = {}   # Normal uses full site names
 STOPPING = "⏹ Stopping. Sending what was recorded so far."
 NO_RECORDING = "You're not recording anything right now."
 STOPPED_EMPTY = "Stopped before anything was recorded."
+
+# 🚀 big files
+TOO_BIG_EVEN_BIG = "The video is over 1.5 GB, too big to send. Try /trim to send just a part."
+WHATSAPP_BUTTON = "📱 WhatsApp?"
+WHATSAPP_INFO = ("Too big to play inside a WhatsApp chat.\n"
+                 "In WhatsApp tap Attach → Document and pick the video. "
+                 "Your friends download it, then it plays.")

@@ -8,7 +8,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-from ..delivery.telegram import PermanentSendError, SentFile, TelegramApi, deliver, deliver_cached, spoiler_var
+from ..delivery.telegram import (PermanentSendError, SentFile, TelegramApi, deliver, deliver_cached, spoiler_var,
+                                 send_timeout, whatsapp_rows)
 from ..engines.common import DiskFull
 from ..logging import job_id_var, user_var
 from ..delivery.naming import pochi_names
@@ -190,9 +191,10 @@ class Pipeline:
             name = None
         return name or f"user {job.user_id}"
 
-    async def _safe(self, aw) -> None:
+    async def _safe(self, aw):
+        """Run a bookkeeping step; a failure is logged, never fatal (returns None then)."""
         try:
-            await aw
+            return await aw
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -247,8 +249,16 @@ class Pipeline:
         return await self.d.prefs.get(job.user_id, key)
 
     async def _after_delivery(self, job: Job, files: list, caption: str, message_ids: list[int]) -> None:
+        wa = whatsapp_rows(files, self.d.settings.whatsapp_bytes) if self.d.settings.big_files else None
+        added = False
         if self.d.sharing is not None:
-            await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
+            if wa:
+                added = await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption,
+                                                              message_ids, extra_rows=wa))
+            else:
+                await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
+        if wa and not added and len(message_ids) == 1:
+            await self._safe(self.d.api.add_buttons(job.chat_id, message_ids[0], wa))
         if await self._pref(job, "delete_link"):   # the link, or the message with /trim, /convert or /audio
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
                 await self._safe(self.d.api.delete(job.chat_id, job.message_id))
@@ -276,7 +286,7 @@ class Pipeline:
                 hit = None
             if hit:
                 files, caption = hit
-                sent_files = [SentFile(kind=f["kind"], file_id=f["file_id"]) for f in files]
+                sent_files = [SentFile(kind=f["kind"], file_id=f["file_id"], size=f.get("size")) for f in files]
                 if not music and slideshow:
                     sent_files = [f for f in sent_files if f.kind != "audio"]
                 log.info("Cache hit: re-sending %s already on Telegram", _plural(len(sent_files), "file"))
@@ -316,7 +326,7 @@ class Pipeline:
         sent = await self._send(job, result, report)
         if self.d.settings.cache_enabled and sent:
             for k in [key, *result.cache_keys]:
-                await self.d.db.cache_put(k, [{"kind": f.kind, "file_id": f.file_id} for f in sent],
+                await self.d.db.cache_put(k, [{"kind": f.kind, "file_id": f.file_id, **({"size": f.size} if f.size else {})} for f in sent],
                                           result.caption, self.d.clock())
         await self._count(job, [i.kind for i in result.items], downloaded)
         await self._after_delivery(job, sent, result.caption, [f.message_id for f in sent if f.message_id])
@@ -462,7 +472,9 @@ class Pipeline:
         self._fact(job, bytes_out=sum(i.path.stat().st_size for i in result.items if i.path.exists()),
                    files=len(result.items))
         t0 = time.monotonic()
-        sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), self.d.settings.timeout_send_s)
+        limit = send_timeout(self.d.settings, sum(i.path.stat().st_size for i in result.items if i.path.exists()))
+        self._extend(job, limit + 30)   # a 1.5 GB upload can take a while (🚀 big files)
+        sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), limit)
         log.info("Uploaded in %.0f s", time.monotonic() - t0)
         return sent
 

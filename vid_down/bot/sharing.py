@@ -50,18 +50,21 @@ class Sharing:
         return user_id == self.admin_id or await self.everyone()
 
     async def offer(self, user_id: int, chat_id: int, files: list[SentFile], caption: str,
-                    message_ids: list[int]) -> None:
+                    message_ids: list[int], extra_rows: list | None = None) -> bool:
+        """Adds the Share button (and extra_rows under it). False = nothing was added."""
         ch = await self.channel()
         if ch is None or not files or not await self.can_share(user_id):
-            return
+            return False
         token = secrets.token_urlsafe(9)
         await self.db.share_put(token, user_id, [{"kind": f.kind, "file_id": f.file_id} for f in files],
                                 caption, self.clock())
         rows = [[(M.SHARE_BUTTON.format(channel=ch[1]), f"share:{token}")]]
         if len(message_ids) == 1:
-            await self.api.add_buttons(chat_id, message_ids[0], rows)
+            await self.api.add_buttons(chat_id, message_ids[0], rows + (extra_rows or []))
         else:   # albums can't carry buttons in Telegram: a small message below it does
             await self.api.send_text(chat_id, M.SHARE_PROMPT.format(channel=ch[1]), buttons=rows)
+            return False
+        return True
 
     async def share(self, token: str, user_id: int) -> tuple[str, bool]:
         ch = await self.channel()

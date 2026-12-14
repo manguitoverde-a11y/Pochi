@@ -882,3 +882,33 @@ async def test_your_own_video_replied_to_is_deleted_too(env, monkeypatch):
               payload={"file_id": "F", "file_size": 10, "source_message_id": 6}, site="local")
     await run(deps, job)
     assert sorted(deps.api.deleted) == [6, 7]
+
+
+class SizedApi(FakeApi):
+    """Telegram reports the size of what it got."""
+    def __init__(self):
+        super().__init__()
+        self.buttons = []
+
+    async def send_one(self, chat_id, item, caption, as_document=False):
+        await super().send_one(chat_id, item, caption, as_document)
+        return SentFile(item.kind, "FID", 77, size=100_000_000)
+
+    async def add_buttons(self, chat_id, message_id, rows):
+        self.buttons.append((message_id, rows))
+
+
+async def test_big_videos_get_the_whatsapp_button_in_big_mode(env):
+    import dataclasses
+    deps, src, tmp = env
+    deps.api = SizedApi()
+    src.behaviour = ["video", "video"]
+    await run(deps, link())
+    assert deps.api.buttons == []                       # normal mode: no button
+    deps.settings = dataclasses.replace(deps.settings, big_files=True, whatsapp_bytes=64_000_000)
+    deps.api = SizedApi()
+    j = link("https://y/big"); j.id = "BIG001"
+    await run(deps, j)
+    (mid, rows), = deps.api.buttons
+    assert mid == 77 and rows[0][0][1] == "wa:info"
+    assert (await deps.db.cache_get("https://y/big"))[0][0]["size"] == 100_000_000   # kept for re-sends

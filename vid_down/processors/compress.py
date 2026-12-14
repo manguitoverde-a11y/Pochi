@@ -68,7 +68,7 @@ def compress_args(src: Path, plan: CompressPlan, audio_filter: str | None = None
 async def compress_to_fit(ctx: JobContext, src: Path, info: ProbeInfo) -> MediaItem:
     from .telegram_ready import reencode_timeout, run_ffmpeg  # avoid an import cycle
 
-    limit = ctx.settings.max_upload_bytes
+    limit = min(ctx.settings.squeeze_to_bytes, ctx.settings.max_upload_bytes)
     plan = plan_compress(info.duration, limit, ctx.settings.compress_min_video_kbps)
     from .audio import check_balance
     audio_filter = await check_balance(ctx, src, info) if info.acodec else None

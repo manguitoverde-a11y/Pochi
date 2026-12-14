@@ -50,6 +50,12 @@ class Settings:
     cleanup_after_s: float = 60.0            # commands, replies, failed downloads and update notices vanish after this
     cookie_warn_days: int = 7
     cache_enabled: bool = True
+    # 🚀 big files (Pochi's own Telegram server, switched on from the Boss page)
+    big_files: bool = False
+    squeeze_to_bytes: int = 50_000_000       # compressing aims for ~40 MB of this (WhatsApp-friendly)
+    squeeze_under_bytes: int = 150_000_000   # big mode: only videos up to this size...
+    squeeze_max_s: float = 300.0             # ...and this long get squeezed; the rest go as they are
+    whatsapp_bytes: int = 64_000_000         # over this, WhatsApp only takes it as a Document
 
     def __post_init__(self) -> None:
         if self.overflow_dir is None:
@@ -85,6 +91,16 @@ _REQUIRED = ("bot_token", "admin_id")
 # Pochi uses her own defaults and comments those lines out at startup.
 BOSS_KEYS = frozenset({"BOT_TOKEN", "VID_DOWN_ADMIN_ID", "VID_DOWN_ALLOWED_USER_IDS", "VID_DOWN_IG_USER_AGENT",
                        "VID_DOWN_DATA_DIR", "VID_DOWN_OVERFLOW_DIR"})
+
+
+BIG_MAX_BYTES = 1_500_000_000   # big files: the most Pochi sends (Telegram allows 2000 MB)
+
+
+def big_settings(s: "Settings") -> "Settings":
+    """The same settings with big files on: send and receive up to 1.5 GB."""
+    return dataclasses.replace(s, big_files=True, max_upload_bytes=BIG_MAX_BYTES,
+                               max_download_bytes=BIG_MAX_BYTES,
+                               max_fetch_bytes=max(s.max_fetch_bytes, int(BIG_MAX_BYTES * 1.1)))
 
 
 def env_key(name: str) -> str:
