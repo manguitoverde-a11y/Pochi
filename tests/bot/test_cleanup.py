@@ -158,3 +158,17 @@ async def test_a_message_can_get_its_own_time(db):
 def test_chat_replies_vanish_after_the_same_minute_as_everything_else():
     from pathlib import Path
     assert "CHAT_STAYS_S" not in Path("vid_down/bot/routes_links.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.anyio
+async def test_passing_boss_notes_vanish_but_plain_ones_stay(db):
+    """'The AI is ready' and the like go away after a minute; milestones (admin()) stay."""
+    from vid_down.bot.status import AdminNotifier
+    clock, api = Clock(), Api()
+    c = Cleaner(db, api, 60, clock)
+    n = AdminNotifier(api, 7, cleaner=c)
+    await n.passing("🧠 The AI is ready and on!")    # id 501
+    await n.admin("🎉 milestone")                     # id 502
+    clock.now += 61
+    await c.sweep()
+    assert api.deleted == [(7, 501)]

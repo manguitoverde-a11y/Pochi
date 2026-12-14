@@ -162,12 +162,12 @@ async def amain() -> None:
     cleaner = Cleaner(db, api, settings.cleanup_after_s)   # commands, replies, failures and update notices vanish
     bot.session.middleware(SentMessages())
     status = ChatStatusReporter(api, cleaner=cleaner)
-    notifier = AdminNotifier(api, settings.admin_id)
+    notifier = AdminNotifier(api, settings.admin_id, cleaner=cleaner)
     ai_engine = Ollama()   # 🧠 experimental, off until the boss turns it on
 
     async def tell_boss(text: str) -> None:
         with contextlib.suppress(Exception):
-            await notifier.admin(text)
+            await notifier.passing(text)   # AI notes vanish after a minute like everything else
     ai_switch = AiSwitch(db, ai_engine, AiLines(ai_engine), notify=tell_boss)
     deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),
                 ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,

@@ -190,8 +190,16 @@ class ChatStatusReporter:
 
 
 class AdminNotifier:
-    def __init__(self, api, admin_id: int):
-        self.api, self.admin_id = api, admin_id
+    def __init__(self, api, admin_id: int, cleaner=None):
+        self.api, self.admin_id, self.cleaner = api, admin_id, cleaner
 
     async def admin(self, text: str) -> int:
+        """A note that stays (milestones, warnings)."""
         return await self.api.send_text(self.admin_id, text)
+
+    async def passing(self, text: str) -> int:
+        """A note that tidies itself away like everything else ("the AI is ready")."""
+        mid = await self.api.send_text(self.admin_id, text)
+        if self.cleaner is not None:
+            await self.cleaner.later(self.admin_id, mid)
+        return mid
