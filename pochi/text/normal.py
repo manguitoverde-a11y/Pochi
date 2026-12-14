@@ -135,7 +135,7 @@ HELP_ADMIN = (
     "/users · /adduser · /removeuser — who can use the bot\n"
     "/info name — someone's stats (send their old stats.json to add their v1 numbers)\n"
     "/channel — where the Share button posts\n"
-    "/cookies — site logins · /update — get the newest version\n"
+    "/cookies — site logins · /update — get the newest version (waits for running downloads)\n"
     "/perf — how each site is doing · /report — the week in numbers\n"
     "/label — give a site its own caption\n"
     "/backup — a copy of the data (send it back to restore it)"
@@ -173,3 +173,6 @@ WHATSAPP_BUTTON = "📱 WhatsApp?"
 WHATSAPP_INFO = ("Too large to play inside a WhatsApp chat.\n"
                  "In WhatsApp, tap Attach → Document and choose the video. "
                  "Your friends download it, then it plays.")
+
+# 🔄 /update while a link waits in line
+UPDATING = "🔄 A brief update is underway. Your link is safe; I'll be back with it shortly."

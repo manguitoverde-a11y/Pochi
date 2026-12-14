@@ -32,6 +32,12 @@ class JobQueue:
         self.db = db
         self.clock = clock
         self.wakeup = asyncio.Event()
+        self.paused = False   # /update is waiting for the running download: start nothing new
+
+    async def waiting(self) -> list[Job]:
+        """Jobs in line (not started), oldest first."""
+        rows = await self.db.fetchall("SELECT * FROM jobs WHERE status='queued' ORDER BY seq")
+        return [_row_to_job(r) for r in rows]
 
     async def enqueue(self, job: Job) -> int:
         now = self.clock()
@@ -56,6 +62,8 @@ class JobQueue:
         return r[0]
 
     async def claim_next(self, is_ready: Callable[[Job], Awaitable[bool]]) -> Job | None:
+        if self.paused:
+            return None
         rows = await self.db.fetchall("SELECT * FROM jobs WHERE status='queued' ORDER BY seq")
         for r in rows:
             job = _row_to_job(r)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import sys
 import tempfile
@@ -17,7 +18,7 @@ from ..core.errors import display
 from ..core.metrics import RETENTION_DAYS, format_perf, new_sites, summarize
 from ..core.backup import backup_summary, send_backup, stage_restore, validate_backup
 from ..core.report import build_weekly
-from ..core.updater import self_update, update_reply
+from ..core.updater import self_update, update_reply, update_when_idle
 from ..text.captions import set_custom_label
 from ..text import messages as M
 from .access import is_admin
@@ -67,21 +68,59 @@ async def _install(message: Message, app: AppState) -> None:
     log.info("%s cookies replaced by admin", info.site)
 
 
+_UPDATES: set = set()   # the background "update when the download is done" task
+
+
 @router.message(Command("update"))
 async def update_cmd(message: Message, app: AppState) -> None:
+    """Update now, or (while a download runs) as soon as it's done: nothing new starts meanwhile,
+    people waiting in line are told, and their links continue after the restart."""
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
-    queued, running = await app.queue.counts()
-    if queued or running:
-        await message.answer(f"⏳ {queued + running} download(s) still going. Send /update again when they finish.")
+    if app.queue.paused:
+        await message.answer("⏳ An update is already waiting for the current download.")
         return
-    await message.answer("🔍 Checking GitHub for updates…")
-    result = await self_update(app.runner, REPO, Path(sys.executable))
-    await message.answer(update_reply(result))
-    if result.restart and app.request_restart is not None:
-        await app.db.kv_set("restart_notice", str(message.chat.id))
+    chat = message.chat.id
+    _, running = await app.queue.counts()
+
+    async def say(text: str) -> None:
+        mid = await app.api.send_text(chat, text)
+        if app.cleaner is not None:
+            await app.cleaner.later(chat, mid)
+
+    async def update() -> bool:
+        await say("🔍 Checking GitHub for updates…")
+        result = await self_update(app.runner, REPO, Path(sys.executable))
+        await say(update_reply(result))
+        if not (result.restart and app.request_restart is not None):
+            return False
+        for job in await app.queue.waiting():   # their links are safe: tell them before the restart
+            if job.status_message_id:
+                with contextlib.suppress(Exception):
+                    with M.speaking(await app.prefs.persona(job.user_id)):
+                        await app.api.edit_text(job.chat_id, job.status_message_id, M.UPDATING)
+        await app.db.kv_set("restart_notice", str(chat))
         app.request_restart()
+        return True
+
+    if not running:
+        await update_when_idle(app.queue, update)
+        return
+    await say(f"⏳ {running} download{'s' if running > 1 else ''} still going. I'll update as soon as "
+              f"{'they finish' if running > 1 else 'it finishes'}; new links wait in line until then.")
+
+    async def later() -> None:
+        try:
+            if await update_when_idle(app.queue, update) == "gave_up":
+                await app.api.send_text(chat, "⚠️ A download was still running after 30 minutes, so I skipped "
+                                              "the update and went back to work. Send /update again later.")
+        except Exception:
+            log.exception("waiting update failed")
+            app.queue.paused = False
+    task = asyncio.create_task(later(), name="update-when-idle")
+    _UPDATES.add(task)
+    task.add_done_callback(_UPDATES.discard)
 
 
 @router.message(Command("cookies"))

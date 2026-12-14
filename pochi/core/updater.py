@@ -4,6 +4,7 @@ Only fast-forwards (never merges or overwrites). If someone edited files on the 
 Runs through the same runner as downloads, so tests can fake every command."""
 from __future__ import annotations
 
+import asyncio
 import re
 
 import logging
@@ -127,3 +128,26 @@ def tools_due(now: float, last_day: str | None) -> str | None:
         return None
     today = _t.strftime("%Y-%m-%d", lt)
     return None if last_day == today else today
+
+
+async def update_when_idle(queue, update, poll: float = 2.0, max_wait: float = 1800, sleep=None) -> str:
+    """/update while a download runs: start nothing new, let it finish, then update.
+    update() returns True when Pochi is about to restart (then she stays paused; the line resumes after
+    the restart), False when nothing changed (back to work). 'gave_up' if the download never finished."""
+    sleep = sleep or asyncio.sleep
+    queue.paused = True
+    restarting = False
+    try:
+        waited = 0.0
+        while (await queue.counts())[1] > 0:
+            if waited >= max_wait:
+                log.warning("Update cancelled: a download was still running after %d min", max_wait // 60)
+                return "gave_up"
+            await sleep(poll)
+            waited += poll
+        restarting = bool(await update())
+        return "updated"
+    finally:
+        if not restarting:
+            queue.paused = False
+            queue.wakeup.set()

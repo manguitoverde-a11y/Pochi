@@ -77,3 +77,58 @@ async def test_status_message_and_user_jobs(q):
     js = await q.jobs_for_user(5)
     assert [(j.id, j.status_message_id) for j in js] == [("J1", 77)]
     assert q.wakeup.is_set()
+
+
+# --- /update waits its turn ------------------------------------------------------------------------
+
+async def test_a_paused_queue_hands_out_nothing_but_keeps_the_jobs(q):
+    await q.enqueue(job(1))
+    q.paused = True
+    assert await q.claim_next(always) is None
+    assert [j.id for j in await q.waiting()] == ["J1"]
+    q.paused = False
+    assert (await q.claim_next(always)).id == "J1"
+
+
+async def test_update_waits_for_the_running_download_then_updates(q):
+    from pochi.core.updater import update_when_idle
+    await q.enqueue(job(1)); await q.enqueue(job(2))
+    running = await q.claim_next(always)                 # J1 is downloading, J2 waits in line
+    log = []
+
+    async def sleep(s):
+        log.append("wait")
+        await q.finish(running.id, ok=True)              # the download finishes while we wait
+
+    async def update():
+        log.append(("update", q.paused, [j.id for j in await q.waiting()]))
+        return True                                      # restarting: stay paused
+    assert await update_when_idle(q, update, sleep=sleep) == "updated"
+    assert log == ["wait", ("update", True, ["J2"])]      # nothing new started meanwhile; J2 kept for later
+    assert q.paused
+
+
+async def test_nothing_new_means_back_to_work(q):
+    from pochi.core.updater import update_when_idle
+    await q.enqueue(job(1))
+
+    async def update():
+        return False                                     # already up to date
+    assert await update_when_idle(q, update) == "updated"
+    assert not q.paused and (await q.claim_next(always)).id == "J1"
+
+
+async def test_a_download_that_never_ends_cancels_the_update(q):
+    from pochi.core.updater import update_when_idle
+    await q.enqueue(job(1))
+    await q.claim_next(always)
+    called = []
+
+    async def sleep(s):
+        pass
+
+    async def update():
+        called.append(1)
+        return True
+    assert await update_when_idle(q, update, sleep=sleep, poll=60, max_wait=120) == "gave_up"
+    assert called == [] and not q.paused

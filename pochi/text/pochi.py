@@ -530,7 +530,7 @@ HELP_ADMIN = (
     "/users · /adduser · /removeuser — who can use me\n"
     "/info name — someone's stats (send me their old stats.json to add their v1 numbers)\n"
     "/channel — where the share button posts\n"
-    "/cookies — site logins · /update — get the newest me\n"
+    "/cookies — site logins · /update — get the newest me (i finish running downloads first)\n"
     "/perf — how each site is doing · /report — my week in numbers\n"
     "/label — give a site its own caption\n"
     "/backup — a copy of my data (send it back to restore it)"
@@ -656,3 +656,6 @@ WHATSAPP_BUTTON = "📱 WhatsApp?"
 WHATSAPP_INFO = ("too big to play in the WhatsApp chat uwu\n"
                  "📎 in WhatsApp tap Attach → Document and pick the video. "
                  "ur friends download it, then it plays ✨")
+
+# 🔄 /update while ur link waits in line
+UPDATING = "🔄 pochi is getting a quick update~ ur link is safe, back in a sec 💕"
