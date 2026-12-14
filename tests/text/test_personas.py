@@ -36,11 +36,11 @@ def test_pochi_is_the_default():
 
 def test_messages_follow_the_active_persona():
     with M.speaking("normal"):
-        assert M.NOT_FOUND == normal.NOT_FOUND
-        assert Unsupported().user_message == normal.UNSUPPORTED
+        assert M.NOT_FOUND == normal.NOT_FOUND[0]
+        assert Unsupported().user_message == normal.UNSUPPORTED[0]
         assert TooLarge(1).user_message == normal.TOO_BIG.format(limit=50)
-        assert stage_text("downloading") == normal.DOWNLOADING
-        assert M.queue_message(3, None, 0) == normal.QUEUED.format(pos=3)
+        assert stage_text("downloading") in normal.DOWNLOADING
+        assert M.queue_message(3, None, 0) == normal.QUEUED[0].format(pos=3)
     assert M.NOT_FOUND == pochi.NOT_FOUND[0]
 
 
@@ -50,9 +50,13 @@ def test_unknown_persona_falls_back_to_pochi():
 
 
 def test_normal_is_plain():
+    """The Concierge: no cute talk, no exclamation marks, a few lines at most per message."""
     for k, v in _texts(normal).items():
-        for word in ("Senpai", "uwu", "baka", "nya", "desu", "Onii-chan", "~"):
-            assert word.lower() not in v.lower(), (k, word)
+        for line in (v if isinstance(v, tuple) else (v,)):
+            for word in ("Senpai", "uwu", "baka", "nya", "desu", "Onii-chan", "~", "!"):
+                assert word.lower() not in line.lower(), (k, word)
+        if isinstance(v, tuple):
+            assert 2 <= len(v) <= 3 and len(set(v)) == len(v), k
 
 
 @pytest.fixture
@@ -141,7 +145,9 @@ def test_pochi_picks_a_line_from_a_pool_and_keeps_it_for_the_job():
                             ("sending", pochi.SENDING)):
             assert stage_text(stage, seed="X") in pool
     with M.speaking("normal"):
-        assert stage_text("downloading", seed="JOB111") == normal.DOWNLOADING
+        first = stage_text("downloading", seed="JOB111")
+        assert first in normal.DOWNLOADING                                        # the Concierge varies too
+        assert all(stage_text("downloading", seed="JOB111") == first for _ in range(5))
 
 
 def test_progress_bar_is_hearts_for_pochi_and_plain_for_normal():
@@ -176,13 +182,13 @@ def test_reading_a_pooled_message_gives_one_of_its_lines():
         assert M.trim_past_end("0:45") in [l.format(length="0:45") for l in pochi.TRIM_PAST_END]
         assert M.queued_exact(1) in [l.format(pos=1) for l in pochi.QUEUED_EXACT]
     with M.speaking("normal"):
-        assert M.NOT_FOUND == normal.NOT_FOUND and M.pool("NOT_FOUND") == (normal.NOT_FOUND,)
+        assert M.NOT_FOUND in normal.NOT_FOUND and M.pool("NOT_FOUND") == normal.NOT_FOUND
 
 
 def test_timed_out_says_the_real_minutes():
     for line in pochi.TIMED_OUT:
         assert "{mins}" in line
-    assert "{mins}" in normal.TIMED_OUT
+    assert "{mins}" in normal.TIMED_OUT[0]
 
 
 def test_unknown_length_always_says_mb():

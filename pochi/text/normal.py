@@ -4,27 +4,71 @@ hotel. Short complete sentences, no slang, no cute talk, the occasional dry rema
 from __future__ import annotations
 
 # --- status message (edited in place while a job runs) ---------------------------------------------
-QUEUED = "🕒 You're #{pos} in line. I'll be with you shortly."
+QUEUED = (
+    "🕒 You're #{pos} in line. I'll be with you shortly.",
+    "🕒 #{pos} in line. Thank you for waiting.",
+    "🕒 You're #{pos} in line. It won't be long.",
+)
 QUEUED_IG_AT = ("🕒 #{pos} in line. Instagram has asked for a pause; your link is safe with me and should "
                 "arrive around {time}.")
 QUEUED_EXACT = "✂️ #{pos} in line. Exact cuts take a little longer. Thank you for your patience."
-DOWNLOADING = "⬇️ One moment. I'm retrieving it now."
-PROCESSING = "⚙️ Preparing it so it plays everywhere."
-COMPRESSING = "📦 A generous piece. I'm tailoring it to fit 50 MB; this may take a few minutes."
-SENDING = "📤 Your video, on its way."
-WORKING = "⏳ Attending to it now."
+DOWNLOADING = (
+    "⬇️ One moment. I'm retrieving it now.",
+    "⬇️ Retrieving it for you now.",
+    "⬇️ Right away. Collecting it as we speak.",
+)
+PROCESSING = (
+    "⚙️ Preparing it so it plays everywhere.",
+    "⚙️ A few finishing touches, and it's yours.",
+    "⚙️ Making sure it plays properly on any phone.",
+)
+COMPRESSING = (
+    "📦 A generous piece. I'm tailoring it to fit 50 MB; this may take a few minutes.",
+    "📦 It's a little large. Taking it in to fit 50 MB; a few minutes, if you'd be so kind.",
+    "📦 Tailoring it to fit 50 MB. Fine work takes a few minutes.",
+)
+SENDING = (
+    "📤 Your video, on its way.",
+    "📤 Here it comes, as requested.",
+    "📤 Delivering it to you now.",
+)
+WORKING = (
+    "⏳ Attending to it now.",
+    "⏳ It's in hand.",
+    "⏳ Seeing to it personally.",
+)
 FAILED_PREFIX = "❌ "
 
 # --- why a job failed ------------------------------------------------------------------------------
-UNSUPPORTED = "I'm afraid that site isn't one I can serve."
-NOT_FOUND = "I'm afraid there's nothing at that address. It was deleted, or it's private."
-TIMED_OUT = "This took longer than {mins} minutes, so I set it aside. Please try again later."
-DOWNLOAD_FAILED = "The retrieval didn't go as planned. Please try again."
+UNSUPPORTED = (
+    "I'm afraid that site isn't one I can serve.",
+    "Regrettably, that site is outside what I offer.",
+    "I'm afraid I don't serve that site.",
+)
+NOT_FOUND = (
+    "I'm afraid there's nothing at that address. It was deleted, or it's private.",
+    "That post is no longer available. Deleted, or kept private.",
+    "I called at that address and found no one home. It was deleted, or it's private.",
+)
+TIMED_OUT = (
+    "This took longer than {mins} minutes, so I set it aside. Please try again later.",
+    "After {mins} minutes it still wasn't ready. Please try again later.",
+    "{mins} minutes, and the site still hadn't obliged. Please try again later.",
+)
+DOWNLOAD_FAILED = (
+    "The retrieval didn't go as planned. Please try again.",
+    "That didn't come through, I'm afraid. Another try should do it.",
+    "My apologies, the download failed. Please try again.",
+)
 TOO_BIG = "Regrettably, this file exceeds the {limit} MB limit."
 TOO_BIG_TO_DOWNLOAD = "This video is over {size}. Too large for me to collect, I'm afraid."
 TOO_LONG_EVEN_COMPRESSED = "Regrettably, this one won't fit within 50 MB, even tailored. It's simply too long."
 UNKNOWN_LENGTH = "It's over {limit} MB and won't say how long it is, so I can't tailor it. My apologies."
-COOLING_DOWN = "{site} has asked for a short pause. Please try again in about {wait}."
+COOLING_DOWN = (
+    "{site} has asked for a short pause. Please try again in about {wait}.",
+    "{site} needs a moment to itself. Try again in about {wait}.",
+    "{site} is resting for now. I'd suggest trying again in about {wait}.",
+)
 SITE_PAUSED = "{site} is unavailable for the moment. The boss has been informed."
 PRIVATE_NETWORK = "⚠️ Private and local addresses are off limits, I'm afraid."
 BUG = "Something went wrong on my side (reference {job_id}). My apologies."
@@ -37,7 +81,11 @@ TRIM_USAGE = "Use /trim start-end, for example /trim 0:10-0:45"
 TRIM_ORDER = "The end time needs to come after the start time."
 TRIM_PAST_END = "The video is only {length} long."
 NO_VIDEO_TO_EDIT = "Reply to a video (or send one) with /trim or /convert, and I'll see to it."
-RECORDING = "🔴 Recording the live stream for you (up to 3:30)…"
+RECORDING = (
+    "🔴 Recording the live stream for you (up to 3:30)…",
+    "🔴 Now recording the stream (up to 3:30)…",
+    "🔴 The stream is being recorded for you (up to 3:30)…",
+)
 TRY_LIVE = "That's a live channel. Send /live with the link and I'll record it."
 NOT_LIVE = "That channel isn't live at the moment."
 LIVE_USAGE = "Send /live with a stream link. Add a time like 1:00 for a shorter clip (max 3:30)."
@@ -50,7 +98,11 @@ EDIT_TOO_BIG = "That video is too large. /trim and /convert work on videos up to
 # --- chatting --------------------------------------------------------------------------------------
 PRIVATE_BOT = "🔒 My apologies. This service is for members only."
 UNKNOWN_COMMAND = "I'm not familiar with {cmd}. /help lists what I offer."
-NO_LINK = "🔗 Whenever you're ready, send me a link (or a video with /trim or /convert). /help lists everything."
+NO_LINK = (
+    "🔗 Whenever you're ready, send me a link (or a video with /trim or /convert). /help lists everything.",
+    "🔗 A link is all I need (or a video with /trim or /convert). /help lists everything.",
+    "🔗 Send me a link and I'll take care of the rest (or a video with /trim or /convert). /help lists everything.",
+)
 WELCOME = ("👋 Welcome. I'm Pochi, and I'm at your service.\n\n"
            "Send me a link to a video or post and I'll return it to you here.\n"
            "/help lists everything I offer.")
@@ -90,7 +142,11 @@ HELP_ADMIN = (
 )
 
 # --- progress bar --------------------------------------------------------------------------------
-MILESTONE = "🎉 That was your {n}th download with Pochi. A pleasure, as always."
+MILESTONE = (
+    "🎉 That was your {n}th download with Pochi. A pleasure, as always.",
+    "🎉 Your {n}th download with Pochi. Thank you for your continued patronage.",
+    "🎉 {n} downloads with Pochi. It's been an honor serving you.",
+)
 PROGRESS_ON, PROGRESS_OFF = "▰", "▱"   # the progress bar
 
 # --- sharing to the linked channel ---------------------------------------------------------------

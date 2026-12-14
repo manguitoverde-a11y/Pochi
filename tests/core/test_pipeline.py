@@ -568,7 +568,7 @@ async def test_job_messages_use_the_senders_personality(env):
     deps.prefs = PrefsStub(persona="normal")
     src.behaviour = [NotFound]
     await run(deps, link())
-    assert deps.status.events[-1] == ("failed", normal.NOT_FOUND)
+    assert deps.status.events[-1] == ("failed", normal.NOT_FOUND[0])
     assert M.NOT_FOUND == pochi.NOT_FOUND[0]          # back to the default once the job is over
 
 
@@ -826,7 +826,7 @@ async def test_friends_get_their_own_milestones_in_their_personality(env):
     await deps.db.execute("UPDATE users SET downloads=49 WHERE user_id=5")
     j = link("https://y/2"); j.id = "FRND02"
     await run(deps, j)                                                              # 50 🎉
-    assert deps.api.texts == [(5, normal.MILESTONE.format(n="50"))]
+    assert deps.api.texts == [(5, normal.MILESTONE[0].format(n="50"))]
 
 
 async def test_milestone_messages_can_be_turned_off(env):
