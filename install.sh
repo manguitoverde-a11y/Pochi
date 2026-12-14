@@ -26,8 +26,8 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 say "1/9 Installing what Pochi needs (ffmpeg, git, Python, build tools for 🚀 big files)…"
 sudo apt-get update -qq
-sudo apt-get install -y -qq ffmpeg git python3-venv python3-pip >/dev/null
-sudo apt-get install -y -qq cmake g++ gperf make zlib1g-dev libssl-dev >/dev/null   # only used if big files is on
+sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq ffmpeg git python3-venv python3-pip >/dev/null
+sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq cmake g++ gperf make zlib1g-dev libssl-dev >/dev/null   # only used if big files is on
 ok "packages ready"
 
 # Pochi used to be called vid-down: move an old setup to the new names once (keeps everything).
