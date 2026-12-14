@@ -1,4 +1,4 @@
-"""Four personalities: Pochi (anime girl, default), Normal, Pochi-Bot (robot) and Alien Pochi. Each person picks one in /settings."""
+"""Two voices: Pochi (sweet anime girl, the default) and the Concierge (calm and formal, the 🎩 switch in /settings)."""
 import string
 
 import pytest
@@ -8,7 +8,7 @@ from pochi.bot.status import stage_text
 from pochi.core.errors import TooLarge, Unsupported
 from pochi.storage.db import Database
 from pochi.text import messages as M
-from pochi.text import alien, normal, pochi, robot
+from pochi.text import normal, pochi
 
 
 def _texts(mod):
@@ -69,24 +69,26 @@ async def test_persona_pref_defaults_cycles_and_persists(db):
     assert await p.next_persona(5) == "normal"
     assert await Prefs(db).persona(5) == "normal"
     assert await p.persona(6) == "pochi"
-    assert await p.next_persona(5) == "robot"
-    assert await p.next_persona(5) == "alien"
-    assert await p.next_persona(5) == "pochi"
+    assert await p.next_persona(5) == "pochi"                # the switch flips back
+    await db.pref_set(7, "persona", "robot")                  # an old Pochi-Bot / Alien Pochi pick
+    assert await p.persona(7) == "pochi"
 
 
-def test_settings_view_has_a_personality_button():
+def test_settings_view_has_the_concierge_switch():
     with M.speaking("normal"):
         _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": True}, persona="normal")
-    assert rows[-1] == [("🎭 Talks like: Normal 💬", "persona:next")]
+    assert rows[-1] == [("🎩 Concierge  🟢", "persona:next")]
+    _, rows = settings_view({}, persona="pochi")
+    assert rows[-1] == [("🎩 Concierge  ⚪", "persona:next")]
 
 
-@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
 def test_start_is_short_and_points_to_help(persona):
     with M.speaking(persona):
         assert "/help" in M.START and "/trim" not in M.START and len(M.START) < 200
 
 
-@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
 def test_boss_commands_only_in_the_boss_help(persona):
     boss = ("/update", "/cookies", "/adduser", "/removeuser", "/channel", "/users")
     with M.speaking(persona):
@@ -97,7 +99,7 @@ def test_boss_commands_only_in_the_boss_help(persona):
         assert c in friend
 
 
-@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
 def test_queue_message_short_and_long_instagram_waits(persona):
     import time as _t
     now = _t.mktime((2026, 12, 10, 13, 0, 0, 0, 0, -1))
@@ -108,7 +110,7 @@ def test_queue_message_short_and_long_instagram_waits(persona):
 
 
 def test_resumed_message_in_both_personalities():
-    for persona in ("pochi", "normal", "robot", "alien"):
+    for persona in ("pochi", "normal"):
         with M.speaking(persona):
             assert M.RESUMED and "{" not in M.RESUMED
 
@@ -116,7 +118,7 @@ def test_resumed_message_in_both_personalities():
 def test_no_pet_stuff_or_normie_faces_anywhere():
     from pochi.bot import identity
     texts = []
-    for mod in (pochi, normal, robot, alien):
+    for mod in (pochi, normal):
         for v in vars(mod).values():
             texts += [v] if isinstance(v, str) else list(v) if isinstance(v, tuple) else []
     texts += [identity.NAME, identity.SHORT_DESCRIPTION, identity.DESCRIPTION]
@@ -188,70 +190,6 @@ def test_unknown_length_always_says_mb():
         assert "{limit} MB" in line, line
 
 
-@pytest.mark.parametrize("mod", [robot, alien])
-def test_extra_personas_have_every_message_with_the_same_placeholders(mod):
-    p, r = _texts(pochi), _texts(mod)
-    assert set(p) == set(r)
-    for k in p:
-        want = _fields(p[k][0] if isinstance(p[k], tuple) else p[k])
-        for line in (r[k] if isinstance(r[k], tuple) else (r[k],)):
-            assert _fields(line) == want, (k, line)
-
-
-@pytest.mark.parametrize("mod", [robot, alien])
-def test_extra_personas_have_a_pool_of_ten_for_every_pooled_message(mod):
-    for k in POOLED:
-        v = getattr(mod, k)
-        assert isinstance(v, tuple) and len(v) >= 10 and len(set(v)) == len(v), k
-
-
-def test_robot_is_registered_and_cycles_last():
-    assert M.ORDER == ("pochi", "normal", "robot", "alien")
-    assert M.PERSONA_NAMES["robot"] == "Pochi-Bot 🤖"
-    with M.speaking("robot"):
-        assert M.NOT_FOUND in robot.NOT_FOUND
-        assert stage_text("downloading", seed="J1") in robot.DOWNLOADING
-        _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": True}, persona="robot")
-    assert rows[-1] == [("🎭 Talks like: Pochi-Bot 🤖", "persona:next")]
-
-
-def test_robot_progress_bar_is_blocks():
-    from pochi.bot.status import progress_bar
-    with M.speaking("robot"):
-        assert progress_bar(42) == "████░░░░░░ 42%"
-
-
-def test_robot_timeouts_say_the_real_minutes_and_sizes_say_mb():
-    assert all("{mins}" in line and "5" not in line for line in robot.TIMED_OUT)
-    assert all("{limit} MB" in line for line in robot.UNKNOWN_LENGTH)
-
-
-def test_alien_is_registered_last_and_uses_saucers():
-    from pochi.bot.status import progress_bar
-    assert M.PERSONA_NAMES["alien"] == "Alien Pochi 👽"
-    with M.speaking("alien"):
-        assert M.NOT_FOUND in alien.NOT_FOUND
-        assert progress_bar(42) == "🛸🛸🛸🛸🌑🌑🌑🌑🌑🌑 42%"
-        _, rows = settings_view({"tiktok_music": False}, persona="alien")
-    assert rows[-1] == [("🎭 Talks like: Alien Pochi 👽", "persona:next")]
-
-
-def test_alien_timeouts_say_the_real_minutes_and_sizes_say_mb():
-    assert all("{mins}" in line and "5" not in line for line in alien.TIMED_OUT)
-    assert all("{limit} MB" in line for line in alien.UNKNOWN_LENGTH)
-
-
-def test_alien_glyphs_never_replace_the_meaning():
-    """Every line still has plain English next to its alien word."""
-    import re
-    for k, v in _texts(alien).items():
-        if k in ("FAILED_PREFIX", "PROGRESS_ON", "PROGRESS_OFF"):
-            continue
-        for line in (v if isinstance(v, tuple) else (v,)):
-            words = re.findall(r"[A-Za-z]{3,}", re.sub(r"\{\w+\}", "", line))
-            assert len(words) >= 1, (k, line)
-
-
 def test_settings_menu_is_plain_for_everyone():
     """Personalities are for downloads; the settings menu reads the same (plain) in all of them."""
     from pochi.bot import prefs
@@ -265,25 +203,25 @@ def test_settings_menu_is_plain_for_everyone():
     assert text.startswith("⚙️ Your settings") and "uwu" not in text and "~" not in text
     assert rows[0] == [("🎵 TikTok music  ⚪", "pref:tiktok_music")]
     assert prefs.SAVED == "Saved."
-    for mod in (pochi, normal, robot, alien):   # the menu's words live in prefs.py now, not per personality
+    for mod in (pochi, normal):   # the menu's words live in prefs.py now, not per personality
         for key in ("SETTINGS_TITLE", "SETTINGS_GUIDE", "PREF_SPOILER", "PERSONA_BUTTON", "SETTING_SAVED"):
             assert not hasattr(mod, key), (mod.__name__, key)
 
 
-@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
 def test_help_shows_how_to_record_a_shorter_live(persona):
     with M.speaking(persona):
         assert "/live link 1:00" in M.help_text(is_admin=False)
 
 
-@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
 def test_help_explains_forwarding_and_the_tidy_chat(persona):
     with M.speaking(persona):
         text = M.help_text(is_admin=False).lower()
     assert "forward" in text and "minute" in text
 
 
-@pytest.mark.parametrize("persona", ["pochi", "normal", "robot", "alien"])
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
 def test_help_explains_stopping_a_live_early(persona):
     with M.speaking(persona):
         text = M.help_text(is_admin=False)

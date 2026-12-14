@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from pochi.ai.writer import AiLines, check_line, chat_reply, clean, must_keep
-from pochi.text import pochi, robot
+from pochi.text import pochi
 
 pytestmark = pytest.mark.anyio
 
@@ -42,7 +42,7 @@ def test_lines_keep_each_personality_and_the_house_rules():
     assert check_line("#{pos} in line, see https://x.com", "pochi", "QUEUED") is not None  # no links
     assert check_line("#{pos} " + "a" * 200, "pochi", "QUEUED") is not None               # too long
     assert check_line(pochi.QUEUED[0], "pochi", "QUEUED") is not None                     # a copy isn't new
-    assert check_line("QUEUE_SLOT: #{pos}. Awaiting cycles.", "robot", "QUEUED") is None
+    assert check_line("ur #{pos} in line, almost there~ ♡", "pochi", "QUEUED") is None
 
 
 def test_model_output_is_cleaned_up():
@@ -83,13 +83,13 @@ async def test_nothing_handed_out_while_off_or_for_normal():
 
 
 async def test_the_prompt_shows_the_meaning_and_examples():
-    eng = Engine("QUEUE_SLOT: #{pos}. Awaiting cycles.")
-    ai = AiLines(eng, personas=("robot",), keys=("QUEUED",))
+    eng = Engine("ur #{pos} in line, almost there~ ♡")
+    ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",))
     ai.enabled = True
     await ai.fill_once()
     system, prompt = eng.prompts[0]
-    assert "robot" in system.lower() and "{pos}" in prompt
-    assert any(line in prompt for line in robot.QUEUED)
+    assert "lowercase" in system.lower() and "{pos}" in prompt
+    assert any(line in prompt for line in pochi.QUEUED)
 
 
 async def test_messages_use_an_ai_line_when_there_is_one():
@@ -258,11 +258,10 @@ async def test_chat_doesnt_push_links_every_time():
 
 
 async def test_chat_shows_her_voice():
-    eng = Engine("Greetings, Earthling.")
-    await chat_reply(eng, "alien", "hello")
+    eng = Engine("Good evening. How may I help?")
+    await chat_reply(eng, "normal", "hello")
     system, _ = eng.prompts[0]
-    from pochi.text import alien
-    assert alien.SENDING[0] in system and "send a link" not in system.lower()   # her own lines show her voice
+    assert "concierge" in system.lower() and "send a link" not in system.lower()   # the Concierge's own voice
 
 
 # --- the AI dashboard and the model button ----------------------------------------------------------
@@ -345,8 +344,8 @@ def test_what_can_you_do_questions_are_spotted():
 
 
 async def test_her_facts_are_in_every_chat_in_the_chat_language():
-    eng = Engine("¡Hola, Humano!")
-    await chat_reply(eng, "alien", "Hola! Que haces?")
+    eng = Engine("Buenas noches.")
+    await chat_reply(eng, "normal", "Hola! Que haces?")
     system, _ = eng.prompts[0]
     assert "/audio" in system and "/live" in system and "/trim" in system
     assert "enlace" in system.lower() or "link" in system.lower()
@@ -355,10 +354,10 @@ async def test_her_facts_are_in_every_chat_in_the_chat_language():
 
 
 async def test_what_can_you_do_gets_answered_with_the_facts():
-    reply_text = ("¡Claro, Humano! Mándame un enlace de TikTok, Instagram o YouTube y te devuelvo el video. "
+    reply_text = ("Con gusto. Mándeme un enlace de TikTok, Instagram o YouTube y te devuelvo el video. "
                   "También: /audio para el sonido, /live para grabar directos y /trim para cortar.")
     eng = Engine(reply_text)
-    reply = await chat_reply(eng, "alien", "Dime que puedes hacer?")
+    reply = await chat_reply(eng, "normal", "Dime que puedes hacer?")
     system, _ = eng.prompts[0]
     assert "pregunta qué puedes hacer" in system.lower() or "asking what you can do" in system.lower()
     assert reply == reply_text                                   # longer answers fit for these

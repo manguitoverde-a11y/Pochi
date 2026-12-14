@@ -21,12 +21,12 @@ router = Router(name="settings")
 async def _view(app: AppState, uid: int, persona: str | None = None):
     """The /settings menu for this person; the boss also gets the Instagram daily limit."""
     return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
-                         is_boss=is_admin(uid, app.settings), daily=await app.prefs.daily())
+                         is_boss=is_admin(uid, app.settings))
 
 
 async def _boss_view(app: AppState):
     return boss_view(await app.ig_guard.daily_budget(), (await app.ig_guard.status()).used_today,
-                     daily=await app.prefs.daily(), ai=app.ai.state if app.ai else "off",
+                     ai=app.ai.state if app.ai else "off",
                      big=app.big.state if app.big else "off",
                      ai_summary=await app.ai.dashboard() if app.ai else "",
                      ai_model=app.ai.engine.model if app.ai else "")
@@ -79,20 +79,6 @@ async def ai_model(cb: CallbackQuery, app: AppState) -> None:
     text, rows = await _boss_view(app)
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer(f"🔄 Now using {model}" + (" (downloading it first)" if app.ai.state == "downloading" else ""))
-
-
-@router.callback_query(F.data == "daily:toggle")
-async def daily_toggle(cb: CallbackQuery, app: AppState) -> None:
-    """🎲 Daily personality on/off (boss only)."""
-    if not is_admin(cb.from_user.id, app.settings):
-        await cb.answer()
-        return
-    on = not await app.prefs.daily()
-    await app.prefs.set_daily(on)
-    text, rows = await _boss_view(app)
-    await cb.message.edit_text(text, reply_markup=keyboard(rows))
-    await cb.answer(f"🎲 Daily personality {'on' if on else 'off'}"
-                    + (f" (today: {M.PERSONA_NAMES[await app.prefs.today()]})" if on else ""))
 
 
 @router.callback_query(F.data.in_({"boss:open", "boss:back"}))

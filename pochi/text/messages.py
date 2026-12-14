@@ -2,8 +2,6 @@
 
   pochi.py   the anime girl (default)
   normal.py  plain and short
-  robot.py   Pochi-Bot, a sci-fi robot terminal
-  alien.py   Alien Pochi, a superior and formal alien
 
 Each person picks one in /settings. Code reads M.SOME_MESSAGE, which answers in the personality of whoever
 the bot is talking to right now (set per update by the middleware and per job by the pipeline).
@@ -14,12 +12,12 @@ import contextlib
 import random
 from contextvars import ContextVar
 
-from . import alien, normal, pochi, robot
+from . import normal, pochi
 
-PERSONAS = {"pochi": pochi, "normal": normal, "robot": robot, "alien": alien}
+PERSONAS = {"pochi": pochi, "normal": normal}   # an old pick (Pochi-Bot, Alien Pochi) falls back to Pochi
 DEFAULT = "pochi"
-ORDER = ("pochi", "normal", "robot", "alien")   # what the /settings button cycles through
-PERSONA_NAMES = {"pochi": "Pochi 🌸", "normal": "Normal 💬", "robot": "Pochi-Bot 🤖", "alien": "Alien Pochi 👽"}
+ORDER = ("pochi", "normal")   # the 🎩 Concierge switch in /settings flips between these
+PERSONA_NAMES = {"pochi": "Pochi 🌸", "normal": "Concierge 🎩"}
 
 persona_var: ContextVar[str] = ContextVar("persona", default=DEFAULT)
 

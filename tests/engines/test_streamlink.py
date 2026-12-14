@@ -106,7 +106,7 @@ def test_live_recordings_max_out_at_three_and_a_half_minutes():
     from pochi.engines import streamlink
     assert LIVE_MAX_S == streamlink.MAX_SECONDS == 210
     texts = "".join(P(f"pochi/{f}").read_text(encoding="utf-8") for f in
-                    ("text/pochi.py", "text/normal.py", "text/robot.py", "text/alien.py", "bot/identity.py"))
+                    ("text/pochi.py", "text/normal.py", "bot/identity.py"))
     assert "2:" + "00" not in texts and "2:" + "30" not in texts and "max 3:30" in texts
 
 

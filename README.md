@@ -53,24 +53,22 @@ Pochi's status at the top of the chat changes with what she's doing: *typing…*
 
 Every video is quietly re-packed to play smoothly on phones and in WhatsApp. Mono or one-sided audio gets fixed so it comes out of both ears, while real stereo is kept as it is.
 
-## 🎀 Four personalities
+## 🎀 Two voices
 
-Each person picks how Pochi talks to them in `/settings`:
+Pochi talks like a sweet anime girl by default. Anyone who'd rather be served quietly can switch on 🎩 **Concierge** in `/settings`: calm, courteous and understated, like the night manager of a very good hotel.
 
-| Moment | Pochi (default) | Normal | Pochi-Bot 🤖 | Alien Pochi 👽 |
-|---|---|---|---|---|
-| In line | ur #2 in line, wait for Pochi ok? 🥺 | 🕒 You're #2 in line. | [QUEUE #2] Calibrating quantum flux capacitors. Standby. | You are #2 in line. Your patience is noted, Human 🛸 |
-| Squeezing a big video | it's sooo big… squishing it smol for u (っ˘ω˘ς) | 📦 Making it smaller than 50 MB. | ACTIVATING GRAVITY WELL: Crushing file mass below 50 MB. | Shrink ray engaged. Under 50 MB in a few minutes |
-| Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | That post was deleted or is private. | SENSOR_BLIND: Post is either behind a cloaking shield or deleted. | The specimen escaped: deleted or private |
-| No link | send me a link pwease :3 | 🔗 Send me a link. | NO_COORDINATES: Supply a link. | 🔗 Coordinates missing. Send a link. |
-
-🎲 **Daily personality**: flip one switch and everyone wakes up to the same surprise each day (Pochi, Pochi-Bot or Alien Pochi, never the same twice in a row). Anyone who picked Normal keeps Normal.
+| Moment | Pochi (default) | Concierge 🎩 |
+|---|---|---|
+| Downloading | one sec, pochi is on the case~ 💕 | ⬇️ One moment. I'm retrieving it now. |
+| Squeezing a big video | it's sooo big… squishing it smol for u (っ˘ω˘ς) | 📦 A generous piece. I'm tailoring it to fit 50 MB; this may take a few minutes. |
+| Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | I'm afraid there's nothing at that address. It was deleted, or it's private. |
+| No link | send me a link pwease :3 | 🔗 Whenever you're ready, send me a link. |
 
 ## ⚙️ Your settings, your way
 
 Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each one does:
 
-- 🎭 **Personality**: Pochi, Normal, Pochi-Bot or Alien Pochi
+- 🎩 **Concierge**: calm, formal messages instead of Pochi's cute ones
 - 🙈 **Spoiler blur**: photos and videos stay blurred until tapped
 - 🎵 **TikTok slideshow music**: on or off
 - 🧹 **Delete my link once it's delivered**: on by default

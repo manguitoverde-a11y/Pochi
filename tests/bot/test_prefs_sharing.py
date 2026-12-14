@@ -33,7 +33,7 @@ async def test_settings_view():
                     [("🧹 Delete my link  🟢", "pref:delete_link")],
                     [("🙈 Spoiler blur  ⚪", "pref:spoiler")],
                     [("🎉 Milestones  🟢", "pref:milestones")],
-                    [("🎭 Talks like: Pochi 🌸", "persona:next")]]
+                    [("🎩 Concierge  ⚪", "persona:next")]]
 
 
 class Api:
@@ -137,7 +137,7 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
     text, rows = boss_view(budget=40, used=12)
     assert "Boss settings" in text and "12 / 40" in text
     assert rows == [[("➖ 5", "igb:-5"), ("📸 40/day", "noop"), ("➕ 5", "igb:+5")],
-                    [("🎲 Daily personality  ⚪", "daily:toggle")], [("🚀 Big files  ⚪", "big:ask")],
+                    [("🚀 Big files  ⚪", "big:ask")],
                     [("🧠 AI (experimental)  ⚪", "ai:toggle")], [("‹ Back", "boss:back")]]
 
 

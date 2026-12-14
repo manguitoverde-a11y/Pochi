@@ -40,7 +40,7 @@ STOP_BUTTON = "⏹ Stop and send"   # plain for everyone, like the settings menu
 
 
 def progress_bar(pct: float, cells: int = 10) -> str:
-    """💗💗💗💗🤍🤍🤍🤍🤍🤍 42% for Pochi, ▰▰▰▰▱▱▱▱▱▱ 42% for Normal, ████░░░░░░ 42% for Pochi-Bot, 🛸🛸🛸🛸🌑🌑🌑🌑🌑🌑 42% for Alien Pochi."""
+    """💗💗💗💗🤍🤍🤍🤍🤍🤍 42% for Pochi, ▰▰▰▰▱▱▱▱▱▱ 42% for the Concierge."""
     pct = max(0.0, min(100.0, pct))
     full = int(pct // (100 / cells))
     return M.PROGRESS_ON * full + M.PROGRESS_OFF * (cells - full) + f" {pct:.0f}%"

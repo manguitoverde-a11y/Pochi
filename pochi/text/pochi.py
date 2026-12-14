@@ -521,7 +521,7 @@ HELP = (
     "📏 big videos\n"
     "telegram only lets me send 50 MB, so i pick a smaller quality or squish it for u (can take a few minutes)\n\n"
     "🎀 ur stuff\n"
-    "/settings — my personality, spoiler blur, tiktok music, deleting ur links, milestone parties\n"
+    "/settings — 🎩 concierge mode, spoiler blur, tiktok music, deleting ur links, milestone parties\n"
     "/info — ur stats · /status — the line rn\n\n"
     "🧹 commands and my answers vanish after a minute to keep our chat tidy~ ur downloads stay 💕"
 )
