@@ -478,3 +478,63 @@ async def test_line_writing_logs_a_summary_every_twenty(caplog):
         w.AHEAD = 2
     summaries = [r.getMessage() for r in caplog.records if "lines written" in r.getMessage()]
     assert len(summaries) == 1 and "20 lines written" in summaries[0]
+
+
+# --- chat comes first, and gets a minute -----------------------------------------------------------
+
+async def test_chat_waits_up_to_a_minute():
+    import inspect
+    assert inspect.signature(chat_reply).parameters["timeout"].default == 60
+
+
+async def test_a_chat_pauses_the_line_writer():
+    """Someone chatting never waits behind a fresh line: the writer holds off while they talk."""
+    clock = [100.0]
+    eng = Engine("hey~")
+    lines = AiLines(eng, clock=lambda: clock[0])
+    lines.enabled = True
+    lines.hold(90)
+    assert lines.held()
+    clock[0] += 91
+    assert not lines.held()
+
+
+async def test_the_switch_holds_the_writer_while_chatting(db):
+    from vid_down.ai.switch import AiSwitch
+    eng = Measured()
+    eng.replies = ["heyy~"]
+    sw = AiSwitch(db, eng, AiLines(eng))
+    await sw.turn_on()
+    await sw.chat("pochi", "hi", 5)
+    assert sw.lines.held()
+
+
+async def test_writer_loop_skips_while_held():
+    eng = Engine("x")
+    lines = AiLines(eng)
+    lines.enabled = True
+    lines.hold(60)
+    stop = asyncio.Event()
+    task = asyncio.create_task(lines.loop(stop))
+    await asyncio.sleep(0.05)
+    stop.set()
+    await task
+    assert eng.prompts == []
+
+
+# --- her voice: sweet, a little dramatic, never "pa'" ------------------------------------------------
+
+async def test_pochi_never_says_pa():
+    from vid_down.ai import writer
+    for key, text in writer.EXAMPLES.items():
+        assert "pa'" not in text, key
+    eng = Engine("mándame un link pa' bajarlo y pa' que lo veas ✨")
+    reply = await chat_reply(eng, "pochi", "hola")
+    assert "pa'" not in reply and "para bajarlo" in reply and "para que" in reply
+
+
+async def test_pochi_is_sweet_not_bratty():
+    from vid_down.ai import writer
+    assert "bratty" not in writer.PROFILES["pochi"] and "sweet" in writer.PROFILES["pochi"]
+    assert "brat" not in writer.STYLE[("pochi", "es")]
+    assert "raspberry pi" in writer.VOICE["pochi"].lower()     # she knows where she lives

@@ -147,6 +147,7 @@ class AiSwitch:
 
     async def chat(self, persona: str, text: str, chat_id: int) -> str | None:
         """Chat back (timed for the dashboard). None = use the usual nudge."""
+        self.lines.hold(90)   # the chat gets the model first: no fresh lines while they talk
         t0, c0 = self.clock(), self.lines.cpu()
         reply = await chat_reply(self.engine, persona, text, memory=self.memory, chat_id=chat_id)
         took, cpu = self.clock() - t0, cpu_percent(c0, self.lines.cpu())
