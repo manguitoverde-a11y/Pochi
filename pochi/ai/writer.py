@@ -23,6 +23,8 @@ log = logging.getLogger(__name__)
 PERSONAS = ("pochi",)                     # the Concierge keeps its saved lines
 SKIP = {"WELCOME", "START"}                # instructions stay exactly as written
 AHEAD = 2                                  # lines kept ready per message
+STRIKES = 3                                # a message the model gets wrong this many times in a row...
+REST_S = 6 * 3600                          # ...is left alone this long (it keeps its saved lines meanwhile)
 LOG_EVERY = 20                             # pochi-logs: a summary every 20 lines written
 BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bark", "🐾", "🐶", "🐕", "🦴", ">_<",
           "http", "www.", "@")
@@ -113,13 +115,15 @@ class AiLines:
     def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic, cpu=read_cpu):
         self.engine, self.personas, self.clock, self.cpu = engine, tuple(personas), clock, cpu
         self.perf = AiPerf()               # response time and CPU per answer, for pochi-logs
-        self._batch: list[tuple[float, int]] = []
+        self._batch: list[tuple[float, int, bool]] = []   # (seconds, cpu %, kept)
         self.keys = tuple(keys) if keys else tuple(
             k for k, v in vars(M.PERSONAS["pochi"]).items() if k.isupper() and isinstance(v, tuple) and k not in SKIP)
         self.ready: dict[tuple[str, str], collections.deque] = collections.defaultdict(collections.deque)
         self.stats = Stats()
         self.enabled = False
         self._next = 0
+        self._strikes: dict[tuple[str, str], int] = collections.defaultdict(int)
+        self._resting: dict[tuple[str, str], float] = {}   # slot -> when to try it again
         self._quiet_until = 0.0            # someone is chatting: the chat gets the model first
 
     def hold(self, seconds: float) -> None:
@@ -143,8 +147,11 @@ class AiLines:
 
     def _wanted(self) -> tuple[str, str] | None:
         slots = [(p, k) for p in self.personas for k in self.keys]
+        now = self.clock()
         for i in range(len(slots)):
             slot = slots[(self._next + i) % len(slots)]
+            if self._resting.get(slot, 0) > now:
+                continue
             if len(self.ready[slot]) < AHEAD:
                 self._next = (self._next + i + 1) % len(slots)
                 return slot
@@ -171,20 +178,27 @@ class AiLines:
         took, cpu = self.clock() - t0, cpu_percent(c0, self.cpu())
         self.stats.seconds += took
         self.perf.record("lines", took, cpu)
-        self._batch.append((took, cpu))
+        why = check_line(out, persona, key)
+        self._batch.append((took, cpu, why is None))
         if len(self._batch) >= LOG_EVERY:   # a summary now and then, not a line every few seconds
             secs, avg_cpu, n = self.perf.avg("lines")
-            log.info("AI: %d lines written, %.1f s each, CPU %d%% | avg %.1f s, %d%% (%d lines)", len(self._batch),
-                     sum(t for t, _ in self._batch) / len(self._batch),
-                     round(sum(c for _, c in self._batch) / len(self._batch)), secs, avg_cpu, n)
+            log.info("AI: %d lines written (%d kept), %.1f s each, CPU %d%% | avg %.1f s, %d%% (%d lines)",
+                     len(self._batch), sum(1 for *_, ok in self._batch if ok),
+                     sum(t for t, *_ in self._batch) / len(self._batch),
+                     round(sum(c for _, c, _ in self._batch) / len(self._batch)), secs, avg_cpu, n)
             self._batch.clear()
-        why = check_line(out, persona, key)
         if why is None:
             self.ready[slot].append(out)
             self.stats.written += 1
+            self._strikes[slot] = 0
         else:
             self.stats.rejected += 1
+            self._strikes[slot] += 1
             log.debug("AI line for %s/%s rejected (%s): %r", persona, key, why, out)
+            if self._strikes[slot] >= STRIKES:   # it can't get this one right: stop burning the CPU on it
+                self._strikes[slot] = 0
+                self._resting[slot] = self.clock() + REST_S
+                log.info("AI: resting %s for %d h (its lines kept failing the checks)", key, REST_S // 3600)
         return True
 
     async def loop(self, stop: asyncio.Event, busy=lambda: False) -> None:

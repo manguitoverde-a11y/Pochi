@@ -476,7 +476,7 @@ async def test_line_writing_logs_a_summary_every_twenty(caplog):
     finally:
         w.AHEAD = 2
     summaries = [r.getMessage() for r in caplog.records if "lines written" in r.getMessage()]
-    assert len(summaries) == 1 and "20 lines written" in summaries[0]
+    assert len(summaries) == 1 and "20 lines written (20 kept)" in summaries[0]
 
 
 # --- chat comes first, and gets a minute -----------------------------------------------------------
@@ -537,3 +537,32 @@ async def test_pochi_is_sweet_not_bratty():
     assert "bratty" not in writer.PROFILES["pochi"] and "sweet" in writer.PROFILES["pochi"]
     assert "brat" not in writer.STYLE[("pochi", "es")]
     assert "raspberry pi" in writer.VOICE["pochi"].lower()     # she knows where she lives
+
+
+# --- a message the model keeps getting wrong doesn't keep the Pi busy forever -----------------------
+
+async def test_a_message_that_keeps_failing_rests_and_the_writer_goes_idle():
+    clock = [0.0]
+    eng = Engine("this line forgets its placeholder")          # always fails the check for QUEUED ({pos})
+    ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",), clock=lambda: clock[0])
+    ai.enabled = True
+    tries = 0
+    while await ai.fill_once():
+        tries += 1
+        assert tries < 10, "kept retrying forever"
+    assert tries == 3                                            # three tries, then it rests
+    clock[0] += 5 * 3600
+    assert not await ai.fill_once()                              # still resting
+    clock[0] += 3600 + 1
+    assert await ai.fill_once()                                  # six hours later: one more go
+
+
+async def test_a_good_line_clears_the_strikes():
+    clock = [0.0]
+    eng = Engine("nope", "nope", "ur #{pos} in line, almost there~ ♡", "nope", "nope", "nope")
+    ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",), clock=lambda: clock[0])
+    ai.enabled = True
+    await ai.fill_once(); await ai.fill_once()                   # two strikes
+    await ai.fill_once()                                         # a good one: strikes reset
+    await ai.fill_once(); await ai.fill_once()                   # two more
+    assert await ai.fill_once() is True                          # still trying (2 strikes, not 4)
