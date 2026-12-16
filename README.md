@@ -2,108 +2,139 @@
 
 > *kyaa~ i'm pochi! send me a link and i'll grab the video or photos for u ✨*
 
-Pochi is a private Telegram bot that grabs videos, photos and sounds from social media and sends them straight back into the chat, ready to watch, save or forward. She lives on a Raspberry Pi 5 and talks like a soft anime e-girl (unless you'd rather she didn't).
+**Pochi is a private Telegram bot for you and your friends.** Send her a link from TikTok, Instagram, X, Reddit, YouTube and hundreds of other sites, and she sends back the video, photos or sound, ready to watch, save or forward. She runs on a Raspberry Pi at home, not in anyone's cloud, and she only talks to people you let in.
 
 ---
 
-## 🔗 Send a link, get the media
+## ✨ At a glance
 
-| | What Pochi brings back |
+| You do this | Pochi does this |
 |---|---|
-| **TikTok** | Videos, photo slideshows (with the song if you want it) |
+| Send a link | Sends back the video, photos or album, with a short caption |
+| Send `/audio` + a link | Sends back just the sound, as an MP3 |
+| Send `/live` + a stream link | Records up to 3:30 of the live stream and sends it as a video |
+| Send a video with `/trim 0:10-0:45` | Cuts out that part |
+| Type `@` + her name and a link in **any** chat | Posts the video right there, even in a group she isn't in |
+| Open `/settings` | Lets you choose blur, music, tidy-up and how she talks |
+
+## 🚀 How to use her (for friends)
+
+1. **Ask the boss to let you in.** Pochi is private: she ignores people who aren't on her list.
+2. **Open her chat and send a link.** That's all. A little progress bar shows how she's doing:
+   ```
+   grabbing it rn hehe ✨
+   💗💗💗💗🤍🤍🤍🤍🤍🤍 42%
+   ```
+3. **Get your video.** It arrives in the chat. Her messages and your link tidy themselves away after a minute, so the chat stays a clean wall of your downloads.
+
+Stuck? Send `/help` any time.
+
+## 🔗 What she can grab
+
+| Site | What comes back |
+|---|---|
+| **TikTok** | Videos and photo slideshows (with the song, if you want it) |
 | **Instagram** | Posts, reels, carousels and stories |
 | **X** | Videos, GIFs and photos |
-| **Reddit** | Videos, images and galleries, with the subreddit in the caption |
+| **Reddit** | Videos, images and galleries |
 | **YouTube** | Videos and Shorts |
 | **Facebook** | Videos and reels |
-| **4chan** | Thread media, with the thread title |
-| **Twitch** | Clips |
-| **…and more** | Hundreds of other sites through yt-dlp and gallery-dl |
+| **Twitch** | Clips, and live streams with `/live` |
+| **4chan** | Thread media |
+| **…and more** | Hundreds of other sites |
 
-Albums arrive as albums, and every file gets a tidy two-line caption: who posted it, then what they said.
+Albums arrive as albums. Every file gets a tidy two-line caption: who posted it, then what they said.
 
 ```
-🎵 @mangofan
+🎵 @someone
 pov: your cat hears the fridge open
-
-🟪 somebody • LIVE
-late night chill <3
 ```
 
-Every platform has its own emoji and layout, kept in one easy-to-edit list. Sites without their own style get 🛸 and their domain, until the boss gives them one with `/label`.
+## 🧾 Commands
 
-## 🎧 More than downloads
+| Command | What it does | Example |
+|---|---|---|
+| *(just a link)* | Download it | `https://vm.tiktok.com/…` |
+| `/audio` | Only the sound, as an MP3 (a link, or put it on a video) | `/audio https://youtu.be/…` |
+| `/live` | Record a live stream, up to 3:30 (add a time for less) | `/live https://twitch.tv/… 1:00` |
+| `/livestop` | Stop a recording early and send what's there (or tap ⏹) | `/livestop` |
+| `/trim` | Cut a video you send or reply to (fast) | `/trim 0:10-0:45` |
+| `/trim exact` | Frame-perfect cut (slower) | `/trim exact 0:10-0:45` |
+| `/convert` | Turn a video into a normal MP4 that plays everywhere | `/convert` |
+| `/settings` | Your switches (see below) | |
+| `/info` | Your stats: downloads, sizes, favorite sites | |
+| `/status` | What's in the queue | |
+| `/help` | Everything above, inside Telegram | |
 
-- **`/audio`**: just the sound of any video, as an MP3, from a link or a video you already have
-- **`/live`**: record up to 3:30 of a live stream (Twitch, YouTube, TikTok and more) and get it as a video. Lives record in their own lane, so other links don't have to wait.
-- **`/trim 0:10-0:45`**: cut the part you want, fast or frame-perfect
-- **`/convert`**: turn any video into a normal MP4 that plays everywhere
-- **📲 In any chat**: type `@` + Pochi's username and a link in any chat, even a group she isn't in. Pick *Send this video*, and a placeholder shows her progress, then turns into the video (instantly if she already has it). Only her friends can use it.
-- **📢 Share button**: post anything you got straight to your Telegram channel with one tap (it tidies itself away after 30 seconds)
+**Editing tip:** `/trim`, `/convert` and `/audio` work three ways. Put the command in the video's caption, reply to the video with it, or forward the video with the command as your comment.
 
-## 📏 Smart about big videos
+## 📲 Use her in any chat
 
-Telegram bots can only send 50 MB. Pochi first looks for a smaller quality that fits, and only compresses the video as a last resort. While she works, a little progress bar keeps you posted, with a different line from her each time:
+In **any** Telegram chat, including a group chat she isn't in, type `@` + Pochi's username, a space, and a link. Two choices pop up:
 
-```
-grabbing it rn hehe ✨
-💗💗💗💗🤍🤍🤍🤍🤍🤍 42%
-```
+- **🎬 Send this video**: posts a message that shows her progress, then turns into the video. If she already has it, it posts instantly.
+- **🎧 Just the sound**: the same, but only the MP3.
 
-Pochi's status at the top of the chat changes with what she's doing: *typing…* while she checks a link, *recording video…* while downloading, *recording a video message…* during lives, *recording voice…* for `/audio`, and *choosing a sticker…* while she squishes a big video.
+You also get a copy in your own Pochi chat. Only Pochi's friends can do this; anyone else sees "🔒 Pochi is private" and nothing gets posted.
 
-Every video is quietly re-packed to play smoothly on phones and in WhatsApp. Mono or one-sided audio gets fixed so it comes out of both ears, while real stereo is kept as it is.
+## ⚙️ Your settings
 
-🚀 **Big files** (one switch for the boss): Pochi runs her own little Telegram server on the Pi and sends up to **1.5 GB**. Short videos are still squeezed to about 40 MB so they play inside WhatsApp chats; long ones go as they are, and a 📱 *WhatsApp?* button explains how to share them there. Switching it on or off always asks first.
+Open `/settings`. Each switch is 🟢 on or ⚪ off, with a one-line note saying what it does:
+
+| Switch | What it does | Starts |
+|---|---|---|
+| 🎩 **Concierge** | Calm, formal messages instead of Pochi's cute ones | ⚪ off |
+| 🙈 **Spoiler blur** | Photos and videos stay blurred until tapped | ⚪ off |
+| 🎵 **TikTok music** | Adds the song to TikTok photo slideshows | ⚪ off |
+| 🧹 **Delete my link** | Removes your link once the video arrives | 🟢 on |
+| 🎉 **Milestones** | A little party at your 10th, 50th, 100th… download | 🟢 on |
 
 ## 🎀 Two voices
 
-Pochi talks like a sweet anime girl by default. Anyone who'd rather be served quietly can switch on 🎩 **Concierge** in `/settings`: calm, courteous and understated, like the night manager of a very good hotel.
+Pochi talks like a sweet anime girl. If that's not your style, switch on 🎩 **Concierge** and she speaks like the calm night manager of a very good hotel.
 
-| Moment | Pochi (default) | Concierge 🎩 |
+| Moment | Pochi 🌸 | Concierge 🎩 |
 |---|---|---|
 | Downloading | one sec, pochi is on the case~ 💕 | ⬇️ One moment. I'm retrieving it now. |
-| Squeezing a big video | it's sooo big… squishing it smol for u (っ˘ω˘ς) | 📦 A generous piece. I'm tailoring it to fit 50 MB; this may take a few minutes. |
-| Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | I'm afraid there's nothing at that address. It was deleted, or it's private. |
+| A big video | it's sooo big… squishing it smol for u (っ˘ω˘ς) | 📦 A generous piece. I'm tailoring it to fit 50 MB. |
+| Post deleted | it's gone… deleted or private, sowwy (╥﹏╥) | I'm afraid there's nothing at that address. |
 | No link | send me a link pwease :3 | 🔗 Whenever you're ready, send me a link. |
 
-## ⚙️ Your settings, your way
+## 📏 Big videos
 
-Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each one does:
+Telegram lets bots send up to **50 MB**. Pochi first picks a quality that fits, and only squeezes (compresses) a video when she has to. Squeezing can take a few minutes; the progress bar shows how far along she is. Every video is also re-packed so it plays smoothly on any phone and in WhatsApp.
 
-- 🎩 **Concierge**: calm, formal messages instead of Pochi's cute ones
-- 🙈 **Spoiler blur**: photos and videos stay blurred until tapped
-- 🎵 **TikTok slideshow music**: on or off
-- 🧹 **Delete my link once it's delivered**: on by default
-- 🎉 **Milestone parties**: a little celebration at your 10th, 50th, 100th… download
+Want bigger files? That's 🚀 **Big files**, one of the optional features below.
+
+## 🧩 Optional features
+
+Pochi works fine without any of these. The boss can turn them on when wanted:
+
+| Feature | What it adds | Default | How to turn it on | Worth knowing |
+|---|---|---|---|---|
+| 🚀 **Big files** | Sends and receives up to **1.5 GB** instead of 50 MB. Short videos are still squeezed so they play in WhatsApp; long ones go as they are, with a 📱 *WhatsApp?* button that explains how to share them | Off | 👑 Boss settings → 🚀 Big files. Needs two numbers from my.telegram.org (she shows the steps) | First setup takes 30–60 min. Turning it off can mean a 10-minute pause (Telegram's rule). Both switches ask first |
+| 🧠 **AI (experimental)** | A small AI on the Pi (no cloud) writes fresh lines for Pochi and chats back when someone says hi, in English or Spanish | Off | 👑 Boss settings → 🧠 AI | Uses about 1 GB of RAM and some CPU while on. Switching it off frees it at once |
+| 📲 **Use her in any chat** | The `@` + name + link trick above | Off | In @BotFather: `/setinline`, then `/setinlinefeedback` → 100% | One-time setup |
+| 📢 **Share to a channel** | A 📢 Share button under each download that posts it to your Telegram channel (it hides itself after 30 seconds) | Off | Add Pochi to your channel as an admin, then `/channel` | The boss decides if only they can share, or everyone |
+| 🍪 **Logged-in sites** | Downloads that need an account (Instagram stories, private-ish posts, some X and Reddit media) | Off | Send Pochi the site's cookies file with `/cookies` | Instagram is paced and limited per day to keep the account safe |
 
 ## 🔒 Private by design
 
-- **Friends only.** Pochi only talks to people the boss lets in.
-- **No history.** Links are never stored. Finished jobs are deleted, and links are scrubbed from the logs.
-- **Clean file names.** Everything arrives as `POCHI6V0HNZ.mp4`, so nothing in the name points back to the post.
-- **Safe links only.** Links to private or local networks are refused.
-
-## 📊 Stats
-
-`/info` shows a personal card: downloads, videos, images, total size and favorite sites. The boss can open anyone's card, and can carry over their numbers from the old bot.
+- **Friends only.** Pochi only answers people the boss lets in.
+- **No history.** Links are never stored. Finished jobs are deleted and links are scrubbed from the logs.
+- **Clean file names.** Files arrive as `POCHI6V0HNZ.mp4`, so nothing points back to the post.
+- **Safe links only.** Links to private or home networks are refused.
+- **Runs at home.** Everything happens on the Pi, including the optional AI.
 
 ## 👑 For the boss
 
-- **🧠 Experimental AI**: one switch in Boss settings lets a small local model (no cloud) write fresh Pochi lines and chat back when friends say hi, in English or Spanish, in Pochi's voice or the Concierge's. Every line is checked against the same rules as the hand-written ones, chats always come first, and `pochi-logs` shows its speed and CPU with running averages. Switching it off frees its memory at once
-- **🚀 Big files**: up to 1.5 GB through Pochi's own Telegram server, switched on and off from Boss settings (details above)
-- **Plug and play**: one command installs Pochi on a fresh Pi (packages, service, logs, everything) and asks just two questions, showing each step as it goes. Running it again repairs and updates her, and she keeps her own settings clean
-- **Backups**: every Sunday Pochi sends the boss a copy of her data (`/backup` any time). Sending it back restores everything with one tap, and the replaced data is kept as a safety copy
-- **Fresh tools every night**: yt-dlp, gallery-dl and streamlink update themselves at 4:30 am, without a restart
-- **`/update`**: Pochi pulls her newest version from GitHub, refreshes her download tools, restarts herself and says when she's back. If a download is running she finishes it first, tells anyone waiting in line, and picks their links back up after the restart
-- **Easy invites**: add friends by sharing their contact, and Pochi greets them
-- **Cookies**: refresh site logins by sending the file
-- **Instagram on a leash**: pacing, a daily budget (adjustable from `/settings`) and automatic cool-downs keep the account safe. When Instagram needs a rest, links wait in line with a clock time (*"should arrive around 19:42"*) that stays up to date, while every other link keeps flowing.
-- **Self-managed profile**: Pochi sets her own name, bio and command menus. Friends see their commands, and the boss sees the extra ones.
-- **`/perf`**: how each site is doing, with average and slowest times, success rate, cache hits and new sites spotted
-- **Weekly report**: every Sunday at 8 pm, Pochi's week in numbers, plus heads-ups about cookies, storage and the Pi's temperature (`/report` shows it any time)
-- **Early warnings**: a message right away when a site fails three times in a row, plus a little party for every download milestone 🎉
-- **A console you can read**:
+- **Invite friends** by sharing their contact with Pochi (`/users`, `/adduser`, `/removeuser`).
+- **`/update`** gets her newest version. If someone's video is downloading, she finishes it first, tells anyone waiting in line, then updates and carries on.
+- **Backups** every Sunday (or `/backup` any time). Send the file back to restore everything with one tap.
+- **Reports:** `/report` for the week in numbers (plus heads-ups about cookies, storage and the Pi's temperature), and `/perf` for how each site is doing.
+- **Early warnings** when a site keeps failing, and when a cookie is about to expire.
+- **Her download tools update themselves** every night, without a restart.
+- **A readable console:** `pochi-logs` on the Pi.
 
 ```
 21:54:05  INFO   6V0HNZ  ==> New job: TikTok link from Ana
@@ -111,14 +142,24 @@ Simple switches (🟢 on, ⚪ off), with a one-line note above saying what each 
 21:54:19  INFO   6V0HNZ  <== Done in 14 s
 ```
 
+## 🛠️ Set up your own Pochi
+
+You need a Raspberry Pi (a Pi 5 is ideal) and a bot token from @BotFather. On the Pi, run one command:
+
+```
+curl -sSL https://raw.githubusercontent.com/manguitoverde-a11y/Pochi/main/install.sh | bash
+```
+
+It asks for your bot token and your Telegram ID, offers the optional extras, and does everything else, showing each step as it goes. Run it again any time to repair or update her. All the details are in [deploy/README.md](deploy/README.md).
+
 ## 🧰 Under the hood
 
 - **Language:** Python 3.11+ with aiogram 3
 - **Downloads:** yt-dlp and gallery-dl, plus streamlink for live streams
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
-- **Speed:** works in a RAM disk, so the SD card is spared. Repeat links are re-sent instantly from Telegram's own copy.
-- **Tests:** 802 automated tests, run on GitHub for every change (Python 3.11 and 3.13)
+- **Speed:** works in a RAM disk to spare the SD card; repeat links are re-sent instantly from Telegram's own copy
+- **Tests:** 814 automated tests, run on GitHub for every change (Python 3.11 and 3.13)
 
 ## 💕 Made by
 
