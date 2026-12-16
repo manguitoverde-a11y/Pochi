@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import collections
 import contextlib
+import json
 import logging
 import random
 import re
@@ -22,7 +23,8 @@ log = logging.getLogger(__name__)
 
 PERSONAS = ("pochi",)                     # the Concierge keeps its saved lines
 SKIP = {"WELCOME", "START"}                # instructions stay exactly as written
-AHEAD = 2                                  # lines kept ready per message
+DAILY = 3                                  # new lines per message, written once a day
+MIX = 0.5                                  # how often a message uses today's AI line instead of a saved one
 STRIKES = 3                                # a message the model gets wrong this many times in a row...
 REST_S = 6 * 3600                          # ...is left alone this long (it keeps its saved lines meanwhile)
 IDLE_S = 10 * 60                           # writes only after this long with no messages or downloads
@@ -114,8 +116,12 @@ class Stats:
 
 
 class AiLines:
-    def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic, cpu=read_cpu):
+    def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic, cpu=read_cpu,
+                 today=lambda: time.strftime("%Y-%m-%d"), store=None, rng=random.random):
         self.engine, self.personas, self.clock, self.cpu = engine, tuple(personas), clock, cpu
+        self.today, self.store, self.rng = today, store, rng
+        self.day = None                    # the day the lines in self.ready were written
+        self.done_day = None               # the last day whose batch is finished
         self.perf = AiPerf()               # response time and CPU per answer, for pochi-logs
         self._batch: list[tuple[float, int, bool]] = []   # (seconds, cpu %, kept)
         self.keys = tuple(keys) if keys else tuple(
@@ -139,13 +145,48 @@ class AiLines:
         if not self.enabled or persona not in self.personas or key not in self.keys:
             return None
         q = self.ready.get((persona, key))
-        if not q:
+        if not q or self.rng() >= MIX:     # today's lines mix with the saved ones, all day long
             return None
         self.stats.used += 1
-        return q.popleft()
+        return random.choice(q)
 
     def clear(self) -> None:
         self.ready.clear()
+        self.day = self.done_day = None    # switched back on: a fresh batch
+
+    def due(self) -> bool:
+        """Today's batch isn't finished yet."""
+        return self.done_day != self.today()
+
+    def _start_day(self) -> None:
+        if self.day != self.today():       # a new day: yesterday's lines make room for new ones
+            self.ready.clear()
+            self._strikes.clear()
+            self._resting.clear()
+            self.day = self.today()
+
+    async def finish_day(self) -> None:
+        """Every message has its lines for today: save them, then the model sleeps until tomorrow."""
+        self.done_day = self.day = self.today()
+        kept = sum(len(q) for q in self.ready.values())
+        if self.store is not None:
+            with contextlib.suppress(Exception):
+                await self.store.kv_set("ai_lines", json.dumps(
+                    {"day": self.day, "lines": [[p, k, list(q)] for (p, k), q in self.ready.items() if q]}))
+        log.info("AI: today's lines are ready (%d), next batch tomorrow", kept)
+        with contextlib.suppress(Exception):
+            await self.engine.unload()     # its RAM comes back until tomorrow
+
+    async def load(self) -> None:
+        """At startup: today's lines from before a restart, so the batch isn't written twice."""
+        if self.store is None:
+            return
+        with contextlib.suppress(Exception):
+            data = json.loads(await self.store.kv_get("ai_lines") or "{}")
+            if data.get("day") == self.today():
+                for p, k, lines in data.get("lines", []):
+                    self.ready[(p, k)] = collections.deque(lines)
+                self.done_day = self.day = data["day"]
 
     def _wanted(self) -> tuple[str, str] | None:
         slots = [(p, k) for p in self.personas for k in self.keys]
@@ -154,13 +195,14 @@ class AiLines:
             slot = slots[(self._next + i) % len(slots)]
             if self._resting.get(slot, 0) > now:
                 continue
-            if len(self.ready[slot]) < AHEAD:
+            if len(self.ready[slot]) < DAILY:
                 self._next = (self._next + i + 1) % len(slots)
                 return slot
         return None
 
     async def fill_once(self) -> bool:
         """Write one line for whichever message needs one most. False when every message has enough."""
+        self._start_day()
         slot = self._wanted()
         if slot is None:
             return False
@@ -224,10 +266,12 @@ class AiLines:
         """While on: keep a couple of fresh lines ready per message, only while Pochi is idle."""
         while not stop.is_set():
             wait = 5.0
-            if self.enabled and not busy() and not self.held():
+            if self.enabled and self.due() and not busy() and not self.held():
                 try:
                     wrote = await self._write_unless_busy(busy)
-                    wait = 5.0 if wrote is None else 0.5 if wrote else 30.0
+                    if wrote is False:
+                        await self.finish_day()
+                    wait = 5.0 if wrote is None else 0.5 if wrote else 60.0
                 except Exception as e:   # engine stopped, model unloaded mid-call...
                     log.info("AI couldn't write a line (%s); trying again in a minute", e)
                     wait = 60.0

@@ -53,12 +53,11 @@ def test_model_output_is_cleaned_up():
 
 # --- writing lines ahead ----------------------------------------------------------------------------
 
-async def test_writes_lines_ahead_and_hands_them_out_once():
-    ai = AiLines(Engine("ur #{pos} in line, brb~ ✨"), personas=("pochi",), keys=("QUEUED",))
+async def test_writes_lines_and_hands_them_out():
+    ai = AiLines(Engine("ur #{pos} in line, brb~ ✨"), personas=("pochi",), keys=("QUEUED",), rng=lambda: 0.0)
     ai.enabled = True
     assert await ai.fill_once() is True
     assert ai.take("pochi", "QUEUED") == "ur #{pos} in line, brb~ ✨"
-    assert ai.take("pochi", "QUEUED") is None                    # used up: the saved lines take over
     assert ai.stats.written == 1 and ai.stats.rejected == 0
 
 
@@ -94,14 +93,15 @@ async def test_the_prompt_shows_the_meaning_and_examples():
 
 async def test_messages_use_an_ai_line_when_there_is_one():
     from pochi.text import messages as M
-    ai = AiLines(Engine("ur #{pos} in line, brb~ ✨"), personas=("pochi",), keys=("QUEUED",))
+    rolls = iter([0.1, 0.9])
+    ai = AiLines(Engine("ur #{pos} in line, brb~ ✨"), personas=("pochi",), keys=("QUEUED",), rng=lambda: next(rolls))
     ai.enabled = True
     await ai.fill_once()
     M.ai = ai
     try:
         with M.speaking("pochi"):
             assert M.queue_message(2, None, 0) == "ur #2 in line, brb~ ✨"
-            assert M.queue_message(3, None, 0) == pochi.QUEUED[0].format(pos=3)   # none left: saved line
+            assert M.queue_message(3, None, 0) == pochi.QUEUED[0].format(pos=3)   # this time a saved line
     finally:
         M.ai = None
 
@@ -228,7 +228,7 @@ async def test_dashboard_shows_model_ram_uptime_and_speed(db):
     now[0] += 2 * 3600 + 13 * 60
     text = await sw.dashboard()
     for bit in ("gemma3:1b", "1.1 GB", "3.4 GB free", "2h 13m", "9 written", "10% rejected", "2.3 s",
-                "only while I'm idle"):
+                "once a day", "next quiet moment"):
         assert bit in text, bit
     assert all(len(line) <= 40 for line in text.splitlines())          # fits a phone
     eng.ram_bytes = 0
@@ -310,13 +310,13 @@ async def test_line_writing_logs_a_summary_every_twenty(caplog):
     ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",), cpu=lambda: (0, 0))
     ai.enabled = True
     import pochi.ai.writer as w
-    w.AHEAD = 50
+    w.DAILY = 50
     try:
         with caplog.at_level(logging.INFO):
             for _ in range(21):
                 await ai.fill_once()
     finally:
-        w.AHEAD = 2
+        w.DAILY = 3
     summaries = [r.getMessage() for r in caplog.records if "lines written" in r.getMessage()]
     assert len(summaries) == 1 and "20 lines written (20 kept)" in summaries[0]
 
@@ -417,3 +417,99 @@ async def test_quiet_pi_writes_normally():
     ai.enabled = True
     assert await ai._write_unless_busy(lambda: False) is True
     assert ai.stats.written == 1
+
+
+# --- once a day: a fresh batch of lines, used all day, then the model sleeps --------------------------
+
+class Kv:
+    def __init__(self):
+        self.data = {}
+
+    async def kv_get(self, key):
+        return self.data.get(key)
+
+    async def kv_set(self, key, value):
+        self.data[key] = value
+
+
+def daily(eng, day, store=None, mix=lambda: 0.0):
+    ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",), today=lambda: day[0], store=store, rng=mix)
+    ai.enabled = True
+    return ai
+
+
+async def test_one_batch_a_day_then_nothing_until_tomorrow():
+    from pochi.ai.writer import DAILY
+    day = ["2026-12-16"]
+    eng = Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(10)])
+    ai = daily(eng, day)
+    assert ai.due()
+    while await ai.fill_once():
+        pass
+    await ai.finish_day()
+    assert len(ai.ready[("pochi", "QUEUED")]) == DAILY == 3
+    assert not ai.due() and len(eng.prompts) == 3              # done for today
+    day[0] = "2026-12-17"
+    assert ai.due()                                            # tomorrow: a new batch
+
+
+async def test_a_new_day_replaces_yesterdays_lines():
+    day = ["2026-12-16"]
+    ai = daily(Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(10)]), day)
+    while await ai.fill_once():
+        pass
+    old = list(ai.ready[("pochi", "QUEUED")])
+    day[0] = "2026-12-17"
+    await ai.fill_once()
+    assert list(ai.ready[("pochi", "QUEUED")]) != old and len(ai.ready[("pochi", "QUEUED")]) == 1
+
+
+async def test_todays_lines_are_reused_all_day_mixed_with_the_saved_ones():
+    rolls = iter([0.1, 0.9, 0.1, 0.1])
+    ai = daily(Engine("ur #{pos} in line, brb~ ✨"), ["2026-12-16"], mix=lambda: next(rolls))
+    await ai.fill_once()
+    assert ai.take("pochi", "QUEUED") == "ur #{pos} in line, brb~ ✨"
+    assert ai.take("pochi", "QUEUED") is None                  # this time a saved line
+    assert ai.take("pochi", "QUEUED") == "ur #{pos} in line, brb~ ✨"   # not used up
+    assert ai.take("pochi", "QUEUED") == "ur #{pos} in line, brb~ ✨"
+
+
+async def test_the_batch_survives_a_restart_and_isnt_written_twice():
+    kv, day = Kv(), ["2026-12-16"]
+    ai = daily(Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(10)]), day, store=kv)
+    while await ai.fill_once():
+        pass
+    await ai.finish_day()
+    again = daily(Engine(), day, store=kv)                     # Pochi restarted (an /update)
+    await again.load()
+    assert not again.due() and len(again.ready[("pochi", "QUEUED")]) == 3
+    day[0] = "2026-12-17"
+    assert again.due()
+
+
+async def test_the_model_sleeps_after_the_batch():
+    class Sleepy(Engine):
+        unloaded = 0
+
+        async def unload(self):
+            self.unloaded += 1
+    eng = Sleepy()
+    ai = AiLines(eng, personas=("pochi",), keys=("QUEUED",), today=lambda: "2026-12-16")
+    ai.enabled = True
+    await ai.finish_day()
+    assert eng.unloaded
+
+
+async def test_the_loop_writes_the_batch_then_stops_for_the_day():
+    day = ["2026-12-16"]
+    eng = Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(10)])
+    ai = daily(eng, day)
+    stop = asyncio.Event()
+    task = asyncio.create_task(ai.loop(stop))
+    for _ in range(100):
+        await asyncio.sleep(0.05)
+        if not ai.due():
+            break
+    stop.set()
+    await task
+    assert not ai.due() and len(eng.prompts) == 3

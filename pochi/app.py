@@ -201,7 +201,7 @@ async def amain() -> None:
     async def tell_boss(text: str) -> None:
         with contextlib.suppress(Exception):
             await notifier.passing(text)   # AI notes vanish after a minute like everything else
-    ai_switch = AiSwitch(db, ai_engine, AiLines(ai_engine), notify=tell_boss)
+    ai_switch = AiSwitch(db, ai_engine, AiLines(ai_engine, store=db), notify=tell_boss)
     big = BF.BigFiles(db, server, config_path(), log_out=bot.log_out, restart=lambda: app.request_restart(),
                       notify=tell_boss, local=start.local)
     deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),

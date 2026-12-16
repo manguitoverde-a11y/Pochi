@@ -56,6 +56,7 @@ class AiSwitch:
         model = await self.db.kv_get("ai_model")
         if model in MODELS:
             self.engine.model = model
+        await self.lines.load()   # today's lines from before a restart
         if await self.wanted():
             await self.turn_on(announce=False)
 
@@ -148,7 +149,8 @@ class AiSwitch:
                       f"    {ls.seconds / tries:.1f} s each"]
         else:
             lines.append("  Lines: none yet")
-        lines.append("  Writes only while I'm idle")
+        lines.append("  Today's lines: " + ("ready ✅" if not self.lines.due() else "next quiet moment"))
+        lines.append("  Writes once a day, while I'm idle")
         return "\n".join(lines)
 
     def summary(self) -> str:
@@ -159,4 +161,4 @@ class AiSwitch:
         if self.state == "on":
             return f"🧠 AI: on · {self.engine.model}"
         return (f"🧠 AI (experimental): off · {getattr(self.engine, 'model', '')}\n"
-                "Writes fresh lines for her messages while she's idle. Uses RAM only while on.")
+                "Writes fresh lines for her messages once a day, while she's idle.")
