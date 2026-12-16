@@ -130,5 +130,7 @@ def test_one_long_word_is_still_cut():
     assert C.line("a" * 80) == "a" * 29 + "…"
 
 
-def test_hashtags_in_the_middle_of_a_sentence_keep_the_words():
-    assert C.line("so #blessed with this view") == "so blessed with this view"
+def test_every_hashtag_goes_even_mid_sentence():
+    assert C.line("so #blessed with this view") == "so with this view"
+    assert C.line("#throwback to summer #2019 #fun") == "to summer"
+    assert C.line("#fyp") == ""

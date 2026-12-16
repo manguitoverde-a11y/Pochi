@@ -110,12 +110,9 @@ _TAG = re.compile(r"^#\w+$")
 
 
 def line(text) -> str:
-    """The post's words as one short line: hashtags at the end dropped, '#' taken off the rest,
+    """The post's words as one short line: every hashtag dropped (even if nothing is left),
     cut at a word with '…' when it's long."""
-    words = clip(text, 10_000).split()
-    while words and _TAG.match(words[-1]):
-        words.pop()
-    text = " ".join(w[1:] if _TAG.match(w) else w for w in words)
+    text = " ".join(w for w in clip(text, 10_000).split() if not _TAG.match(w))
     if len(text) <= LINE_MAX:
         return text
     cut = text[:LINE_MAX]
