@@ -114,3 +114,11 @@ async def test_delivery_puts_the_first_file_into_the_group_message(tmp_path):
     seen.clear()
     await finish_inline(MediaApi(), ijob(), [SentFile("video", "F1")], "🎵 TikTok")
     assert seen[0][3] == "🎵 TikTok"
+
+
+def test_the_placeholder_button_carries_its_pick():
+    """If Telegram never says which result was picked (inline feedback off), tapping ⏳ starts it instead."""
+    from pochi.bot.inline import button_data, parse_button
+    data = button_data("v", "AbC_123-xyz")
+    assert len(data.encode()) <= 64 and parse_button(data) == ("v", "AbC_123-xyz")
+    assert parse_button("inline:wait") is None and parse_button("pref:x") is None

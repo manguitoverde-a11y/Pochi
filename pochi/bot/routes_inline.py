@@ -17,7 +17,7 @@ from aiogram.types import (CallbackQuery, ChosenInlineResult, InlineQuery, Inlin
 
 from ..delivery.aiogram_api import CAPTION_MODE, keyboard
 from ..text import messages as M
-from .inline import find_link, inline_job
+from .inline import button_data, find_link, inline_job, parse_button
 from .state import AppState
 from .status import queued_text, stage_text
 
@@ -44,10 +44,12 @@ def _cached_result(rid: str, kind: str, file_id: str, caption: str):
 
 
 def _article(rid: str, title: str, desc: str, placeholder: str) -> InlineQueryResultArticle:
-    # the ⏳ button matters: Telegram only says which message was posted when it has a keyboard
+    # the ⏳ button matters twice: Telegram only says which message was posted when it has a keyboard, and
+    # if that report never comes (inline feedback off in @BotFather), tapping it starts the download instead
+    kind, _, tok = rid.partition(":")
     return InlineQueryResultArticle(id=rid, title=title, description=desc,
                                     input_message_content=InputTextMessageContent(message_text=placeholder),
-                                    reply_markup=keyboard([[("⏳", "inline:wait")]]))
+                                    reply_markup=keyboard([[("⏳", button_data(kind, tok))]]))
 
 
 @router.inline_query()
@@ -82,30 +84,41 @@ async def inline_query(q: InlineQuery, app: AppState) -> None:
         await q.answer(results, cache_time=0, is_personal=True)
 
 
-@router.chosen_inline_result()
-async def inline_chosen(r: ChosenInlineResult, app: AppState) -> None:
-    """They picked one: download it like any link; the placeholder shows the progress, then the file."""
-    kind, _, tok = r.result_id.partition(":")
-    if kind == "c" or not r.inline_message_id:   # already posted (cached), or not ours
-        return
-    uid = r.from_user.id
+async def _start(app: AppState, uid: int, tok: str, inline_id: str) -> bool:
+    """Start the download for a placeholder. False if that pick is gone (already started, or too old)."""
     pick = app.inline.take(tok, uid)
     if pick is None or app.access is None or not app.access.is_allowed(uid):
-        with M.speaking(await app.prefs.persona(uid)), contextlib.suppress(Exception):
-            await app.api.edit_inline_text(r.inline_message_id, M.INLINE_EXPIRED)
-        return
+        return False
     url, audio = pick
     source = app.source_router.route(url)
-    job = inline_job(uid, url, r.inline_message_id, audio=audio, site=source.name)
+    job = inline_job(uid, url, inline_id, audio=audio, site=source.name)
     pos = await app.queue.enqueue(job)
     log.info("Inline pick from user %s (%s)", uid, source.name)
     await app.db.user_seen(uid, time.time(), request=True)
     if pos > 1:
         with M.speaking(await app.prefs.persona(uid)), contextlib.suppress(Exception):
-            await app.api.edit_inline_text(r.inline_message_id, queued_text(pos, None))
+            await app.api.edit_inline_text(inline_id, queued_text(pos, None))
+    return True
 
 
-@router.callback_query(F.data == "inline:wait")
-async def inline_wait(cb: CallbackQuery) -> None:
-    """Someone tapped ⏳ on a placeholder: she's on it."""
+@router.chosen_inline_result()
+async def inline_chosen(r: ChosenInlineResult, app: AppState) -> None:
+    """They picked one: download it like any link; the placeholder shows the progress, then the file."""
+    kind, _, tok = r.result_id.partition(":")
+    log.info("Inline choice received (%s)", kind)
+    if kind == "c" or not r.inline_message_id:   # already posted (cached), or not ours
+        return
+    uid = r.from_user.id
+    if not await _start(app, uid, tok, r.inline_message_id):
+        with M.speaking(await app.prefs.persona(uid)), contextlib.suppress(Exception):
+            await app.api.edit_inline_text(r.inline_message_id, M.INLINE_EXPIRED)
+
+
+@router.callback_query(F.data.startswith("inline:"))
+async def inline_wait(cb: CallbackQuery, app: AppState) -> None:
+    """Someone tapped ⏳ on a placeholder. Normally she's already on it; if Telegram never reported the pick
+    (inline feedback off), the person who posted it can start it this way."""
+    got = parse_button(cb.data)
+    if got and cb.inline_message_id and await _start(app, cb.from_user.id, got[1], cb.inline_message_id):
+        log.info("Inline download started from the wait button (is inline feedback on in @BotFather?)")
     await cb.answer(M.WORKING)

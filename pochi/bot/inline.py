@@ -71,3 +71,15 @@ async def finish_inline(api, job: Job, files: list, caption: str | None) -> None
     extra = len(files) - 1
     cap = (caption or "") + (f"\n\n➕ +{extra} more in my chat" if extra else "")
     await api.edit_inline_media(job.payload["inline"], files[0].kind, files[0].file_id, cap.strip())
+
+
+def button_data(kind: str, token: str) -> str:
+    """The ⏳ button on a placeholder: tapping it starts the download if Telegram didn't report the pick."""
+    return f"inline:go:{kind}:{token}"
+
+
+def parse_button(data: str) -> tuple[str, str] | None:
+    parts = (data or "").split(":")
+    if len(parts) == 4 and parts[:2] == ["inline", "go"] and parts[2] in ("v", "a"):
+        return parts[2], parts[3]
+    return None
