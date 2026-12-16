@@ -59,10 +59,14 @@ def sent_from(msg: Message, as_document: bool = False) -> SentFile:
     raise PermanentSendError("sent message carries no file")
 
 
-def _media(kind: str, ref, caption: str | None, parse_mode: str | None):
+def _media(kind: str, ref, caption: str | None, parse_mode: str | None, spoiler: bool | None = None):
+    """spoiler: None = the person's setting; True/False = this exact blur (🫣 button). Set here, at creation:
+    aiogram's media objects can't be changed afterwards."""
     cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio,
            "animation": InputMediaAnimation}.get(kind, InputMediaDocument)
     kwargs = {"media": ref, "caption": caption, "parse_mode": parse_mode if caption else None, **spoiler_kwargs(kind)}
+    if spoiler is not None and kind in ("photo", "video", "animation"):
+        kwargs["has_spoiler"] = spoiler
     if cls is InputMediaVideo:
         kwargs["supports_streaming"] = True
     return cls(**kwargs)
@@ -76,10 +80,7 @@ class AiogramApi:
                          spoiler: bool, buttons=None) -> None:
         """🫣 The same file again, blurred or not (Telegram can't blur a message after it's sent otherwise)."""
         def media(cap, pm):
-            m = _media(kind, file_id, cap, pm)
-            if kind in ("photo", "video", "animation"):
-                m.has_spoiler = spoiler
-            return m
+            return _media(kind, file_id, cap, pm, spoiler=spoiler)
         try:
             await self.bot.edit_message_media(chat_id=chat_id, message_id=message_id, media=media(caption, CAPTION_MODE),
                                               reply_markup=keyboard(buttons) if buttons else None)
