@@ -79,7 +79,7 @@ You also get a copy in your own Pochi chat. Only Pochi's friends can do this; an
 
 ## ⚙️ Your settings
 
-Open `/settings`. Each switch is 🟢 on or ⚪ off, with a one-line note saying what it does:
+Open `/settings`. Each switch is 🟢 on or ⚪ off, with a one-line note saying what it does. On your phone, the **⚙️ Open settings** button opens a proper settings screen with real switches (the boss also gets a 👑 tab with the Instagram limit, Big files, the AI and the Pi's temperature); tap Save and Pochi confirms:
 
 | Switch | What it does | Starts |
 |---|---|---|

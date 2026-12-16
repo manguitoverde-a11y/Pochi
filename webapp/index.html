@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Pochi settings</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  /* Pochi's settings screen (a Telegram Mini App). No data lives here: Pochi puts your current settings in the
+     link (?s=…) and Save sends your choices back to her through Telegram. Colors follow your Telegram theme. */
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #f1f1f4);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8a8e);
+    --accent: var(--tg-theme-button-color, #e86aa6);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --line: color-mix(in srgb, var(--hint) 25%, transparent);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 14px 14px 90px; }
+  .hd { display: flex; align-items: center; gap: 12px; margin: 2px 4px 14px; }
+  .av { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: var(--accent-text);
+        display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .t { font-size: 18px; font-weight: 600; } .s { font-size: 13px; color: var(--hint); }
+  .tabs { display: flex; background: var(--card); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+  .tab { flex: 1; text-align: center; font-size: 14px; padding: 8px; border-radius: 9px; color: var(--hint); cursor: pointer; }
+  .tab.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .card { background: var(--card); border-radius: 14px; padding: 2px 14px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 0.5px solid var(--line); flex-wrap: wrap; }
+  .row:last-child { border-bottom: none; }
+  .ic { font-size: 22px; width: 28px; text-align: center; }
+  .lbl { flex: 1; min-width: 0; } .lbl b { display: block; font-weight: 600; } .lbl span { font-size: 13px; color: var(--hint); }
+  .sw { width: 50px; height: 30px; border-radius: 15px; background: var(--line); position: relative; flex-shrink: 0; cursor: pointer; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+               background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
+  .sw.on { background: #34c759; } .sw.on::after { left: 23px; }
+  .seg { display: flex; width: 100%; background: var(--bg); border-radius: 10px; padding: 3px; }
+  .seg div { flex: 1; text-align: center; font-size: 13px; padding: 7px 2px; border-radius: 8px; color: var(--hint); cursor: pointer; }
+  .seg div.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: color-mix(in srgb, #ff9f0a 20%, transparent); color: #b36b00; }
+  .save { display: none; position: fixed; left: 14px; right: 14px; bottom: 14px; background: var(--accent); color: var(--accent-text);
+          border: 0; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 600; }
+  .msg { text-align: center; color: var(--hint); font-size: 13px; margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="hd"><div class="av">🌸</div><div><div class="t">Your settings</div><div class="s">tap Save when you're done</div></div></div>
+
+<div class="tabs" id="tabs" hidden>
+  <div class="tab on" data-t="mine">Mine</div><div class="tab" data-t="boss">👑 Boss</div>
+</div>
+
+<div id="mine">
+  <div class="card">
+    <div class="row"><div class="ic">🌫️</div><div class="lbl"><b>Spoiler blur</b><span>blur photos and videos</span></div>
+      <div class="seg" data-key="spoiler"><div data-v="off">Never</div><div data-v="always">Always</div><div data-v="ask">🕵️‍♀️ Per video</div></div></div>
+    <div class="row"><div class="ic">🎩</div><div class="lbl"><b>Concierge</b><span>calm, formal messages instead of cute ones</span></div><div class="sw" data-key="concierge"></div></div>
+    <div class="row"><div class="ic">🎵</div><div class="lbl"><b>TikTok music</b><span>adds the song to photo slideshows</span></div><div class="sw" data-key="tiktok_music"></div></div>
+    <div class="row"><div class="ic">🧹</div><div class="lbl"><b>Delete my link</b><span>once the video arrives</span></div><div class="sw" data-key="delete_link"></div></div>
+    <div class="row"><div class="ic">🎉</div><div class="lbl"><b>Milestones</b><span>a little party at your 10th, 50th, 100th…</span></div><div class="sw" data-key="milestones"></div></div>
+  </div>
+</div>
+
+<div id="boss" hidden>
+  <div class="card">
+    <div class="row"><div class="ic">📸</div><div class="lbl"><b>Instagram per day</b><span>used today: <span id="igUsed">0</span> / <span id="igVal">40</span></span></div>
+      <input type="range" min="5" max="200" step="5" data-key="ig_budget" id="ig"></div>
+    <div class="row"><div class="ic">🚀</div><div class="lbl"><b>Big files</b><span>up to 1.5 GB <span class="pill">asks first in the chat</span></span></div><div class="sw" data-key="big"></div></div>
+    <div class="row"><div class="ic">🧠</div><div class="lbl"><b>AI (experimental)</b><span id="aiNote">a small AI on the Pi</span></div><div class="sw" data-key="ai"></div></div>
+  </div>
+  <div class="card">
+    <div class="row"><div class="ic">🌡️</div><div class="lbl"><b>Pi right now</b><span id="pi">…</span></div></div>
+  </div>
+</div>
+
+<div class="msg" id="msg"></div>
+<button class="save" id="save">Save</button>
+
+<script>
+(function () {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  let state = {};
+  try {
+    const s = new URLSearchParams(location.search).get("s") || "";
+    const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+    state = JSON.parse(decodeURIComponent(escape(atob(b64 + "===".slice((b64.length + 3) % 4)))));
+  } catch (e) { state = {}; }
+  const mine = state.mine || {}, boss = state.boss || null;
+  const start = JSON.stringify({ mine, boss });
+
+  // fill in what they have now
+  document.querySelectorAll("#mine .sw").forEach(el => el.classList.toggle("on", !!mine[el.dataset.key]));
+  document.querySelectorAll(".seg").forEach(seg => seg.querySelectorAll("div").forEach(d =>
+    d.classList.toggle("on", d.dataset.v === (mine.spoiler || "off"))));
+  if (boss) {
+    document.getElementById("tabs").hidden = false;
+    document.getElementById("ig").value = boss.ig_budget || 40;
+    document.getElementById("igVal").textContent = boss.ig_budget || 40;
+    document.getElementById("igUsed").textContent = boss.ig_used || 0;
+    document.querySelector('#boss .sw[data-key="big"]').classList.toggle("on", boss.big === "on");
+    document.querySelector('#boss .sw[data-key="ai"]').classList.toggle("on", boss.ai === "on" || boss.ai === "loading");
+    if (boss.model) document.getElementById("aiNote").textContent = boss.model;
+    const bits = [];
+    if (boss.temp != null) bits.push(boss.temp + "°C");
+    if (boss.cpu != null) bits.push("CPU " + boss.cpu + "%");
+    bits.push(boss.queue ? boss.queue + " in the queue" : "queue empty");
+    document.getElementById("pi").textContent = bits.join(" · ");
+  }
+
+  function current() {
+    const m = { spoiler: document.querySelector(".seg .on").dataset.v };
+    document.querySelectorAll("#mine .sw").forEach(el => m[el.dataset.key] = el.classList.contains("on"));
+    const out = { v: 1, mine: m };
+    if (boss) out.boss = {
+      ig_budget: +document.getElementById("ig").value,
+      big: document.querySelector('#boss .sw[data-key="big"]').classList.contains("on"),
+      ai: document.querySelector('#boss .sw[data-key="ai"]').classList.contains("on"),
+    };
+    return out;
+  }
+  function changed() {
+    const c = current();
+    const was = JSON.parse(start);
+    const now = { mine: c.mine, boss: c.boss ? { ig_budget: c.boss.ig_budget, big: c.boss.big ? "on" : "off",
+                                                   ai: c.boss.ai ? "on" : "off" } : null };
+    const before = { mine: was.mine, boss: was.boss ? { ig_budget: was.boss.ig_budget,
+                     big: was.boss.big === "on" ? "on" : "off",
+                     ai: (was.boss.ai === "on" || was.boss.ai === "loading") ? "on" : "off" } : null };
+    return JSON.stringify(now) !== JSON.stringify(before);
+  }
+  function refresh() {
+    if (tg && tg.MainButton) { changed() ? tg.MainButton.show() : tg.MainButton.hide(); }
+    else document.getElementById("save").style.display = "block";
+  }
+  function tap() { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); refresh(); }
+
+  document.querySelectorAll(".sw").forEach(el => el.addEventListener("click", () => { el.classList.toggle("on"); tap(); }));
+  document.querySelectorAll(".seg div").forEach(d => d.addEventListener("click", () => {
+    d.parentElement.querySelectorAll("div").forEach(x => x.classList.remove("on")); d.classList.add("on"); tap(); }));
+  document.getElementById("ig").addEventListener("input", e => { document.getElementById("igVal").textContent = e.target.value; refresh(); });
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("on")); t.classList.add("on");
+    document.getElementById("mine").hidden = t.dataset.t !== "mine";
+    document.getElementById("boss").hidden = t.dataset.t !== "boss";
+  }));
+
+  function save() {
+    const data = JSON.stringify(current());
+    if (tg && tg.sendData) { tg.sendData(data); }      // Pochi gets it as a message, and the screen closes
+    else document.getElementById("msg").textContent = "Open this from Pochi's ⚙️ button in Telegram to save.";
+  }
+  document.getElementById("save").addEventListener("click", save);
+  if (tg) {
+    tg.ready(); tg.expand();
+    if (tg.MainButton) { tg.MainButton.setText("Save"); tg.MainButton.onClick(save); }
+  }
+  refresh();
+})();
+</script>
+</body>
+</html>
