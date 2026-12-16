@@ -97,8 +97,6 @@ class Settings:
     cleanup_after_s: float = 60.0            # commands, replies, failed downloads and update notices vanish after this
     cookie_warn_days: int = 7
     cache_enabled: bool = True
-    # ⚙️ the settings screen (a Telegram Mini App on GitHub Pages); empty = only the button menu
-    webapp_url: str = "https://manguitoverde-a11y.github.io/Pochi/"
     # 🚀 big files (Pochi's own Telegram server, switched on from the Boss page)
     big_files: bool = False
     squeeze_to_bytes: int = 50_000_000       # compressing aims for ~40 MB of this (WhatsApp-friendly)

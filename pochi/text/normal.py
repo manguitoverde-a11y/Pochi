@@ -193,10 +193,3 @@ BLURRED = "Blurred."
 UNBLURRED = "Unblurred."
 BLUR_TOO_LATE = "That one can no longer be blurred, I'm afraid."
 BLUR_ALBUM = "🕵️‍♀️ Would you like this album blurred?"
-
-# ⚙️ the settings screen (Mini App)
-SETTINGS_APP_HINT = "The full settings screen is available with the button below."
-SETTINGS_APP_BUTTON = "⚙️ Open settings"
-SETTINGS_SAVED = "✓ Your settings have been updated."
-SETTINGS_SAME = "Nothing needed changing."
-SETTINGS_BAD = "That didn't come through properly, I'm afraid. Kindly try again."

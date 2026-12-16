@@ -205,3 +205,25 @@ async def test_an_albums_share_message_is_deleted_after_30_seconds(db):
     await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
     await asyncio.gather(*s.hiding)
     assert api.calls[-1] == ("delete", ADMIN, 99)
+
+
+# ---- a pop-up for every switch: what changed and what it means ----------------------------------------
+
+def test_every_switch_state_has_a_popup_that_fits():
+    from pochi.bot.prefs import popup
+    cases = [("spoiler", "off"), ("spoiler", "always"), ("spoiler", "ask"), ("concierge", True),
+             ("concierge", False)] + [(k, v) for k in ("tiktok_music", "delete_link", "milestones")
+                                      for v in (True, False)]
+    texts = set()
+    for key, state in cases:
+        text = popup(key, state)
+        assert 20 < len(text) <= 200 and "\n" in text, (key, state)       # a title line, then what it means
+        texts.add(text)
+    assert len(texts) == len(cases)                                       # each one says something different
+    assert "Blur button" in popup("spoiler", "ask") and "1 minute" in popup("spoiler", "ask")
+
+
+def test_boss_switches_have_popups_too():
+    from pochi.bot.prefs import popup
+    for key, state in (("ai", True), ("ai", False), ("everyone", True), ("everyone", False)):
+        assert 20 < len(popup(key, state)) <= 200

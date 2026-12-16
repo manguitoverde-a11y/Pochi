@@ -676,10 +676,3 @@ BLURRED = "blurred~ 🕵️‍♀️"
 UNBLURRED = "unblurred 👀"
 BLUR_TOO_LATE = "too late to blur this one, sowwy 🥺"
 BLUR_ALBUM = "🕵️‍♀️ blur this album? tap below~"
-
-# ⚙️ the settings screen (Mini App)
-SETTINGS_APP_HINT = "or open my full settings screen with the button below~ 👇"
-SETTINGS_APP_BUTTON = "⚙️ Open settings"
-SETTINGS_SAVED = "✓ saved!! ur settings are updated~ 💕"
-SETTINGS_SAME = "nothing changed, all good~ ✨"
-SETTINGS_BAD = "hmm, that didn't come through right 🥺 try again pwease"

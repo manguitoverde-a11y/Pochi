@@ -5,16 +5,13 @@ import logging
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
-from aiogram.types import (CallbackQuery, ChatMemberUpdated, KeyboardButton, Message, ReplyKeyboardMarkup,
-                           ReplyKeyboardRemove, WebAppInfo)
+from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
 
 from ..delivery.aiogram_api import keyboard
 from ..delivery.telegram import PermanentSendError, TransientSendError
 from ..text import messages as M
 from .access import is_admin
-from . import webapp
-from .autodelete import tidy
-from .prefs import DEFAULTS, SAVED, big_confirm_off, big_confirm_on, boss_view, settings_view
+from .prefs import DEFAULTS, boss_view, popup, settings_view
 from .state import AppState
 
 log = logging.getLogger(__name__)
@@ -39,60 +36,6 @@ async def _boss_view(app: AppState):
 async def settings_cmd(message: Message, app: AppState) -> None:
     text, rows = await _view(app, message.from_user.id)
     await message.answer(text, reply_markup=keyboard(rows))
-    if app.settings.webapp_url and message.chat.type == "private":   # ⚙️ the full settings screen too
-        url = webapp.link(app.settings.webapp_url, await webapp.state_for(app.prefs, message.from_user.id),
-                          await _boss_state(app) if is_admin(message.from_user.id, app.settings) else None)
-        await message.answer(M.SETTINGS_APP_HINT, reply_markup=ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text=M.SETTINGS_APP_BUTTON, web_app=WebAppInfo(url=url))]],
-            resize_keyboard=True, one_time_keyboard=True))
-
-
-async def _boss_state(app: AppState) -> dict:
-    """The 👑 tab: what the boss sees and can change on the settings screen."""
-    import asyncio
-    from ..ai.perf import cpu_percent, read_cpu
-    from ..core.report import cpu_temp
-    before = read_cpu()
-    await asyncio.sleep(0.3)
-    temp = cpu_temp()
-    queued, running = await app.queue.counts()
-    return {"ig_budget": await app.ig_guard.daily_budget(), "ig_used": (await app.ig_guard.status()).used_today,
-            "big": "on" if app.big is not None and app.big.state == "on" else "off",
-            "ai": "on" if app.ai is not None and app.ai.state not in ("off", "missing") else "off",
-            "model": getattr(getattr(app.ai, "engine", None), "model", "") or "",
-            "temp": round(temp) if temp is not None else None, "cpu": cpu_percent(before, read_cpu()),
-            "queue": queued + running}
-
-
-@router.message(F.web_app_data)
-async def settings_saved(message: Message, app: AppState) -> None:
-    """⚙️ Save on the settings screen: their own switches, and (boss only) the 👑 part."""
-    tidy()
-    uid = message.from_user.id
-    try:
-        save = webapp.parse_save(message.web_app_data.data)
-    except ValueError as e:
-        log.warning("Settings screen sent something odd: %s", e)
-        await message.answer(M.SETTINGS_BAD, reply_markup=ReplyKeyboardRemove())
-        return
-    changed = await webapp.apply_mine(app.prefs, uid, save.get("mine", {}))
-    big_ask = None
-    if "boss" in save and is_admin(uid, app.settings):
-        boss = save["boss"]
-        if "ig_budget" in boss and boss["ig_budget"] != await app.ig_guard.daily_budget():
-            await app.ig_guard.set_daily_budget(boss["ig_budget"])
-            changed.append("ig_budget")
-        if "ai" in boss and app.ai is not None and boss["ai"] != (app.ai.state not in ("off", "missing")):
-            await (app.ai.turn_on() if boss["ai"] else app.ai.turn_off())
-            changed.append("ai")
-        if "big" in boss and app.big is not None and boss["big"] != (app.big.state == "on") \
-                and app.big.state in ("on", "off"):
-            big_ask = big_confirm_on() if boss["big"] else big_confirm_off(await app.big.minutes_if_off())
-    log.info("Settings screen: %s changed", ", ".join(changed) if changed else "nothing")
-    with M.speaking(await app.prefs.persona(uid)):   # in the voice they just picked
-        await message.answer(M.SETTINGS_SAVED if changed else M.SETTINGS_SAME, reply_markup=ReplyKeyboardRemove())
-    if big_ask:   # 🚀 still asks first, with its warning, like the Boss page
-        await message.answer(big_ask[0], reply_markup=keyboard(big_ask[1]))
 
 
 @router.callback_query(F.data.startswith("igb:"))
@@ -115,10 +58,10 @@ async def ai_toggle(cb: CallbackQuery, app: AppState) -> None:
         return
     if app.ai.state in ("on", "downloading"):
         await app.ai.turn_off()
-        note, alert = "🧠 AI off (its RAM is free again)", False
+        note, alert = popup("ai", False), True
     else:
         state = await app.ai.turn_on()
-        note, alert = {"on": ("🧠 AI on", False),
+        note, alert = {"on": (popup("ai", True), True),
                        "downloading": ("🧠 Downloading the model first (a few minutes). I'll tell you when it's ready.", True),
                        "missing": (app.ai.summary(), True)}.get(state, ("🧠 AI off", False))
     text, rows = await _boss_view(app)
@@ -156,12 +99,12 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         return
     if key == "spoiler":   # 🌫️ three states: off → always → 🕵️‍♀️ per video
-        await app.prefs.next_spoiler(cb.from_user.id)
+        state = await app.prefs.next_spoiler(cb.from_user.id)
     else:
-        await app.prefs.toggle(cb.from_user.id, key)
+        state = await app.prefs.toggle(cb.from_user.id, key)
     _, rows = await _view(app, cb.from_user.id)
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
-    await cb.answer(SAVED)
+    await cb.answer(popup(key, state), show_alert=True)   # a pop-up: what changed and what it means
 
 
 @router.callback_query(F.data == "persona:next")
@@ -174,7 +117,7 @@ async def next_persona(cb: CallbackQuery, app: AppState) -> None:
     with M.speaking(persona):   # redraw the menu in the new voice right away
         text, rows = await _view(app, uid, persona)
         await cb.message.edit_text(text, reply_markup=keyboard(rows))
-        await cb.answer(SAVED)
+        await cb.answer(popup("concierge", persona == "normal"), show_alert=True)
 
 
 @router.callback_query(F.data.startswith("share:"))
@@ -227,13 +170,15 @@ async def channel_buttons(cb: CallbackQuery, app: AppState) -> None:
     if not is_admin(cb.from_user.id, app.settings):
         await cb.answer()
         return
+    note = "Saved"
     if cb.data == "chan:everyone":
         await app.sharing.set_everyone(not await app.sharing.everyone())
+        note = popup("everyone", await app.sharing.everyone())
     elif cb.data == "chan:unlink":
         await app.sharing.unlink()
     text, rows = _channel_view(await app.sharing.channel(), await app.sharing.everyone())
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
-    await cb.answer("Saved")
+    await cb.answer(note, show_alert=note != "Saved")
 
 
 @router.my_chat_member()

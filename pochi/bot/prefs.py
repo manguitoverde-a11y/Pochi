@@ -20,6 +20,31 @@ GUIDE = ("🎵 Music on TikTok photo posts\n"
 PERSONA_BUTTON = "🎩 Concierge  {mark}"
 SAVED = "Saved."
 
+# A pop-up for every switch tap: what it's set to now, then what that means (Telegram allows 200 characters).
+POPUPS = {
+    ("spoiler", "off"): "⚪ Spoiler blur: never\nPhotos and videos arrive clear.",
+    ("spoiler", "always"): "🟢 Spoiler blur: always\nEvery photo and video arrives blurred until it's tapped.",
+    ("spoiler", "ask"): "🕵️‍♀️ Spoiler blur: per video\nEach download comes with a 🕵️‍♀️ Blur button for 1 minute. "
+                        "Tap it to blur that one.",
+    ("concierge", True): "🎩 Concierge: on\nPochi's messages are now calm and formal, like a hotel concierge.",
+    ("concierge", False): "🌸 Concierge: off\nPochi is back to her sweet, cute self.",
+    ("tiktok_music", True): "🎵 TikTok music: on\nPhoto slideshows from TikTok come with their song.",
+    ("tiktok_music", False): "⚪ TikTok music: off\nPhoto slideshows from TikTok come without the song.",
+    ("delete_link", True): "🧹 Delete my link: on\nYour link disappears once the video arrives.",
+    ("delete_link", False): "⚪ Delete my link: off\nYour links stay in the chat.",
+    ("milestones", True): "🎉 Milestones: on\nA little party at your 10th, 50th, 100th… download.",
+    ("milestones", False): "⚪ Milestones: off\nNo milestone messages.",
+    ("ai", True): "🧠 AI: on\nShe writes fresh lines and chats back. The first time she downloads the model "
+                  "(a few minutes).",
+    ("ai", False): "⚪ AI: off\nBack to her saved lines. Its memory is freed right away.",
+    ("everyone", True): "📢 Sharing: everyone\nEach friend sees a Share button under their own downloads.",
+    ("everyone", False): "📢 Sharing: only you\nOnly you see the Share button.",
+}
+
+
+def popup(key: str, state) -> str:
+    return POPUPS.get((key, state), SAVED)
+
 
 class Prefs:
     def __init__(self, db, clock=time.time):
