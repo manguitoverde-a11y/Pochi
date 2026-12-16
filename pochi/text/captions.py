@@ -14,7 +14,8 @@ from urllib.parse import urlparse
 
 SEP = " • "
 NAME_MAX = 25      # names and @handles
-TEXT_MAX = 43      # the italic line: a caption should never run past 2-3 lines on a phone
+TEXT_MAX = 43      # clip()'s default length
+LINE_MAX = 30      # the italic line under the header: one short line on a phone
 MAX_CAPTION = 1024
 
 
@@ -105,6 +106,24 @@ def clip(text, n: int = TEXT_MAX) -> str:
     return text[: n - 1] + "…" if len(text) > n else text
 
 
+_TAG = re.compile(r"^#\w+$")
+
+
+def line(text) -> str:
+    """The post's words as one short line: hashtags at the end dropped, '#' taken off the rest,
+    cut at a word with '…' when it's long."""
+    words = clip(text, 10_000).split()
+    while words and _TAG.match(words[-1]):
+        words.pop()
+    text = " ".join(w[1:] if _TAG.match(w) else w for w in words)
+    if len(text) <= LINE_MAX:
+        return text
+    cut = text[:LINE_MAX]
+    space = cut.rfind(" ")
+    cut = cut[:space] if space >= 12 else cut[:LINE_MAX - 1]
+    return cut.rstrip(" ,.;:-") + "…"
+
+
 def _b(s: str) -> str:
     return f"<b>{html.escape(s)}</b>"
 
@@ -114,7 +133,7 @@ def _code(s: str) -> str:
 
 
 def render(style: Style, *, name=None, handle=None, text=None, badge=None, domain=None) -> str:
-    name, handle, text = clip(name, NAME_MAX), clip(handle, NAME_MAX).lstrip("@"), clip(text)
+    name, handle, text = clip(name, NAME_MAX), clip(handle, NAME_MAX).lstrip("@"), line(text)
     pieces = []
     if domain and not style.label:          # unknown site: its domain
         pieces.append(_code(domain))

@@ -19,6 +19,7 @@ from ..text import messages as M
 from ..text.captions import host_of
 from ..processors.convert import convert
 from ..processors.probe import probe
+from ..processors.details import add_details
 from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
 from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, UserFacingError,
@@ -344,7 +345,7 @@ class Pipeline:
             else:
                 result.items = [await make_telegram_ready(ctx, it) for it in result.items]
         log.info("Processed in %.0f s -> %s", time.monotonic() - t0, _mb(i.path for i in result.items))
-        sent = await self._send(job, result, report)
+        sent = await self._send(job, result, report, ctx)
         if self.d.settings.cache_enabled and sent:
             for k in [key, *result.cache_keys]:
                 await self.d.db.cache_put(k, [{"kind": f.kind, "file_id": f.file_id, **({"size": f.size} if f.size else {})} for f in sent],
@@ -378,7 +379,7 @@ class Pipeline:
         async with self.heavy:
             item = await make_telegram_ready(ctx, MediaItem(src, "video"), max_duration=rec.max_seconds or seconds)
         caption = live_caption(url, rec.author, rec.title)
-        sent = await self._send(job, FetchResult([item], caption, "live"), report)
+        sent = await self._send(job, FetchResult([item], caption, "live"), report, ctx)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
 
@@ -397,7 +398,7 @@ class Pipeline:
             else:
                 item = await convert(ctx, src)
         caption = ""   # like v1: edited videos come back without a caption
-        sent = await self._send(job, FetchResult([item], caption, "local"), report)
+        sent = await self._send(job, FetchResult([item], caption, "local"), report, ctx)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
 
@@ -481,7 +482,7 @@ class Pipeline:
         await self._safe(self.d.db.user_delivered(job.user_id, videos=videos, images=images,
                                                   others=len(kinds) - videos - images, nbytes=nbytes))
 
-    async def _send(self, job: Job, result: FetchResult, report) -> list:
+    async def _send(self, job: Job, result: FetchResult, report, ctx: JobContext | None = None) -> list:
         kinds = {i.kind for i in result.items}
         await report("sending_photo" if kinds == {"photo"} else "sending_audio" if kinds == {"audio"}
                      else "sending_document" if kinds == {"document"} else "sending")
@@ -490,6 +491,8 @@ class Pipeline:
         for item, new in zip(result.items, pochi_names(job.id, [i.path for i in result.items])):
             if item.path != new:          # POCHI<JOBID>: nothing in the file name points back to the post
                 item.path = item.path.rename(new)
+        if ctx is not None:   # 🎬 length, shape and a preview go with every video (never 0:00 / black)
+            result.items = [await add_details(ctx, i) for i in result.items]
         self._fact(job, bytes_out=sum(i.path.stat().st_size for i in result.items if i.path.exists()),
                    files=len(result.items))
         t0 = time.monotonic()

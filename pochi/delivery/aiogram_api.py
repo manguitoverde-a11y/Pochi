@@ -25,6 +25,7 @@ def upload(path: Path) -> FSInputFile:
     return FSInputFile(Path(path), filename=Path(path).name)
 
 
+from .video_meta import video_kwargs   # noqa: E402
 from ..text.captions import plain   # noqa: E402  (HTML caption -> the same words without tags)
 
 
@@ -59,7 +60,17 @@ def sent_from(msg: Message, as_document: bool = False) -> SentFile:
     raise PermanentSendError("sent message carries no file")
 
 
-def _media(kind: str, ref, caption: str | None, parse_mode: str | None, spoiler: bool | None = None):
+def _details(item) -> dict:
+    """🎬 length, shape and preview of a video (see processors/details.py); the preview is always uploaded."""
+    if item is None:
+        return {}
+    kw = video_kwargs(item)
+    if "thumbnail" in kw:
+        kw["thumbnail"] = upload(kw["thumbnail"])
+    return kw
+
+
+def _media(kind: str, ref, caption: str | None, parse_mode: str | None, spoiler: bool | None = None, item=None):
     """spoiler: None = the person's setting; True/False = this exact blur (🕵️‍♀️ button). Set here, at creation:
     aiogram's media objects can't be changed afterwards."""
     cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio,
@@ -69,6 +80,7 @@ def _media(kind: str, ref, caption: str | None, parse_mode: str | None, spoiler:
         kwargs["has_spoiler"] = spoiler
     if cls is InputMediaVideo:
         kwargs["supports_streaming"] = True
+        kwargs.update(_details(item))
     return cls(**kwargs)
 
 
@@ -148,15 +160,16 @@ class AiogramApi:
         except TelegramAPIError as e:
             raise translate(e) from None
 
-    async def _send_single(self, chat_id: int, kind: str, ref, caption: str | None, extra: dict | None = None
-                           ) -> Message:
+    async def _send_single(self, chat_id: int, kind: str, ref, caption: str | None, extra: dict | None = None,
+                           item=None) -> Message:
         b = self.bot
 
         blur = {**spoiler_kwargs(kind), **(extra or {})}
 
         async def fn(cap, pm):
             if kind == "video":
-                return await b.send_video(chat_id, video=ref, caption=cap, parse_mode=pm, supports_streaming=True, **blur)
+                details = {"supports_streaming": True, **_details(item)}
+                return await b.send_video(chat_id, video=ref, caption=cap, parse_mode=pm, **details, **blur)
             if kind == "photo":
                 return await b.send_photo(chat_id, photo=ref, caption=cap, parse_mode=pm, **blur)
             if kind == "animation":
@@ -169,12 +182,14 @@ class AiogramApi:
     async def send_one(self, chat_id: int, item: MediaItem, caption: str | None,
                        as_document: bool = False) -> SentFile:
         kind = "document" if as_document else item.kind
-        msg = await self._send_single(chat_id, kind, self._file(item.path), caption, self._time(item.path))
+        msg = await self._send_single(chat_id, kind, self._file(item.path), caption, self._time(item.path),
+                                      item=item)
         return sent_from(msg)
 
     async def send_group(self, chat_id: int, items: list[MediaItem], caption: str | None) -> list[SentFile]:
         async def fn(cap, pm):
-            media = [_media(it.kind, self._file(it.path), cap if i == 0 else None, pm) for i, it in enumerate(items)]
+            media = [_media(it.kind, self._file(it.path), cap if i == 0 else None, pm, item=it)
+                     for i, it in enumerate(items)]
             return await self.bot.send_media_group(chat_id, media=media, **self._time(*(i.path for i in items)))
         msgs = await self._with_caption(fn, caption)
         return [sent_from(m) for m in msgs]

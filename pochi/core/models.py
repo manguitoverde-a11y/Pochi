@@ -38,6 +38,11 @@ def kind_for_path(path: Path) -> MediaKind | None:
 class MediaItem:
     path: Path
     kind: MediaKind
+    # videos: sent along so Telegram shows the length and a preview (never 0:00 and a black box)
+    duration: int | None = None
+    width: int | None = None
+    height: int | None = None
+    thumb: Path | None = None
 
 
 @dataclass

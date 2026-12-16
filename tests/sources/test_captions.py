@@ -107,3 +107,28 @@ def test_plain_text_fallback_strips_the_html():
 def test_twitch_vod_links_get_the_badge():
     assert Generic().caption_for(out(uploader="somebody", title="speedrun"), "https://www.twitch.tv/videos/123") == \
         "🟪 <b>somebody</b> • <code>VOD</code>\n<i>speedrun</i>"
+
+
+# --- one short line under the header -------------------------------------------------------------------
+
+def test_the_caption_line_is_one_short_line_without_hashtags():
+    c = C.caption("instagram", handle="someone", text="wish them the best 😭🙏 #h3h3 #ethanklein #comedy")
+    assert c.split("\n")[1] == "<i>wish them the best 😭🙏</i>"
+
+
+def test_long_text_is_cut_at_a_word():
+    line = C.line("Getting cracked by this DEMON GIRL teaches us a lesson")
+    assert len(line) <= C.LINE_MAX == 30
+    assert line == "Getting cracked by this DEMON…"
+
+
+def test_only_hashtags_means_no_second_line():
+    assert C.caption("tiktok", handle="someone", text="#fyp #viral #foryou") == "🎵 <b>@someone</b>"
+
+
+def test_one_long_word_is_still_cut():
+    assert C.line("a" * 80) == "a" * 29 + "…"
+
+
+def test_hashtags_in_the_middle_of_a_sentence_keep_the_words():
+    assert C.line("so #blessed with this view") == "so blessed with this view"

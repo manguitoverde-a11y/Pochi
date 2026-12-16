@@ -21,6 +21,7 @@ class ProbeInfo:
     channels: int | None = None      # audio channels
     abitrate: int | None = None      # audio bits per second, when the container reports it
     pix_fmt: str | None = None       # e.g. yuv420p; WhatsApp only plays 8-bit 4:2:0
+    rotation: int = 0                # 90/270: a phone video filmed upright (shown turned)
 
 
 async def probe(runner: Runner, path: Path, *, timeout: float) -> ProbeInfo:
@@ -46,7 +47,22 @@ async def probe(runner: Runner, path: Path, *, timeout: float) -> ProbeInfo:
     return ProbeInfo(vcodec=(v or {}).get("codec_name"), acodec=(a or {}).get("codec_name"), duration=duration,
                      width=(v or {}).get("width"), height=(v or {}).get("height"), size=size,
                      format_name=fmt.get("format_name", ""), channels=(a or {}).get("channels"),
-                     abitrate=_int((a or {}).get("bit_rate")), pix_fmt=(v or {}).get("pix_fmt"))
+                     abitrate=_int((a or {}).get("bit_rate")), pix_fmt=(v or {}).get("pix_fmt"),
+                     rotation=_rotation(v or {}))
+
+
+def _rotation(stream: dict) -> int:
+    """How far the player turns the picture: the display matrix (new) or the old 'rotate' tag."""
+    turn = None
+    for side in stream.get("side_data_list") or []:
+        if "rotation" in side:
+            turn = side["rotation"]
+    if turn is None:
+        turn = (stream.get("tags") or {}).get("rotate")
+    try:
+        return int(round(float(turn))) % 360 if turn is not None else 0
+    except (TypeError, ValueError):
+        return 0
 
 
 def _int(value) -> int | None:

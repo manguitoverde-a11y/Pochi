@@ -38,3 +38,16 @@ def test_profile_picture_types_exist():
     from aiogram.types import InputProfilePhotoAnimated, InputProfilePhotoStatic  # noqa: F401
     from aiogram import Bot
     assert hasattr(Bot, "set_my_profile_photo")
+
+
+def test_videos_carry_their_length_size_and_preview(tmp_path):
+    """No more 0:00 and black boxes: the details go with the upload, in a group too."""
+    pytest.importorskip("aiogram")
+    from pochi.core.models import MediaItem
+    from pochi.delivery.aiogram_api import _media
+    thumb = tmp_path / "v.thumb.jpg"
+    thumb.write_bytes(b"jpg")
+    item = MediaItem(tmp_path / "v.mp4", "video", duration=9, width=720, height=1280, thumb=thumb)
+    m = _media("video", "F1", None, None, item=item)
+    assert (m.duration, m.width, m.height, m.supports_streaming) == (9, 720, 1280, True)
+    assert m.thumbnail is not None
