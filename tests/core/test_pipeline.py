@@ -129,6 +129,16 @@ async def fake_resolve(host):
     return ["93.184.216.34"]   # every test host looks public
 
 
+@pytest.fixture(autouse=True)
+def no_real_ffmpeg_for_details(monkeypatch):
+    """These jobs use fake files and a 0.5 s limit: skip reading video details (tested in test_details.py)."""
+    import pochi.core.pipeline as pl
+
+    async def same(ctx, item):
+        return item
+    monkeypatch.setattr(pl, "add_details", same)
+
+
 @pytest.fixture
 async def env(tmp_path):
     db = await Database.open(tmp_path / "p.db")
