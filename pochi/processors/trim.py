@@ -52,6 +52,31 @@ def fmt_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
 
 
+KEYFRAME_SLACK_S = 0.5   # a fast (copy) cut may start this much early; more than that → cut precisely
+
+
+async def keyframe_gap(ctx: JobContext, src: Path, start: float) -> float | None:
+    """How far before `start` the nearest keyframe is (a copy cut has to begin there). None = unknown."""
+    if start <= 0:
+        return 0.0
+    res = await ctx.runner.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey",
+                                "-show_entries", "frame=pts_time,best_effort_timestamp_time", "-of", "csv=p=0",
+                                "-read_intervals", f"{max(0.0, start - 60):.3f}%{start + 0.05:.3f}", str(src)],
+                               timeout=ctx.settings.timeout_probe_s, stage="probe")
+    if res.returncode != 0:
+        return None
+    times = []
+    for line in res.stdout.splitlines():
+        for part in line.split(","):
+            try:
+                times.append(float(part))
+                break
+            except ValueError:
+                continue
+    before = [t for t in times if t <= start + 0.01]
+    return start - max(before) if before else None
+
+
 async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | None,
                info: ProbeInfo | None = None) -> MediaItem:
     if info is None:
@@ -64,7 +89,11 @@ async def trim(ctx: JobContext, src: Path, spec: TrimSpec, duration: float | Non
     length = end - spec.start
     out = src.with_name(f"{src.stem}.trim{'x' if spec.exact else ''}.mp4")
     audio = (await plan_audio(ctx, src, info)).args()
-    if spec.exact or video_plan(info) == "reencode":
+    precise = spec.exact or video_plan(info) == "reencode"
+    if not precise:   # keyframes far before the start would make a copy cut seconds too long
+        gap = await keyframe_gap(ctx, src, spec.start)
+        precise = gap is None or gap > KEYFRAME_SLACK_S
+    if precise:
         args = ["-i", str(src), "-ss", f"{spec.start:.3f}", "-t", f"{length:.3f}", "-map", "0:v:0", "-map",
                 "0:a:0?", *X264, *audio, "-movflags", "+faststart"]
         await run_ffmpeg(ctx, args, out, reencode_timeout(ctx, length), "reencode")

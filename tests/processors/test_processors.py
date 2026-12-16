@@ -126,3 +126,18 @@ async def test_reencode_timeout_scales_with_duration(tmp_path):
     await make_telegram_ready(c, MediaItem(src, "video"))
     assert seen["timeout"] == 3000
     await db.close()
+
+
+@pytest.mark.anyio
+async def test_fast_trim_is_the_length_asked_even_with_far_apart_keyframes(ctx):
+    """A copy cut can only start on a keyframe. When the nearest one is seconds before the start, the clip
+    would come out too long (0:15-0:20 gave 10 s): then Pochi cuts precisely instead."""
+    import subprocess
+    from pochi.processors.probe import probe
+    src = ctx.workdir / "long_gop.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=30",
+                    "-f", "lavfi", "-i", "sine=duration=30", "-shortest", "-c:v", "libx264", "-g", "300",
+                    "-keyint_min", "300", "-sc_threshold", "0", "-c:a", "aac", str(src)], check=True)
+    out = await trim(ctx, src, TrimSpec(15, 20, False), duration=30.0)
+    info = await probe(ctx.runner, out.path, timeout=30)
+    assert abs(info.duration - 5) < 0.4, info.duration
