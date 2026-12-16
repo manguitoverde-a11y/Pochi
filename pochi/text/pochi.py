@@ -533,6 +533,7 @@ HELP_ADMIN = (
     "/cookies — site logins · /update — get the newest me (i finish running downloads first)\n"
     "/perf — how each site is doing · /report — my week in numbers\n"
     "/label — give a site its own caption\n"
+    "/pfp — my profile picture from a video (a seamless loop) or photo\n"
     "/backup — a copy of my data (send it back to restore it)"
 )
 

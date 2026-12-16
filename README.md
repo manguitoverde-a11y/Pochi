@@ -133,6 +133,7 @@ Pochi works fine without any of these. The boss can turn them on when wanted:
 - **Backups** every Sunday (or `/backup` any time). Send the file back to restore everything with one tap.
 - **Reports:** `/report` for the week in numbers (plus heads-ups about cookies, storage and the Pi's temperature), and `/perf` for how each site is doing.
 - **Early warnings** when a site keeps failing, and when a cookie is about to expire.
+- **🖼️ `/pfp`** changes her profile picture: send a video and she turns its first 5 seconds into a seamless 10-second loop (forward, then backward), cropped to a square. A photo works too.
 - **Her download tools update themselves** every night, without a restart.
 - **A readable console:** `pochi-logs` on the Pi.
 

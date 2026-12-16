@@ -123,6 +123,55 @@ async def update_cmd(message: Message, app: AppState) -> None:
     task.add_done_callback(_UPDATES.discard)
 
 
+PFP_USAGE = ("🖼️ To change my profile picture, send /pfp with a video or photo (in its caption), or reply /pfp "
+             "to one.\nVideos become a 10 s loop: the first 5 s forward, then backward, cropped to a square.")
+PFP_WORKING = "🎬 making my new look… (a few seconds)"
+PFP_DONE = "✓ new look!! here's my loop 💕"
+PFP_DONE_PHOTO = "✓ new look!! 💕"
+PFP_FAILED = "⚠️ couldn't change my picture: {why}"
+
+
+@router.message(Command("pfp"))
+async def pfp_cmd(message: Message, app: AppState) -> None:
+    """🖼️ Boss only: a video (→ a seamless boomerang loop) or a photo becomes Pochi's profile picture."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    from ..core.models import MediaItem
+    from ..processors.avatar import make_avatar
+    from .routes_media import video_of
+    target = next((m for m in (message, message.reply_to_message) if m is not None and (video_of(m) or m.photo)),
+                  None)
+    if target is None:
+        await message.answer(PFP_USAGE)
+        return
+    note = await message.answer(PFP_WORKING)
+    animated = video_of(target) is not None
+    try:
+        if animated:
+            file_id, size = video_of(target)
+            if size and size > app.settings.max_download_bytes:
+                raise ValueError(f"that video is over {round(app.settings.max_download_bytes / 1e6)} MB")
+        else:
+            file_id = target.photo[-1].file_id
+        with tempfile.TemporaryDirectory(prefix="pochi-pfp-") as d:
+            src = Path(d) / ("in.mp4" if animated else "in.jpg")
+            await app.api.download_file(file_id, src)
+            out = await make_avatar(app.runner, src, Path(d), animated=animated)
+            await app.api.set_profile_photo(out, animated=animated)
+            log.info("Profile picture changed by the boss (%s)", "video loop" if animated else "photo")
+            if animated:   # show the boss the finished loop
+                await app.api.send_one(message.chat.id, MediaItem(out, "animation"), PFP_DONE)
+            else:
+                await message.answer(PFP_DONE_PHOTO)
+    except Exception as e:
+        log.warning("Profile picture change failed: %s", e)
+        await message.answer(PFP_FAILED.format(why=str(e)[:120]))
+    finally:
+        with contextlib.suppress(Exception):
+            await app.api.delete(message.chat.id, note.message_id)
+
+
 @router.message(Command("cookies"))
 async def cookies_cmd(message: Message, app: AppState) -> None:
     if not is_admin(message.from_user.id, app.settings):

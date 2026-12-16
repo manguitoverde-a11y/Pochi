@@ -37,4 +37,5 @@ ADMIN_COMMANDS = USER_COMMANDS + [
     ("report", "my week in numbers 📊"),
     ("backup", "save a copy of my data 🗄️"),
     ("label", "give a site its own caption 🏷️"),
+    ("pfp", "change my profile picture (video or photo) 🖼️"),
 ]

@@ -30,3 +30,11 @@ def test_blurred_media_is_built_in_one_go():
     assert _media("photo", "F1", "cap", "HTML", spoiler=True).has_spoiler is True
     assert _media("video", "F1", None, None, spoiler=False).has_spoiler is False
     assert not getattr(_media("document", "F1", None, None, spoiler=True), "has_spoiler", False)
+
+
+def test_profile_picture_types_exist():
+    """🖼️ /pfp needs aiogram's profile photo types (Bot API 9+)."""
+    pytest.importorskip("aiogram")
+    from aiogram.types import InputProfilePhotoAnimated, InputProfilePhotoStatic  # noqa: F401
+    from aiogram import Bot
+    assert hasattr(Bot, "set_my_profile_photo")

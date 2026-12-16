@@ -92,6 +92,16 @@ class AiogramApi:
             elif "not modified" not in str(e).lower():
                 raise translate(e) from None
 
+    async def set_profile_photo(self, path: Path, animated: bool) -> None:
+        """🖼️ Pochi's own profile picture: a looping video (its first frame is the still) or a photo."""
+        from aiogram.types import InputProfilePhotoAnimated, InputProfilePhotoStatic
+        photo = (InputProfilePhotoAnimated(animation=upload(path), main_frame_timestamp=0) if animated
+                 else InputProfilePhotoStatic(photo=upload(path)))
+        try:
+            await self.bot.set_my_profile_photo(photo=photo)
+        except TelegramAPIError as e:
+            raise translate(e) from None
+
     async def edit_inline_text(self, inline_id: str, text: str) -> None:
         """📲 The placeholder Pochi posted in another chat (inline mode)."""
         try:
