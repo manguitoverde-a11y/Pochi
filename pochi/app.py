@@ -26,7 +26,7 @@ from .ai.switch import AiSwitch
 from .ai.writer import AiLines
 from . import bigfiles as BF
 from .bot.autodelete import Cleaner
-from .bot.middleware import AccessMiddleware, CleanupMiddleware, PersonaMiddleware, SentMessages
+from .bot.middleware import AccessMiddleware, ActivityMiddleware, CleanupMiddleware, PersonaMiddleware, SentMessages
 from .bot.state import AppState
 from .bot.status import AdminNotifier, ChatStatusReporter
 from .bot.users import AccessList
@@ -238,6 +238,7 @@ async def amain() -> None:
                                      f"cookies until you send one with /cookies.")
 
     dp = Dispatcher()
+    dp.update.outer_middleware(ActivityMiddleware(ai_switch.lines.poke))   # 🧠 busy: the AI writer waits
     access = AccessList(settings, db)
     await access.load()
     dp.message.outer_middleware(AccessMiddleware(access, cleaner))
@@ -317,7 +318,9 @@ async def amain() -> None:
     report = asyncio.create_task(weekly(settings, db, notifier, api, stop), name="weekly")
     tools = asyncio.create_task(nightly_tools(settings, db, queue, deps.runner, notifier, stop, cleaner), name="tools")
     tidier = asyncio.create_task(cleaner.loop(stop), name="cleanup")
-    ai_writer = asyncio.create_task(ai_switch.lines.loop(stop, busy=pipeline.heavy.locked), name="ai")
+    pipeline.after_job = ai_switch.lines.poke   # 🧠 the AI writes only when Pochi is idle
+    ai_writer = asyncio.create_task(
+        ai_switch.lines.loop(stop, busy=lambda: pipeline.active > 0 or pipeline.heavy.locked()), name="ai")
     with contextlib.suppress(Exception):
         await ai_switch.restore()   # 🧠 back on if the boss left it on
     try:

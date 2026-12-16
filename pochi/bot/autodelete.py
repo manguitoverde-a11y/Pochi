@@ -54,7 +54,7 @@ class Tidy:
     user_message_id: int | None
     tidy: bool
     keep: bool = False
-    after: float | None = None   # a different time than usual (chatting with the AI: 5 minutes)
+    after: float | None = None   # a different time than usual
     sent: list[int] = field(default_factory=list)
 
 

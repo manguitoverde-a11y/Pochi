@@ -34,8 +34,8 @@ POPUPS = {
     ("delete_link", False): "⚪ Delete my link: off\nYour links stay in the chat.",
     ("milestones", True): "🎉 Milestones: on\nA little party at your 10th, 50th, 100th… download.",
     ("milestones", False): "⚪ Milestones: off\nNo milestone messages.",
-    ("ai", True): "🧠 AI: on\nShe writes fresh lines and chats back. The first time she downloads the model "
-                  "(a few minutes).",
+    ("ai", True): "🧠 AI: on\nShe writes fresh lines while she's idle, and stops the moment a link arrives. "
+                  "First time: a few minutes to download the model.",
     ("ai", False): "⚪ AI: off\nBack to her saved lines. Its memory is freed right away.",
     ("everyone", True): "📢 Sharing: everyone\nEach friend sees a Share button under their own downloads.",
     ("everyone", False): "📢 Sharing: only you\nOnly you see the Share button.",

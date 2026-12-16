@@ -1,7 +1,6 @@
 """/live <link> records a stream; any other message with links → one job per link."""
 from __future__ import annotations
 
-import asyncio
 
 import time
 
@@ -12,6 +11,7 @@ from aiogram.types import CallbackQuery, Message
 from ..core.models import Job, new_job_id
 from ..text import messages as M
 from ..text.urls import extract_urls
+from . import faq
 from .access import is_admin
 from .autodelete import keep, tidy
 from .parsing import command_name, parse_live
@@ -77,18 +77,11 @@ async def links(message: Message, app: AppState) -> None:
     if not urls:   # a stray command or chat: nudge, then both are tidied away
         cmd = command_name(text)
         tidy()
-        reply = None
-        if not cmd and text and app.ai is not None and app.ai.on:   # 🧠 chat back in character
-            async def keep_typing():   # "typing…" fades after 5 s: keep it on while she thinks
-                while True:
-                    await app.api.send_chat_action(message.chat.id, "typing")
-                    await asyncio.sleep(4)
-            typing = asyncio.create_task(keep_typing())
-            try:
-                reply = await app.ai.chat(M.persona_var.get(), text, message.chat.id)
-            finally:
-                typing.cancel()
-        await message.reply(reply or (M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}") if cmd else M.NO_LINK))
+        if cmd:
+            await message.reply(M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}"))
+        else:   # 💬 her own customer service: written answers, always right and in character
+            reply = faq.answer(text or "", M.persona_var.get(), faq.sizes_for(app.settings))
+            await message.reply(reply or (M.DONT_KNOW if faq.is_question(text or "") else M.NO_LINK))
         return
     await enqueue_links(message, app, urls)
 

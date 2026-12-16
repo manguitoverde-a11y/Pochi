@@ -124,7 +124,7 @@ say "7/9 Experimental AI (optional)…"
 if command -v ollama >/dev/null; then
   ok "the AI engine (Ollama) is already installed; turn the AI on in Telegram: /settings → 👑 Boss settings → 🧠"
 else
-  printf '   Pochi can use a small AI model (about 1 GB) to write fresh lines and chat back.\n'
+  printf '   Pochi can use a small AI model (about 1 GB) to write fresh lines while Pochi is idle.\n'
   printf '   It only uses RAM while you have it switched on in Telegram. Install it? [y/N] '
   read -r want_ai </dev/tty || want_ai=""
   case "$want_ai" in

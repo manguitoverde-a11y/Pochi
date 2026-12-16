@@ -93,6 +93,8 @@ class Pipeline:
         # Two lanes (a live recording doesn't hold up normal links), but the heavy ffmpeg step
         # (re-packing, squishing, MP3) only ever runs once at a time so the Pi isn't overloaded.
         self.heavy = asyncio.Lock()
+        self.active = 0                 # jobs running right now (the AI writer waits for 0)
+        self.after_job = lambda: None   # called when each job ends
         self._eta_shown: dict[str, str] = {}   # last Instagram wait message shown per job
         self._facts: dict[str, dict] = {}       # per running job: timer, cache hit, sizes (for job_metrics)
 
@@ -547,7 +549,12 @@ class Pipeline:
                 log.exception("queue error")
                 job = None
             if job is not None:
-                await self.run(job)
+                self.active += 1
+                try:
+                    await self.run(job)
+                finally:
+                    self.active -= 1
+                    self.after_job()
                 continue
             self.d.queue.wakeup.clear()
             try:

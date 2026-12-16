@@ -7,12 +7,10 @@ import asyncio
 import contextlib
 import logging
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 from ..text import messages as M
 from .perf import AiPerf, cpu_percent
-from .writer import CHAT_OOPS, ChatMemory, chat_reply, language
 
 log = logging.getLogger(__name__)
 
@@ -34,20 +32,6 @@ def _gb(n: float) -> str:
     return f"{n / 1e9:.1f} GB"
 
 
-@dataclass
-class ChatStats:
-    replies: int = 0
-    fallbacks: int = 0
-    seconds: float = 0.0
-
-    def record(self, seconds: float, ok: bool) -> None:
-        self.seconds += seconds
-        if ok:
-            self.replies += 1
-        else:
-            self.fallbacks += 1
-
-
 MISSING = ("🧠 The AI engine (Ollama) isn't installed on the Pi yet. Run the installer again and answer "
            "yes to the AI step, then turn this on.")
 
@@ -56,10 +40,8 @@ class AiSwitch:
     def __init__(self, db, engine, lines, notify=None, clock=time.monotonic, free_ram=free_ram):
         self.db, self.engine, self.lines, self.notify = db, engine, lines, notify
         self.clock, self.free_ram = clock, free_ram
-        self.chat_stats = ChatStats()
         self.since: float | None = None
         self.state = "off"
-        self.memory = ChatMemory()   # the last few messages per chat, for chatting back
         self._pull: asyncio.Task | None = None
 
     @property
@@ -119,7 +101,6 @@ class AiSwitch:
         self.since = None
         self.lines.enabled = False
         self.lines.clear()
-        self.memory = ChatMemory()
         M.ai = None
         if self._pull is not None:
             self._pull.cancel()
@@ -140,26 +121,9 @@ class AiSwitch:
         await self.db.kv_set("ai_model", new)
         self.lines.stats = type(self.lines.stats)()
         self.lines.perf = AiPerf()
-        self.chat_stats = ChatStats()
         if was_on:
             await self.turn_on()
         return new
-
-    async def chat(self, persona: str, text: str, chat_id: int) -> str | None:
-        """Chat back (timed for the dashboard). None = use the usual nudge."""
-        self.lines.hold(90)   # the chat gets the model first: no fresh lines while they talk
-        t0, c0 = self.clock(), self.lines.cpu()
-        reply = await chat_reply(self.engine, persona, text, memory=self.memory, chat_id=chat_id)
-        took, cpu = self.clock() - t0, cpu_percent(c0, self.lines.cpu())
-        self.chat_stats.record(took, ok=reply is not None)
-        self.lines.perf.record("chat", took, cpu)
-        secs, avg_cpu, n = self.lines.perf.avg("chat")
-        log.info("AI: Chat reply in %.1f s, CPU %d%% | avg %.1f s, %d%% (%d chat%s)%s", took, cpu, secs, avg_cpu, n,
-                 "" if n == 1 else "s", "" if reply is not None else " - fell back")
-        if reply is None:   # mid-chat: a chat line in the chat's language, not the link nudge
-            lang = language(text, self.memory.get(chat_id)[1])
-            return CHAT_OOPS[lang].get(persona, CHAT_OOPS[lang]["normal"])
-        return reply
 
     async def dashboard(self) -> str:
         """The Boss page's AI section: what's running, its RAM, uptime and speed. Short lines for phones."""
@@ -174,22 +138,17 @@ class AiSwitch:
                  f"  RAM: {_gb(ram)} in use" if ram else "  RAM: model asleep (wakes when needed)",
                  f"  Pi has {_gb(self.free_ram())} free",
                  f"  On for {mins // 60}h {mins % 60:02d}m"]
-        cpu_n = [self.lines.perf.avg(k) for k in ("chat", "lines")]
-        if any(n for _, _, n in cpu_n):
-            total = sum(n for _, _, n in cpu_n)
-            lines.append(f"  CPU while thinking: {round(sum(c * n for _, c, n in cpu_n) / total)}%")
-        ls, cs = self.lines.stats, self.chat_stats
-        tries, chats = ls.written + ls.rejected, cs.replies + cs.fallbacks
+        _, cpu, n = self.lines.perf.avg("lines")
+        if n:
+            lines.append(f"  CPU while thinking: {cpu}%")
+        ls = self.lines.stats
+        tries = ls.written + ls.rejected
         if tries:
             lines += [f"  Lines: {ls.written} written · {round(100 * ls.rejected / tries)}% rejected",
                       f"    {ls.seconds / tries:.1f} s each"]
         else:
             lines.append("  Lines: none yet")
-        if chats:
-            lines += [f"  Chat: {cs.replies} repl{'y' if cs.replies == 1 else 'ies'} · {cs.seconds / chats:.1f} s each",
-                      f"    {cs.fallbacks} fell back to the usual nudge"]
-        else:
-            lines.append("  Chat: none yet")
+        lines.append("  Writes only while I'm idle")
         return "\n".join(lines)
 
     def summary(self) -> str:
@@ -200,4 +159,4 @@ class AiSwitch:
         if self.state == "on":
             return f"🧠 AI: on · {self.engine.model}"
         return (f"🧠 AI (experimental): off · {getattr(self.engine, 'model', '')}\n"
-                "Writes her lines fresh and chats back. Uses RAM only while on.")
+                "Writes fresh lines for her messages while she's idle. Uses RAM only while on.")

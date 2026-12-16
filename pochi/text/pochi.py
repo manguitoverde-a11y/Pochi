@@ -468,6 +468,11 @@ UNKNOWN_COMMAND = (
     "oops, {cmd} isn't in my brain~ tap /help to see my skills o///o",
     "i can't do {cmd} (｡•́︿•̀｡) check /help for what i actually know!",
 )
+DONT_KNOW = (   # a question about something she doesn't do: honest, never made up
+    "hmm pochi doesn't know that one 🥺 i only know about downloads~ tap /help to see everything i can do 💕",
+    "ooh, that's outside my brain (｡•́︿•̀｡) i'm all about downloads~ /help shows my tricks ✨",
+    "sowwy, i don't know that one 🥺 ask me about downloads, blur, trim and stuff~ or tap /help 🎀",
+)
 NO_LINK = (
     "send me a link pwease :3 (or a video with /trim or /convert) /help for more~",
     "where's the link?! drop a url or use /trim or /convert uwu /help has info ✨",

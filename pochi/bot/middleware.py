@@ -92,3 +92,15 @@ class SentMessages(BaseRequestMiddleware):
             if type(method).__name__ == "SendMessage":
                 note_sent("SendMessage", result.chat.id, result.message_id)
         return result
+
+
+class ActivityMiddleware(BaseMiddleware):
+    """Every message, tap or inline query tells the AI writer Pochi is in use (it waits for quiet)."""
+
+    def __init__(self, poke):
+        self.poke = poke
+
+    async def __call__(self, handler, event, data):
+        with contextlib.suppress(Exception):
+            self.poke()
+        return await handler(event, data)

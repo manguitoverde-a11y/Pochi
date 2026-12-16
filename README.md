@@ -27,7 +27,7 @@
    ```
 3. **Get your video.** It arrives in the chat. Her messages and your link tidy themselves away after a minute, so the chat stays a clean wall of your downloads.
 
-Stuck? Send `/help` any time.
+Stuck? Send `/help`, or just ask her ("how do I blur?", "¿cómo recorto un video?"). She answers questions about herself from written answers, so they're always right, and says so honestly when she doesn't know.
 
 ## 🔗 What she can grab
 
@@ -113,7 +113,7 @@ Pochi works fine without any of these. The boss can turn them on when wanted:
 | Feature | What it adds | Default | How to turn it on | Worth knowing |
 |---|---|---|---|---|
 | 🚀 **Big files** | Sends and receives up to **1.5 GB** instead of 50 MB. Short videos are still squeezed so they play in WhatsApp; long ones go as they are, with a 📱 *WhatsApp?* button that explains how to share them | Off | 👑 Boss settings → 🚀 Big files. Needs two numbers from my.telegram.org (she shows the steps) | First setup takes 30–60 min. Turning it off can mean a 10-minute pause (Telegram's rule). Both switches ask first |
-| 🧠 **AI (experimental)** | A small AI on the Pi (no cloud) writes fresh lines for Pochi and chats back when someone says hi, in English or Spanish | Off | 👑 Boss settings → 🧠 AI | Uses about 1 GB of RAM and some CPU while on. Switching it off frees it at once |
+| 🧠 **AI (experimental)** | A small AI on the Pi (no cloud) writes fresh lines for Pochi, only while she's idle (it stops the moment a link arrives) | Off | 👑 Boss settings → 🧠 AI | Uses about 1 GB of RAM while on, and CPU only when nobody is using Pochi. Switching it off frees it at once |
 | 📲 **Use her in any chat** | The `@` + name + link trick above | Off | In @BotFather: `/setinline`, then `/setinlinefeedback` → 100% | One-time setup |
 | 📢 **Share to a channel** | A 📢 Share button under each download that posts it to your Telegram channel (it hides itself after 30 seconds) | Off | Add Pochi to your channel as an admin, then `/channel` | The boss decides if only they can share, or everyone |
 | 🍪 **Logged-in sites** | Downloads that need an account (Instagram stories, private-ish posts, some X and Reddit media) | Off | Send Pochi the site's cookies file with `/cookies` | Instagram is paced and limited per day to keep the account safe |

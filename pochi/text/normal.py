@@ -98,6 +98,10 @@ EDIT_TOO_BIG = "That video is too large. /trim and /convert work on videos up to
 # --- chatting --------------------------------------------------------------------------------------
 PRIVATE_BOT = "🔒 My apologies. This service is for members only."
 UNKNOWN_COMMAND = "I'm not familiar with {cmd}. /help lists what I offer."
+DONT_KNOW = (
+    "I'm afraid that's outside my knowledge. I look after downloads. /help lists everything I offer.",
+    "That one is beyond my remit, I'm afraid. /help lists everything I offer.",
+)
 NO_LINK = (
     "🔗 Whenever you're ready, send me a link (or a video with /trim or /convert). /help lists everything.",
     "🔗 A link is all I need (or a video with /trim or /convert). /help lists everything.",
