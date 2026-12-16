@@ -80,7 +80,7 @@ class Deps:
     resolve: Any = None   # DNS lookup used to refuse local-network links (tests inject a fake)
     prefs: Any = None     # bot.prefs.Prefs (personal settings); None = defaults
     sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
-    blur: Any = None      # bot.blur.BlurOffers (🫣 per-video blur button); None = off
+    blur: Any = None      # bot.blur.BlurOffers (🕵️‍♀️ per-video blur button); None = off
 
 
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
@@ -257,7 +257,7 @@ class Pipeline:
         wa = whatsapp_rows(files, self.d.settings.whatsapp_bytes) if self.d.settings.big_files else None
         blur_tok = None
         if self.d.blur is not None and self.d.prefs is not None and \
-                await self._safe(self.d.prefs.spoiler_mode(job.user_id)) == "ask":   # 🫣 per video
+                await self._safe(self.d.prefs.spoiler_mode(job.user_id)) == "ask":   # 🕵️‍♀️ per video
             blur_tok = self.d.blur.offer(job.chat_id, files, caption)
         single = len(message_ids) == 1
         blur_rows = self.d.blur.rows(blur_tok) if blur_tok and single else []
@@ -271,7 +271,7 @@ class Pipeline:
                 await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
         if extra and not added and single:
             await self._safe(self.d.api.add_buttons(job.chat_id, message_ids[0], extra))
-        if blur_tok and single:      # the 🫣 button goes after a minute; 📱 WhatsApp? stays
+        if blur_tok and single:      # the 🕵️‍♀️ button goes after a minute; 📱 WhatsApp? stays
             self.d.blur.hide_later(job.chat_id, message_ids[0], keep=wa)
         elif blur_tok:               # an album: a small note under it, gone after a minute
             note = await self._safe(self.d.api.send_text(job.chat_id, M.BLUR_ALBUM,

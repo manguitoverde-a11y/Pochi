@@ -931,6 +931,6 @@ async def test_per_video_blur_puts_a_button_under_the_download(env):
     src.behaviour = ["video"]
     await run(deps, link())
     (mid, rows), = deps.api.buttons
-    assert mid == 77 and rows[0][0][0] == "🫣 Blur" and rows[0][0][1].startswith("blur:")
+    assert mid == 77 and rows[0][0][0] == "🕵️‍♀️ Blur" and rows[0][0][1].startswith("blur:")
     for t in list(deps.blur.hiding):
         t.cancel()

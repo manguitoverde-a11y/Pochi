@@ -1,8 +1,8 @@
-"""🌫️ Per-video spoiler blur: with the setting on 🫣 "per video", each download comes clear, with a 🫣 Blur button
+"""🌫️ Per-video spoiler blur: with the setting on 🕵️‍♀️ "per video", each download comes clear, with a 🕵️‍♀️ Blur button
 for a minute. Telegram can't blur a message after it's sent, but it can swap its media for the same file
 (already on Telegram, so no re-download) with the blur on. Tapping again swaps it back.
 
-Albums get a small "🫣 blur this album?" note under them instead (albums can't carry buttons); one tap blurs
+Albums get a small "🕵️‍♀️ blur this album?" note under them instead (albums can't carry buttons); one tap blurs
 every photo and video in it. The offers live in memory for a couple of minutes: plenty for a 1-minute button."""
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import contextlib
 import secrets
 import time
 
-BUTTON = "🫣 Blur"
+BUTTON = "🕵️‍♀️ Blur"
 BLURRABLE = ("photo", "video", "animation")
 SHOW_S = 60        # the button (or the album's note) goes away after this
 KEEP_S = 180       # an offer is forgotten after this
@@ -62,7 +62,7 @@ class BlurOffers:
         task.add_done_callback(self.hiding.discard)
 
     def hide_later(self, chat_id: int, message_id: int, keep: list | None = None) -> None:
-        """After a minute the 🫣 button goes; other buttons (📱 WhatsApp?) stay."""
+        """After a minute the 🕵️‍♀️ button goes; other buttons (📱 WhatsApp?) stay."""
         self._later(lambda: self.api.add_buttons(chat_id, message_id, keep or []))
 
     def delete_later(self, chat_id: int, message_id: int) -> None:

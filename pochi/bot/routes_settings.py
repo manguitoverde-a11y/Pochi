@@ -98,7 +98,7 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
     if key not in DEFAULTS or not app.access.is_allowed(cb.from_user.id):
         await cb.answer()
         return
-    if key == "spoiler":   # 🌫️ three states: off → always → 🫣 per video
+    if key == "spoiler":   # 🌫️ three states: off → always → 🕵️‍♀️ per video
         await app.prefs.next_spoiler(cb.from_user.id)
     else:
         await app.prefs.toggle(cb.from_user.id, key)

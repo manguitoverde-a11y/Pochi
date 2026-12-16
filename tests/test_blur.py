@@ -1,4 +1,4 @@
-"""🌫️ Spoiler blur, three ways: off, always, or per video (a 🫣 Blur button under each download for a minute;
+"""🌫️ Spoiler blur, three ways: off, always, or per video (a 🕵️‍♀️ Blur button under each download for a minute;
 tapping it swaps the media for the same file blurred, and tapping again unblurs it)."""
 import asyncio
 
@@ -35,13 +35,13 @@ async def test_an_old_on_still_means_always(db):
 
 
 def test_the_menu_shows_the_three_states():
-    for mode, mark in (("off", "⚪"), ("always", "🟢"), ("ask", "🫣")):
+    for mode, mark in (("off", "⚪"), ("always", "🟢"), ("ask", "🕵️‍♀️")):
         text, rows = settings_view({}, spoiler=mode)
         assert (f"🌫️ Spoiler blur  {mark}", "pref:spoiler") in [b for r in rows for b in r]
     assert "per video" in text.lower()
 
 
-# ---- the 🫣 button -------------------------------------------------------------------------------
+# ---- the 🕵️‍♀️ button -------------------------------------------------------------------------------
 
 class Api:
     def __init__(self):
@@ -74,9 +74,9 @@ async def test_one_video_gets_a_button_that_blurs_and_unblurs_it():
     api = Api()
     b = offers(api)
     tok = b.offer(5, [SentFile("video", "F1", 10)], "🎵 cap")
-    assert b.rows(tok) == [[("🫣 Blur", f"blur:{tok}")]]
+    assert b.rows(tok) == [[("🕵️‍♀️ Blur", f"blur:{tok}")]]
     assert await b.toggle(tok, 5) is True
-    assert api.calls[-1] == ("media", 10, "F1", "🎵 cap", True, [[("🫣 Blur", f"blur:{tok}")]])
+    assert api.calls[-1] == ("media", 10, "F1", "🎵 cap", True, [[("🕵️‍♀️ Blur", f"blur:{tok}")]])
     assert await b.toggle(tok, 5) is False                       # tap again: clear
     assert api.calls[-1][4] is False
 

@@ -25,7 +25,7 @@ class AppState:
     runner: Any = None   # engines.runner.SubprocessRunner (for /update)
     ai: Any = None           # ai.switch.AiSwitch (🧠 experimental)
     big: Any = None          # bigfiles.BigFiles (🚀 big files: Pochi's own Telegram server)
-    blur: Any = None         # bot.blur.BlurOffers (🫣 per-video blur button)
+    blur: Any = None         # bot.blur.BlurOffers (🕵️‍♀️ per-video blur button)
     inline: Any = None       # bot.inline.InlinePicks (📲 "@pochi <link>" in any chat)
     cleaner: Any = None      # bot.autodelete.Cleaner (to tidy messages sent outside a handler's reply)
     live_stops: Any = None   # core.livestop.LiveStops (⏹ Stop and send / /livestop)

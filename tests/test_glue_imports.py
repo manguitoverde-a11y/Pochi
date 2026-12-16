@@ -24,7 +24,7 @@ def test_every_router_has_handlers(name):
 
 
 def test_blurred_media_is_built_in_one_go():
-    """🫣 aiogram's media objects are frozen: the blur has to be set when they're made, not after."""
+    """🕵️‍♀️ aiogram's media objects are frozen: the blur has to be set when they're made, not after."""
     pytest.importorskip("aiogram")
     from pochi.delivery.aiogram_api import _media
     assert _media("photo", "F1", "cap", "HTML", spoiler=True).has_spoiler is True

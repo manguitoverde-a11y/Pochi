@@ -84,7 +84,7 @@ Open `/settings`. Each switch is 🟢 on or ⚪ off, with a one-line note saying
 | Switch | What it does | Starts |
 |---|---|---|
 | 🎩 **Concierge** | Calm, formal messages instead of Pochi's cute ones | ⚪ off |
-| 🌫️ **Spoiler blur** | Three choices: ⚪ never, 🟢 always (blurred until tapped), or 🫣 **per video**: each download comes with a 🫣 Blur button for a minute, so you decide one by one | ⚪ never |
+| 🌫️ **Spoiler blur** | Three choices: ⚪ never, 🟢 always (blurred until tapped), or 🕵️‍♀️ **per video**: each download comes with a 🕵️‍♀️ Blur button for a minute, so you decide one by one | ⚪ never |
 | 🎵 **TikTok music** | Adds the song to TikTok photo slideshows | ⚪ off |
 | 🧹 **Delete my link** | Removes your link once the video arrives | 🟢 on |
 | 🎉 **Milestones** | A little party at your 10th, 50th, 100th… download | 🟢 on |

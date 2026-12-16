@@ -14,7 +14,7 @@ TITLE = "⚙️ Your settings"
 HINT = "Tap a switch to turn it on 🟢 or off ⚪."
 GUIDE = ("🎵 Music on TikTok photo posts\n"
          "🧹 Delete your link or command after delivery\n"
-         "🌫️ Blur photos and videos: ⚪ never, 🟢 always, or 🫣 per video (a button under each one)\n"
+         "🌫️ Blur photos and videos: ⚪ never, 🟢 always, or 🕵️‍♀️ per video (a button under each one)\n"
          "🎉 A note at your 10th, 50th, 100th…\n"
          "🎩 Concierge: calm, formal messages instead of Pochi's cute ones")
 PERSONA_BUTTON = "🎩 Concierge  {mark}"
@@ -49,7 +49,7 @@ class Prefs:
         return new
 
     async def spoiler_mode(self, user_id: int) -> str:
-        """🌫️ "off", "always" (an old 🟢 on), or "ask" (🫣 a Blur button under each download)."""
+        """🌫️ "off", "always" (an old 🟢 on), or "ask" (🕵️‍♀️ a Blur button under each download)."""
         value = await self.db.pref_get(user_id, "spoiler")
         return {"1": "always", "ask": "ask"}.get(value or "", "off")
 
@@ -68,12 +68,12 @@ class Prefs:
 ON, OFF = "🟢", "⚪"
 
 
-SPOILER_MARK = {"off": OFF, "always": ON, "ask": "🫣"}
+SPOILER_MARK = {"off": OFF, "always": ON, "ask": "🕵️‍♀️"}
 
 
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bool = False,
                   spoiler: str | None = None) -> tuple[str, list[list[tuple[str, str]]]]:
-    """One switch per row (name + 🟢 on / ⚪ off; 🌫️ blur has a third state, 🫣 per video), what each one
+    """One switch per row (name + 🟢 on / ⚪ off; 🌫️ blur has a third state, 🕵️‍♀️ per video), what each one
     does spelled out above, then the 🎩 Concierge switch. The boss also gets a button to their own page."""
     def mark(k: str) -> str:
         if k == "spoiler":

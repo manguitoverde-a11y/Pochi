@@ -60,7 +60,7 @@ def sent_from(msg: Message, as_document: bool = False) -> SentFile:
 
 
 def _media(kind: str, ref, caption: str | None, parse_mode: str | None, spoiler: bool | None = None):
-    """spoiler: None = the person's setting; True/False = this exact blur (🫣 button). Set here, at creation:
+    """spoiler: None = the person's setting; True/False = this exact blur (🕵️‍♀️ button). Set here, at creation:
     aiogram's media objects can't be changed afterwards."""
     cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio,
            "animation": InputMediaAnimation}.get(kind, InputMediaDocument)
@@ -78,7 +78,7 @@ class AiogramApi:
 
     async def edit_media(self, chat_id: int, message_id: int, kind: str, file_id: str, caption: str | None,
                          spoiler: bool, buttons=None) -> None:
-        """🫣 The same file again, blurred or not (Telegram can't blur a message after it's sent otherwise)."""
+        """🕵️‍♀️ The same file again, blurred or not (Telegram can't blur a message after it's sent otherwise)."""
         def media(cap, pm):
             return _media(kind, file_id, cap, pm, spoiler=spoiler)
         try:
