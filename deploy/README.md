@@ -54,6 +54,12 @@ With the AI engine installed (the installer's optional step, or `curl -fsSL http
 - When someone sends text instead of a link, she answers in their voice (Pochi or the Concierge) in a sentence or two (or the usual "send me a link" if the AI is slow or misbehaves).
 - The model uses 2 of the 4 cores and unloads itself after 5 idle minutes. Turning the switch off unloads it right away. The Boss page shows lines written, % rejected and average time, to judge whether to keep it.
 
+### 📲 Inline mode (in any chat)
+
+Friends type `@` + Pochi's username and a link in any chat, group chats included, even ones Pochi isn't in. She offers *Send this video* and *Just the sound*; picking one posts a placeholder "via @…" that shows her progress and then turns into the file. If she already has that link on Telegram, it posts instantly. The download runs like any other link, in that person's own Pochi chat (Telegram only lets a bot put a file into an inline message once it's on Telegram), so they get a copy there too. Albums: the first item goes in the chat, the rest are in their Pochi chat. People who aren't allowed see "🔒 Pochi is private" and nothing is posted.
+
+It needs two switches in **@BotFather** (once): `/setinline` (pick the bot, type a hint like "paste a link…") and `/setinlinefeedback` → 100% (so Pochi learns which result was picked).
+
 ### 🚀 Big files
 
 Off by default. With it on, Pochi runs her own Telegram server on the Pi (`telegram-bot-api`, made by Telegram) and can send **and receive** files up to **1.5 GB**:

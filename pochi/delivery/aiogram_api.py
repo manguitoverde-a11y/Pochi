@@ -10,7 +10,7 @@ from pathlib import Path
 from aiogram import Bot
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter,
                                 TelegramServerError)
-from aiogram.types import (FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaAudio,
+from aiogram.types import (FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaAnimation, InputMediaAudio,
                            InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message, ReplyParameters)
 
 from ..core.models import MediaItem
@@ -60,7 +60,8 @@ def sent_from(msg: Message, as_document: bool = False) -> SentFile:
 
 
 def _media(kind: str, ref, caption: str | None, parse_mode: str | None):
-    cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio}.get(kind, InputMediaDocument)
+    cls = {"photo": InputMediaPhoto, "video": InputMediaVideo, "audio": InputMediaAudio,
+           "animation": InputMediaAnimation}.get(kind, InputMediaDocument)
     kwargs = {"media": ref, "caption": caption, "parse_mode": parse_mode if caption else None, **spoiler_kwargs(kind)}
     if cls is InputMediaVideo:
         kwargs["supports_streaming"] = True
@@ -70,6 +71,26 @@ def _media(kind: str, ref, caption: str | None, parse_mode: str | None):
 class AiogramApi:
     def __init__(self, bot: Bot, local: bool = False):
         self.bot, self.local = bot, local   # local: 🚀 Pochi's own server (big files)
+
+    async def edit_inline_text(self, inline_id: str, text: str) -> None:
+        """📲 The placeholder Pochi posted in another chat (inline mode)."""
+        try:
+            await self.bot.edit_message_text(text=text, inline_message_id=inline_id)
+        except TelegramBadRequest as e:
+            if "not modified" not in str(e).lower():
+                raise translate(e) from None
+
+    async def edit_inline_media(self, inline_id: str, kind: str, file_id: str, caption: str | None) -> None:
+        """📲 The placeholder becomes the file (already on Telegram, so by its file id)."""
+        async def go(cap, pm):
+            await self.bot.edit_message_media(media=_media(kind, file_id, cap, pm), inline_message_id=inline_id)
+        try:
+            await go(caption, CAPTION_MODE)
+        except TelegramBadRequest as e:
+            if caption and "parse entities" in str(e).lower():
+                await go(plain(caption), None)
+            elif "not modified" not in str(e).lower():
+                raise translate(e) from None
 
     def _file(self, path: Path):
         """What to hand Telegram: the local server reads the file straight from the disk."""

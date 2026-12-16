@@ -176,3 +176,13 @@ WHATSAPP_INFO = ("Too large to play inside a WhatsApp chat.\n"
 
 # 🔄 /update while a link waits in line
 UPDATING = "🔄 A brief update is underway. Your link is safe; I'll be back with it shortly."
+
+# 📲 inline mode ("@pochi <link>" in any chat)
+INLINE_HINT = "Paste a link after my name."
+INLINE_PRIVATE = "🔒 Pochi is private: members only."
+INLINE_VIDEO_TITLE = "🎬 Send this video"
+INLINE_VIDEO_DESC = "Tap to post it here. I'll retrieve it now."
+INLINE_CACHED_DESC = "Already on hand: posts at once."
+INLINE_AUDIO_TITLE = "🎧 Just the sound"
+INLINE_AUDIO_DESC = "As an MP3"
+INLINE_EXPIRED = "⌛ That request has expired. Kindly try again."

@@ -249,6 +249,10 @@ class Pipeline:
         return await self.d.prefs.get(job.user_id, key)
 
     async def _after_delivery(self, job: Job, files: list, caption: str, message_ids: list[int]) -> None:
+        if job.payload.get("inline"):   # 📲 the placeholder in the other chat becomes the video
+            from ..bot.inline import finish_inline
+            await self._safe(finish_inline(self.d.api, job, files, caption))
+            return
         wa = whatsapp_rows(files, self.d.settings.whatsapp_bytes) if self.d.settings.big_files else None
         added = False
         if self.d.sharing is not None:

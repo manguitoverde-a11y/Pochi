@@ -130,9 +130,14 @@ class ChatStatusReporter:
                 log.debug("chat action failed (ignored)")
             await asyncio.sleep(self.interval)
 
+    @staticmethod
+    def _inline(job: Job) -> str | None:
+        """📲 An inline job: its status lives in the placeholder message in the other chat."""
+        return (job.payload or {}).get("inline")
+
     def _set_action(self, job: Job, stage: str) -> None:
         action = action_for(stage, job)
-        if action is None:
+        if action is None or self._inline(job):
             return
         self._action[job.id] = action
         task = self._tasks.get(job.id)
@@ -154,13 +159,17 @@ class ChatStatusReporter:
 
     async def stage(self, job: Job, stage: str) -> None:
         self._set_action(job, stage)
-        if job.status_message_id:
+        if self._inline(job):
+            await self.api.edit_inline_text(self._inline(job), stage_text(stage, seed=job.id))
+        elif job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage, seed=job.id),
                                      **self._buttons(job, stage))
 
     async def progress(self, job: Job, stage: str, pct: float) -> None:
         self._set_action(job, stage)
-        if job.status_message_id:
+        if self._inline(job):
+            await self.api.edit_inline_text(self._inline(job), f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}")
+        elif job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id,
                                      f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}", **self._buttons(job, stage))
 
@@ -169,7 +178,9 @@ class ChatStatusReporter:
         await self.stop(job)
         with contextlib.suppress(Exception):
             await self.api.send_chat_action(job.chat_id, "find_location")   # looking for a way in 🗺️
-        if job.status_message_id:
+        if self._inline(job):
+            await self.api.edit_inline_text(self._inline(job), text)
+        elif job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, text)
 
     async def done(self, job: Job) -> None:
@@ -180,6 +191,9 @@ class ChatStatusReporter:
     async def failed(self, job: Job, text: str) -> None:
         await self.stop(job)
         msg = f"{M.FAILED_PREFIX}{text}"
+        if self._inline(job):   # the placeholder in the other chat says what went wrong (and stays)
+            await self.api.edit_inline_text(self._inline(job), msg)
+            return
         if job.status_message_id:
             await self.api.edit_text(job.chat_id, job.status_message_id, msg)
             shown = job.status_message_id

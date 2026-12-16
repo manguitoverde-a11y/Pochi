@@ -14,8 +14,9 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 
-from .bot import (routes_admin, routes_basic, routes_big, routes_links, routes_media, routes_settings,
-                  routes_users)
+from .bot import (routes_admin, routes_basic, routes_big, routes_inline, routes_links, routes_media,
+                  routes_settings, routes_users)
+from .bot.inline import InlinePicks
 from .bot.pairing import Pairer
 from .bot.prefs import Prefs
 from .bot.sharing import Sharing
@@ -243,11 +244,12 @@ async def amain() -> None:
     dp.message.middleware(PersonaMiddleware(deps.prefs))          # reply in each person's personality
     dp.callback_query.middleware(PersonaMiddleware(deps.prefs))
     dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_settings.router,
-                       routes_big.router, routes_media.router, routes_links.router)
+                       routes_big.router, routes_inline.router, routes_media.router, routes_links.router)
     app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
-                   pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner)
+                   pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,
+                   inline=InlinePicks())
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True

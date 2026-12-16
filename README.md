@@ -38,6 +38,7 @@ Every platform has its own emoji and layout, kept in one easy-to-edit list. Site
 - **`/live`**: record up to 3:30 of a live stream (Twitch, YouTube, TikTok and more) and get it as a video. Lives record in their own lane, so other links don't have to wait.
 - **`/trim 0:10-0:45`**: cut the part you want, fast or frame-perfect
 - **`/convert`**: turn any video into a normal MP4 that plays everywhere
+- **📲 In any chat**: type `@` + Pochi's username and a link in any chat, even a group she isn't in. Pick *Send this video*, and a placeholder shows her progress, then turns into the video (instantly if she already has it). Only her friends can use it.
 - **📢 Share button**: post anything you got straight to your Telegram channel with one tap (it tidies itself away after 30 seconds)
 
 ## 📏 Smart about big videos

@@ -9,7 +9,7 @@ pytest.importorskip("aiogram")
 GLUE = ["pochi.app", "pochi.delivery.aiogram_api", "pochi.bot.middleware",
         "pochi.bot.routes_basic", "pochi.bot.routes_admin", "pochi.bot.routes_users",
         "pochi.bot.routes_settings", "pochi.bot.routes_media", "pochi.bot.routes_links",
-        "pochi.bot.routes_big"]
+        "pochi.bot.routes_big", "pochi.bot.routes_inline"]
 
 
 @pytest.mark.parametrize("name", GLUE)
