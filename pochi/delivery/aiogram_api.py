@@ -72,6 +72,25 @@ class AiogramApi:
     def __init__(self, bot: Bot, local: bool = False):
         self.bot, self.local = bot, local   # local: 🚀 Pochi's own server (big files)
 
+    async def edit_media(self, chat_id: int, message_id: int, kind: str, file_id: str, caption: str | None,
+                         spoiler: bool, buttons=None) -> None:
+        """🫣 The same file again, blurred or not (Telegram can't blur a message after it's sent otherwise)."""
+        def media(cap, pm):
+            m = _media(kind, file_id, cap, pm)
+            if kind in ("photo", "video", "animation"):
+                m.has_spoiler = spoiler
+            return m
+        try:
+            await self.bot.edit_message_media(chat_id=chat_id, message_id=message_id, media=media(caption, CAPTION_MODE),
+                                              reply_markup=keyboard(buttons) if buttons else None)
+        except TelegramBadRequest as e:
+            if caption and "parse entities" in str(e).lower():
+                await self.bot.edit_message_media(chat_id=chat_id, message_id=message_id,
+                                                  media=media(plain(caption), None),
+                                                  reply_markup=keyboard(buttons) if buttons else None)
+            elif "not modified" not in str(e).lower():
+                raise translate(e) from None
+
     async def edit_inline_text(self, inline_id: str, text: str) -> None:
         """📲 The placeholder Pochi posted in another chat (inline mode)."""
         try:

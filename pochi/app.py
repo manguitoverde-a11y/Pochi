@@ -16,6 +16,7 @@ from aiogram.client.telegram import TelegramAPIServer
 
 from .bot import (routes_admin, routes_basic, routes_big, routes_inline, routes_links, routes_media,
                   routes_settings, routes_users)
+from .bot.blur import BlurOffers
 from .bot.inline import InlinePicks
 from .bot.pairing import Pairer
 from .bot.prefs import Prefs
@@ -208,6 +209,7 @@ async def amain() -> None:
                 scratch=scratch, settings=settings)
     deps.prefs = Prefs(db)
     deps.sharing = Sharing(db, api, settings.admin_id)
+    deps.blur = BlurOffers(api)
     pipeline = Pipeline(deps)
 
     if not settings.ram_scratch.is_dir():
@@ -249,7 +251,7 @@ async def amain() -> None:
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
                    pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,
-                   inline=InlinePicks())
+                   inline=InlinePicks(), blur=deps.blur)
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True

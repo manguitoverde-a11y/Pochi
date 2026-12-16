@@ -15,7 +15,7 @@
 | Send `/live` + a stream link | Records up to 3:30 of the live stream and sends it as a video |
 | Send a video with `/trim 0:10-0:45` | Cuts out that part |
 | Type `@` + her name and a link in **any** chat | Posts the video right there, even in a group she isn't in |
-| Open `/settings` | Lets you choose blur, music, tidy-up and how she talks |
+| Open `/settings` | Lets you choose blur (never, always or per video), music, tidy-up and how she talks |
 
 ## 🚀 How to use her (for friends)
 
@@ -84,7 +84,7 @@ Open `/settings`. Each switch is 🟢 on or ⚪ off, with a one-line note saying
 | Switch | What it does | Starts |
 |---|---|---|
 | 🎩 **Concierge** | Calm, formal messages instead of Pochi's cute ones | ⚪ off |
-| 🙈 **Spoiler blur** | Photos and videos stay blurred until tapped | ⚪ off |
+| 🌫️ **Spoiler blur** | Three choices: ⚪ never, 🟢 always (blurred until tapped), or 🫣 **per video**: each download comes with a 🫣 Blur button for a minute, so you decide one by one | ⚪ never |
 | 🎵 **TikTok music** | Adds the song to TikTok photo slideshows | ⚪ off |
 | 🧹 **Delete my link** | Removes your link once the video arrives | 🟢 on |
 | 🎉 **Milestones** | A little party at your 10th, 50th, 100th… download | 🟢 on |

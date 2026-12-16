@@ -912,3 +912,25 @@ async def test_big_videos_get_the_whatsapp_button_in_big_mode(env):
     (mid, rows), = deps.api.buttons
     assert mid == 77 and rows[0][0][1] == "wa:info"
     assert (await deps.db.cache_get("https://y/big"))[0][0]["size"] == 100_000_000   # kept for re-sends
+
+
+async def test_per_video_blur_puts_a_button_under_the_download(env):
+    from pochi.bot.blur import BlurOffers
+    from pochi.bot.prefs import DEFAULTS
+    deps, src, tmp = env
+
+    class P:
+        async def spoiler_mode(self, uid):
+            return "ask"
+
+        async def get(self, uid, key):
+            return DEFAULTS[key]
+    deps.prefs = P()
+    deps.api = SizedApi()
+    deps.blur = BlurOffers(deps.api)
+    src.behaviour = ["video"]
+    await run(deps, link())
+    (mid, rows), = deps.api.buttons
+    assert mid == 77 and rows[0][0][0] == "🫣 Blur" and rows[0][0][1].startswith("blur:")
+    for t in list(deps.blur.hiding):
+        t.cancel()

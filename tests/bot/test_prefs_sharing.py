@@ -31,7 +31,7 @@ async def test_settings_view():
     assert text.startswith("⚙️ Your settings") and "Tap a switch" in text
     assert rows == [[("🎵 TikTok music  ⚪", "pref:tiktok_music")],
                     [("🧹 Delete my link  🟢", "pref:delete_link")],
-                    [("🙈 Spoiler blur  ⚪", "pref:spoiler")],
+                    [("🌫️ Spoiler blur  ⚪", "pref:spoiler")],
                     [("🎉 Milestones  🟢", "pref:milestones")],
                     [("🎩 Concierge  ⚪", "persona:next")]]
 

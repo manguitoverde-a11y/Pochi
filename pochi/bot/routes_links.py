@@ -55,6 +55,14 @@ async def livestop_button(cb: CallbackQuery, app: AppState) -> None:
     await cb.answer(M.STOPPING if stopped else M.NO_RECORDING)
 
 
+@router.callback_query(F.data.startswith("blur:"))
+async def blur_button(cb: CallbackQuery, app: AppState) -> None:
+    """🫣 Blur (or unblur) the download this button sits under."""
+    chat_id = cb.message.chat.id if cb.message else cb.from_user.id
+    state = await app.blur.toggle(cb.data.split(":", 1)[1], chat_id) if app.blur is not None else None
+    await cb.answer(M.BLUR_TOO_LATE if state is None else (M.BLURRED if state else M.UNBLURRED))
+
+
 @router.callback_query(F.data == "wa:info")
 async def whatsapp_info(cb: CallbackQuery) -> None:
     """📱 WhatsApp? under a big video: how to share it there (a pop-up, nothing added to the chat)."""

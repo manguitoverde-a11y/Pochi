@@ -80,6 +80,7 @@ class Deps:
     resolve: Any = None   # DNS lookup used to refuse local-network links (tests inject a fake)
     prefs: Any = None     # bot.prefs.Prefs (personal settings); None = defaults
     sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
+    blur: Any = None      # bot.blur.BlurOffers (🫣 per-video blur button); None = off
 
 
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
@@ -254,15 +255,29 @@ class Pipeline:
             await self._safe(finish_inline(self.d.api, job, files, caption))
             return
         wa = whatsapp_rows(files, self.d.settings.whatsapp_bytes) if self.d.settings.big_files else None
+        blur_tok = None
+        if self.d.blur is not None and self.d.prefs is not None and \
+                await self._safe(self.d.prefs.spoiler_mode(job.user_id)) == "ask":   # 🫣 per video
+            blur_tok = self.d.blur.offer(job.chat_id, files, caption)
+        single = len(message_ids) == 1
+        blur_rows = self.d.blur.rows(blur_tok) if blur_tok and single else []
+        extra = (wa or []) + blur_rows
         added = False
         if self.d.sharing is not None:
-            if wa:
+            if extra:
                 added = await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption,
-                                                              message_ids, extra_rows=wa))
+                                                              message_ids, extra_rows=extra))
             else:
                 await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
-        if wa and not added and len(message_ids) == 1:
-            await self._safe(self.d.api.add_buttons(job.chat_id, message_ids[0], wa))
+        if extra and not added and single:
+            await self._safe(self.d.api.add_buttons(job.chat_id, message_ids[0], extra))
+        if blur_tok and single:      # the 🫣 button goes after a minute; 📱 WhatsApp? stays
+            self.d.blur.hide_later(job.chat_id, message_ids[0], keep=wa)
+        elif blur_tok:               # an album: a small note under it, gone after a minute
+            note = await self._safe(self.d.api.send_text(job.chat_id, M.BLUR_ALBUM,
+                                                         buttons=self.d.blur.rows(blur_tok)))
+            if note:
+                self.d.blur.delete_later(job.chat_id, note)
         if await self._pref(job, "delete_link"):   # the link, or the message with /trim, /convert or /audio
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
                 await self._safe(self.d.api.delete(job.chat_id, job.message_id))

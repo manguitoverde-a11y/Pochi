@@ -186,3 +186,9 @@ INLINE_CACHED_DESC = "Already on hand: posts at once."
 INLINE_AUDIO_TITLE = "🎧 Just the sound"
 INLINE_AUDIO_DESC = "As an MP3"
 INLINE_EXPIRED = "⌛ That request has expired. Kindly try again."
+
+# 🫣 per-video blur
+BLURRED = "Blurred."
+UNBLURRED = "Unblurred."
+BLUR_TOO_LATE = "That one can no longer be blurred, I'm afraid."
+BLUR_ALBUM = "🫣 Would you like this album blurred?"

@@ -669,3 +669,9 @@ INLINE_CACHED_DESC = "already got it, posts instantly 💨"
 INLINE_AUDIO_TITLE = "🎧 just the sound"
 INLINE_AUDIO_DESC = "as an MP3"
 INLINE_EXPIRED = "⌛ that one got too old, try again pwease 🥺"
+
+# 🫣 per-video blur
+BLURRED = "blurred~ 🫣"
+UNBLURRED = "unblurred 👀"
+BLUR_TOO_LATE = "too late to blur this one, sowwy 🥺"
+BLUR_ALBUM = "🫣 blur this album? tap below~"

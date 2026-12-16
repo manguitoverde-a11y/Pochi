@@ -21,7 +21,7 @@ router = Router(name="settings")
 async def _view(app: AppState, uid: int, persona: str | None = None):
     """The /settings menu for this person; the boss also gets the Instagram daily limit."""
     return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
-                         is_boss=is_admin(uid, app.settings))
+                         is_boss=is_admin(uid, app.settings), spoiler=await app.prefs.spoiler_mode(uid))
 
 
 async def _boss_view(app: AppState):
@@ -98,7 +98,10 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
     if key not in DEFAULTS or not app.access.is_allowed(cb.from_user.id):
         await cb.answer()
         return
-    await app.prefs.toggle(cb.from_user.id, key)
+    if key == "spoiler":   # 🌫️ three states: off → always → 🫣 per video
+        await app.prefs.next_spoiler(cb.from_user.id)
+    else:
+        await app.prefs.toggle(cb.from_user.id, key)
     _, rows = await _view(app, cb.from_user.id)
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
     await cb.answer(SAVED)
