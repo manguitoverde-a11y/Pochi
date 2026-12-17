@@ -161,19 +161,25 @@ class LocalServer:
         """git clone + cmake (about 30–60 minutes on a Pi 5). Leaves only the program behind."""
         shutil.rmtree(self.src, ignore_errors=True)
         self.src.parent.mkdir(parents=True, exist_ok=True)
-        log.info("Big files: building the local server (first time only)")
+        log.info("Big files: setting up the local server (first time only)")
         try:
+            log.info("Big files: step 1 of 3, downloading the server's source code")
             await self._run(["git", "clone", "--recursive", "--depth", "1", "--shallow-submodules", REPO,
                              str(self.src)], "build", timeout=1800)
+            log.info("Big files: step 2 of 3, preparing the build")
             await self._run(["cmake", "-S", str(self.src), "-B", str(self.src / "build"),
                              "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_INSTALL_PREFIX={self.prefix}"],
                             "build", timeout=600)
-            last = {"pct": -1}
+            last = {"pct": -1, "logged": 0}
+            log.info("Big files: step 3 of 3, building (30-60 min on a Pi 5)")
 
             async def on_line(line: str) -> None:
                 pct = build_percent(line)
                 if pct is not None and pct != last["pct"]:
                     last["pct"] = pct
+                    if pct // 10 * 10 > last["logged"]:   # pochi-logs: every 10%
+                        last["logged"] = pct // 10 * 10
+                        log.info("Big files: building %d%%", last["logged"])
                     await progress(pct)
             await self._run(["cmake", "--build", str(self.src / "build"), "--target", "install", "-j", "2"],
                             "build", timeout=BUILD_TIMEOUT_S, on_output=on_line)

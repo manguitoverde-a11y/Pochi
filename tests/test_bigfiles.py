@@ -343,3 +343,34 @@ def test_boss_messages_fit_a_phone():
                  BF.BUILDING.format(pct=45, bar=BF.bar(45)), BF.SWITCHING_ON, BF.SWITCHING_OFF.format(mins=6),
                  BF.SWITCHING_OFF_NOW, BF.NOT_READY, BF.BUILD_FAILED.format(why="x"), *BF.NEWS.values()):
         _fits(text)
+
+
+@pytest.mark.anyio
+async def test_the_build_shows_every_step_in_the_logs(tmp_path, caplog):
+    """pochi-logs: the 30-60 minute first build shouldn't look frozen."""
+    import logging
+    from pochi.engines.runner import RunResult
+
+    class Runner:
+        async def run(self, argv, *, timeout, stage, cwd=None, on_output=None):
+            if on_output is not None:                              # cmake --build
+                for pct in (3, 10, 14, 27, 50, 99, 100):
+                    await on_output(f"[{pct:3d}%] Building CXX object x.o")
+                s.binary.parent.mkdir(parents=True, exist_ok=True)
+                s.binary.write_text("bin")
+            return RunResult(0, "", "")
+    s = server(tmp_path, runner=Runner())
+
+    async def progress(pct):
+        pass
+    with caplog.at_level(logging.INFO, logger="pochi.bigfiles"):
+        await s.build(progress)
+    logs = [r.getMessage() for r in caplog.records]
+    assert "Big files: step 1 of 3, downloading the server's source code" in logs
+    assert "Big files: step 2 of 3, preparing the build" in logs
+    assert "Big files: step 3 of 3, building (30-60 min on a Pi 5)" in logs
+    built = [m for m in logs if m.startswith("Big files: building ")]
+    assert built == ["Big files: building 10%", "Big files: building 20%", "Big files: building 50%",
+                     "Big files: building 90%", "Big files: building 100%"]
+    assert "Big files: server built" in logs
+    assert all(m.isascii() for m in logs)

@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import urllib.error
 import urllib.request
+
+log = logging.getLogger(__name__)
 
 MODEL = "qwen2.5:1.5b"     # about 1 GB; the boss's pick (good Spanish, quick enough on a Pi 5)
 URL = "http://127.0.0.1:11434"
@@ -41,9 +44,22 @@ class Ollama:
         names = {m.get("name", "") for m in tags.get("models", [])}
         return self.model in names or f"{self.model}:latest" in names
 
-    async def pull(self) -> None:
-        """Download the model (the first time only; a few minutes)."""
-        await self._req("/api/pull", {"model": self.model, "stream": False}, timeout=3600)
+    async def pull(self, on_progress=None) -> None:
+        """Download the model (the first time only; a few minutes), its progress in pochi-logs."""
+        progress = on_progress or PullLog(self.model).feed
+        await asyncio.to_thread(self._stream, "/api/pull", {"model": self.model, "stream": True}, 3600, progress)
+
+    def _stream(self, path: str, body: dict, timeout: float, on_line) -> None:
+        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            for raw in r:
+                line = raw.decode(errors="replace").strip()
+                if line:
+                    on_line(line)
+                    err = _json(line).get("error")
+                    if err:
+                        raise OSError(err)
 
     async def generate(self, prompt: str, system: str = "", max_tokens: int = 60, temperature: float = 0.9,
                        timeout: float = 60) -> str:
@@ -65,3 +81,37 @@ class Ollama:
     async def unload(self) -> None:
         """Free the model's RAM right away."""
         await self._req("/api/generate", {"model": self.model, "keep_alive": 0}, timeout=30)
+
+
+def _json(line: str) -> dict:
+    try:
+        data = json.loads(line)
+        return data if isinstance(data, dict) else {}
+    except ValueError:
+        return {}
+
+
+class PullLog:
+    """Ollama's download updates as pochi-logs lines: each step once, and the big part every 10%."""
+    BIG = 50_000_000   # parts smaller than this (settings, license...) aren't worth a percentage
+
+    def __init__(self, model: str):
+        self.model, self.said, self.step = model, None, -1
+
+    def _log(self, text: str) -> None:
+        log.info("AI model %s: %s", self.model, text)
+
+    def feed(self, line: str) -> None:
+        data = _json(line)
+        status, total, done = data.get("status", ""), data.get("total") or 0, data.get("completed") or 0
+        if data.get("digest"):
+            if total < self.BIG:
+                return
+            step = min(100, done * 100 // total) // 10 * 10
+            if step > self.step:
+                self.step = step
+                self._log(f"downloading {step}% ({done / 1e9:.1f} of {total / 1e9:.1f} GB)")
+            return
+        if status and status != self.said:
+            self.said = status
+            self._log("downloaded" if status == "success" else status)

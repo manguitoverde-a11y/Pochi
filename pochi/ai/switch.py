@@ -116,6 +116,7 @@ class AiSwitch:
         was_on = self.state in ("on", "downloading")
         if was_on:
             await self.turn_off()
+        log.info("AI model: switching from %s to %s (the old one is deleted)", old, new)
         with contextlib.suppress(Exception):
             await self.engine.delete(old)
         self.engine.model = new

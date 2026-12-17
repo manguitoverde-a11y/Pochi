@@ -140,7 +140,7 @@ class Ollama(Engine):
     async def has_model(self):
         return self.model_there
 
-    async def pull(self):
+    async def pull(self, on_progress=None):
         await asyncio.sleep(self.pull_delay)
         self.model_there = True
 
@@ -514,3 +514,49 @@ async def test_the_loop_writes_the_batch_then_stops_for_the_day():
     stop.set()
     await task
     assert not ai.due() and len(eng.prompts) == 3
+
+
+# --- pochi-logs shows the model downloading and switching -------------------------------------------
+
+def test_model_download_progress_is_logged_every_10_percent(caplog):
+    import json
+    import logging
+    from pochi.ai.ollama import PullLog
+    pl = PullLog("qwen2.5:1.5b")
+    lines = [{"status": "pulling manifest"},
+             {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1_000_000_000, "completed": 0},
+             {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1_000_000_000, "completed": 60_000_000},
+             {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1_000_000_000, "completed": 120_000_000},
+             {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1_000_000_000, "completed": 130_000_000},
+             {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1_000_000_000, "completed": 600_000_000},
+             {"status": "pulling aaa", "digest": "sha256:aaa", "total": 1_000_000_000, "completed": 1_000_000_000},
+             {"status": "pulling bbb", "digest": "sha256:bbb", "total": 500, "completed": 500},   # tiny part
+             {"status": "verifying sha256 digest"}, {"status": "writing manifest"}, {"status": "success"}]
+    with caplog.at_level(logging.INFO, logger="pochi.ai.ollama"):
+        for line in lines:
+            pl.feed(json.dumps(line))
+        pl.feed("not json")
+    assert [r.getMessage() for r in caplog.records] == [
+        "AI model qwen2.5:1.5b: pulling manifest",
+        "AI model qwen2.5:1.5b: downloading 0% (0.0 of 1.0 GB)",
+        "AI model qwen2.5:1.5b: downloading 10% (0.1 of 1.0 GB)",
+        "AI model qwen2.5:1.5b: downloading 60% (0.6 of 1.0 GB)",
+        "AI model qwen2.5:1.5b: downloading 100% (1.0 of 1.0 GB)",
+        "AI model qwen2.5:1.5b: verifying sha256 digest",
+        "AI model qwen2.5:1.5b: writing manifest",
+        "AI model qwen2.5:1.5b: downloaded"]
+
+
+async def test_changing_the_model_is_logged(db, caplog):
+    import logging
+    from pochi.ai.switch import MODELS, AiSwitch
+    eng = Ollama()
+    eng.model = MODELS[0]
+
+    async def delete(name):
+        pass
+    eng.delete = delete
+    sw = AiSwitch(db, eng, AiLines(eng))
+    with caplog.at_level(logging.INFO, logger="pochi.ai.switch"):
+        new = await sw.next_model()
+    assert f"AI model: switching from {MODELS[0]} to {new} (the old one is deleted)" in caplog.messages
