@@ -274,7 +274,8 @@ async def amain() -> None:
     async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🏴‍☠️ done at Seedr: its own line
         job = Job(id=new_job_id(), user_id=entry["user"], chat_id=entry["chat"], message_id=entry["message"],
                   kind="link", payload={"url": folder_url(folder_id), "files": files,
-                                        "sub_style": await deps.prefs.sub_style(entry["user"])}, site="torrent")
+                                        "sub_style": await deps.prefs.sub_style(entry["user"]),
+                                        "sub_lang": await deps.prefs.sub_lang(entry["user"])}, site="torrent")
         job.status_message_id = entry["status"]
         await queue.enqueue(job)
     app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes, cleaner=cleaner)

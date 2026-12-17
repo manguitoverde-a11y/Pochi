@@ -206,3 +206,46 @@ async def test_the_caption_says_which_subtitles_came_along(ctx, monkeypatch):
     seedr2 = FakeSeedr([{"name": "Show/S01E01.mkv", "size": 400, "folder_file_id": 11}])
     ctx.job.payload = {"url": folder_url(88), "files": [11]}
     assert "📜" not in (await Torrent(seedr2).fetch(folder_url(88), ctx.workdir / "b", ctx)).caption
+
+
+async def test_subtitles_inside_the_video_count_like_a_file(ctx, monkeypatch):
+    """📜 The MKV carries a Spanish track: it comes as a file next to the video, no 💬 button needed."""
+    import pochi.sources.torrent as T
+    asked = []
+
+    async def fake_extract(c, video, lang, outdir=None):
+        asked.append(lang)
+        out = video.with_name(video.stem + ".inner.srt")
+        out.write_text("1\n00:00:00,000 --> 00:00:01,000\nHola\n", encoding="utf-8")
+        return out
+    monkeypatch.setattr(T, "extract", fake_extract)
+    seedr = FakeSeedr([{"name": "Movie (2024)/Movie.2024.1080p.mkv", "size": 400, "folder_file_id": 11}])
+    ctx.job.payload = {"url": folder_url(90), "files": [11], "sub_style": "attach", "sub_lang": "es"}
+    res = await Torrent(seedr).fetch(folder_url(90), ctx.workdir, ctx)
+    assert asked == ["es"]
+    assert [i.kind for i in res.items] == ["video", "document"] and res.items[1].path.name.endswith(".es.srt")
+    assert res.caption.endswith(" · 📜 ES")
+    assert ctx.job.payload["find_subs"] == [None]                 # already has them: no 💬 button
+
+
+async def test_inner_subtitles_are_burned_when_that_is_the_style(ctx, monkeypatch):
+    import pochi.sources.torrent as T
+    from pochi.core.models import MediaItem
+    burned = []
+
+    async def fake_extract(c, video, lang, outdir=None):
+        out = video.with_name("inner.srt")
+        out.write_text("1\n00:00:00,000 --> 00:00:01,000\nHola\n", encoding="utf-8")
+        return out
+
+    async def fake_burn(c, video, subs, offset=0.0):
+        burned.append(subs.name)
+        out = video.with_name(video.stem + ".burned.mp4")
+        out.write_bytes(b"v")
+        return MediaItem(out, "video")
+    monkeypatch.setattr(T, "extract", fake_extract)
+    monkeypatch.setattr(T, "burn", fake_burn)
+    seedr = FakeSeedr([{"name": "Movie.mkv", "size": 400, "folder_file_id": 11}])
+    ctx.job.payload = {"url": folder_url(91), "files": [11], "sub_style": "burn", "sub_lang": "es"}
+    res = await Torrent(seedr).fetch(folder_url(91), ctx.workdir, ctx)
+    assert burned == ["inner.srt"] and [i.kind for i in res.items] == ["video"]

@@ -13,6 +13,7 @@ from ..core.errors import NotFound, TooLarge, human_size
 from ..core.models import FetchResult, MediaItem, kind_for_path
 from ..opensubs import movie_hash
 from ..processors.archives import is_archive, unpack
+from ..processors.inner_subs import extract
 from ..processors.subtitles import as_file, burn, is_subtitle, language_of, match
 from ..seedr import pick_files
 from ..text.captions import line
@@ -64,6 +65,16 @@ class Torrent:
         attach = ctx.job is not None and (ctx.job.payload or {}).get("sub_style") == "attach"
         if pairs and ctx.job is not None:   # 📜 for the caption: which languages came along
             ctx.job.payload["subs_langs"] = sorted({language_of(s) for s in pairs.values()} - {None})
+        lang = (ctx.job.payload or {}).get("sub_lang") if ctx.job is not None else None
+        if lang:   # 📜 subtitles inside the video itself (MKV tracks): used like a separate file
+            for path, name in got:
+                if kind_for_path(path) == "video" and name not in pairs:
+                    inner = await extract(ctx, path, lang)
+                    if inner is not None:
+                        key = Path(f"{Path(name.name).stem}.{lang}.srt")
+                        where[key], pairs[name] = inner, key
+            if pairs and ctx.job is not None:
+                ctx.job.payload["subs_langs"] = sorted({language_of(s) for s in pairs.values()} - {None})
         items, finds = [], []   # finds: per video, its fingerprint for 💬 Find subtitles (None: already has some)
         for path, name in got:
             if kind_for_path(path) == "video" and name not in pairs:
