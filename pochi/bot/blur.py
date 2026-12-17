@@ -6,8 +6,6 @@ Albums get a small "🕵️‍♀️ blur this album?" note under them instead (
 every photo and video in it. The offers live in memory for a couple of minutes: plenty for a 1-minute button."""
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import secrets
 import time
 
@@ -18,10 +16,8 @@ KEEP_S = 180       # an offer is forgotten after this
 
 
 class BlurOffers:
-    def __init__(self, api, clock=time.time):
-        self.api, self.clock = api, clock
-        self.sleep = asyncio.sleep
-        self.hiding: set[asyncio.Task] = set()
+    def __init__(self, api, clock=time.time, buttons=None):
+        self.api, self.clock, self.buttons = api, clock, buttons   # buttons: bot.buttons.Buttons
         self._offers: dict[str, dict] = {}
 
     def offer(self, chat_id: int, files: list, caption: str | None) -> str | None:
@@ -47,24 +43,10 @@ class BlurOffers:
         if o is None or o["chat"] != chat_id or self.clock() - o["at"] > KEEP_S:
             return None
         o["blurred"] = not o["blurred"]
-        buttons = self.rows(token) if o["single"] else None   # a single message keeps its button
         for mid, kind, file_id, caption in o["items"]:
+            buttons = None
+            if o["single"]:   # swapping the video drops its buttons: put back whatever is showing
+                buttons = (await self.buttons.current(chat_id, mid) if self.buttons is not None else None) \
+                    or self.rows(token)
             await self.api.edit_media(chat_id, mid, kind, file_id, caption, o["blurred"], buttons=buttons)
         return o["blurred"]
-
-    def _later(self, work) -> None:
-        async def run() -> None:
-            await self.sleep(SHOW_S)
-            with contextlib.suppress(Exception):
-                await work()
-        task = asyncio.create_task(run(), name="blur-hide")
-        self.hiding.add(task)
-        task.add_done_callback(self.hiding.discard)
-
-    def hide_later(self, chat_id: int, message_id: int, keep: list | None = None) -> None:
-        """After a minute the 🕵️‍♀️ button goes; other buttons (📱 WhatsApp?) stay."""
-        self._later(lambda: self.api.add_buttons(chat_id, message_id, keep or []))
-
-    def delete_later(self, chat_id: int, message_id: int) -> None:
-        """An album's "blur this?" note goes away after a minute."""
-        self._later(lambda: self.api.delete(chat_id, message_id))

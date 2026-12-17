@@ -84,12 +84,12 @@ async def test_no_channel_no_button(db):
     assert api.calls == []
 
 
-async def test_single_video_gets_the_button_on_itself(db):
+async def test_single_video_gets_the_share_row_back(db):
+    """It doesn't touch the message itself: the 🔘 button board shows it (brief, 30 s)."""
     api = Api()
     s = await linked(db, api)
-    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
-    (kind, chat, mid, rows), = api.calls
-    assert (kind, chat, mid) == ("buttons", ADMIN, 10)
+    rows = await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
+    assert api.calls == []
     label, data = rows[0][0]
     assert label == "📢 Share to Mango Vidz" and data.startswith("share:")
 
@@ -105,11 +105,9 @@ async def test_album_gets_a_small_message_with_the_button(db):
 async def test_friends_only_get_the_button_when_allowed(db):
     api = Api()
     s = await linked(db, api)
-    await s.offer(42, 42, [SentFile("video", "F1")], "cap", [10])
-    assert api.calls == []
+    assert await s.offer(42, 42, [SentFile("video", "F1")], "cap", [10]) == []
     await s.set_everyone(True)
-    await s.offer(42, 42, [SentFile("video", "F1")], "cap", [10])
-    assert api.calls[0][0] == "buttons"
+    assert await s.offer(42, 42, [SentFile("video", "F1")], "cap", [10])
 
 
 async def test_share_posts_the_same_files_once(db):
@@ -126,8 +124,8 @@ async def test_share_posts_the_same_files_once(db):
 async def test_share_checks_permission_and_expiry(db):
     api = Api()
     s = await linked(db, api)
-    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
-    token = api.calls[0][3][0][0][1].split(":", 1)[1]
+    rows = await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
+    token = rows[0][0][1].split(":", 1)[1]
     assert await s.share(token, 42) == (M.SHARE_NOT_ALLOWED, False)
     assert await s.share("nope", ADMIN) == (M.SHARE_EXPIRED, False)
 
@@ -155,61 +153,18 @@ def test_friends_never_see_the_boss_page():
     assert not any(cb.startswith("big:") for row in rows for _, cb in row)
 
 
-async def test_extra_rows_ride_along_with_the_share_button(db):
-    """🚀 The 📱 WhatsApp? button sits under the Share button on the same video."""
-    api = Api()
-    s = await linked(db, api)
-    wa = [[("📱 WhatsApp?", "wa:info")]]
-    assert await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10], extra_rows=wa) is True
-    (kind, chat, mid, rows), = api.calls
-    assert rows[0][0][1].startswith("share:") and rows[1] == wa[0]
+async def test_an_albums_share_message_is_tidied_after_30_seconds(db):
+    """Saved in the cleaner's list, so a restart doesn't leave it behind."""
+    class C:
+        later_calls = []
 
-
-async def test_offer_says_when_it_added_nothing(db):
-    s = Sharing(db, Api(), ADMIN)
-    assert await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10], extra_rows=[[("x", "y")]]) is False
-
-
-async def test_the_share_button_hides_after_30_seconds(db):
-    import asyncio
-    api = Api()
-    waited = []
-
-    async def sleep(s):
-        waited.append(s)
-    s = await linked(db, api)
-    s.sleep = sleep
-    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
-    await asyncio.gather(*s.hiding)
-    assert waited == [30]
-    assert api.calls[-1] == ("buttons", ADMIN, 10, [])                 # gone
-
-
-async def test_the_whatsapp_button_stays_when_share_hides(db):
-    import asyncio
-    api = Api()
-    s = await linked(db, api)
-
-    async def sleep(_):
-        pass
-    s.sleep = sleep
-    wa = [[("📱 WhatsApp?", "wa:info")]]
-    await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10], extra_rows=wa)
-    await asyncio.gather(*s.hiding)
-    assert api.calls[-1] == ("buttons", ADMIN, 10, wa)
-
-
-async def test_an_albums_share_message_is_deleted_after_30_seconds(db):
-    import asyncio
-    api = Api()
-    s = await linked(db, api)
-
-    async def sleep(_):
-        pass
-    s.sleep = sleep
-    await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
-    await asyncio.gather(*s.hiding)
-    assert api.calls[-1] == ("delete", ADMIN, 99)
+        async def later(self, chat_id, *ids, after=None):
+            self.later_calls.append((chat_id, ids, after))
+    api, c = Api(), C()
+    s = Sharing(db, api, ADMIN, cleaner=c)
+    await s.link(-100777, "Mango Vidz", by=ADMIN)
+    assert await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11]) == []
+    assert c.later_calls == [(ADMIN, (99,), 30)]
 
 
 # ---- a pop-up for every switch: what changed and what it means ----------------------------------------

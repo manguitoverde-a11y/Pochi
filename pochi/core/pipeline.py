@@ -15,6 +15,8 @@ from ..engines.common import DiskFull
 from ..logging import job_id_var, user_var
 from ..delivery.naming import pochi_names
 from ..engines.streamlink import is_live_channel, live_caption, record_live
+from ..bot.buttons import BRIEF_S, brief, stay
+from ..bot.sharing import SHOW_S as SHARE_S
 from ..processors.audio_only import extract_audio
 from ..text import messages as M
 from ..text.captions import host_of
@@ -85,7 +87,8 @@ class Deps:
     sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
     blur: Any = None      # bot.blur.BlurOffers (🕵️‍♀️ per-video blur button); None = off
     findsubs: Any = None  # findsubs.FindSubs (💬 Find subtitles under torrent videos); None = off
-    cleaner: Any = None   # bot.autodelete.Cleaner (saved to-do list: survives a restart); None = in-memory timers
+    cleaner: Any = None   # bot.autodelete.Cleaner (saved to-do list: survives a restart)
+    buttons: Any = None   # bot.buttons.Buttons (🔘 every button under a download: stays or brief)
     audio: Any = None     # bot.audio_button.AudioButton (🎧 Just the audio under YouTube videos); None = off
 
 
@@ -288,27 +291,18 @@ class Pipeline:
         subs_rows = (await self._safe(self.d.findsubs.offer(job, files)) or []) if self.d.findsubs else []
         audio_rows = ((await self._safe(self.d.audio.offer(job, files, caption)) or [])
                       if self.d.audio and single else [])
-        wa = (wa or []) + subs_rows   # 💬 Find subtitles stays, like 📱 WhatsApp?
-        extra = wa + audio_rows + blur_rows   # 🎧 and 🕵️‍♀️ go after a minute
-        added = False
-        if self.d.sharing is not None:
-            if extra:
-                added = await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption,
-                                                              message_ids, extra_rows=extra))
-            else:
-                await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
-        if extra and not added and single:
-            await self._safe(self.d.api.add_buttons(job.chat_id, message_ids[0], extra))
-        if (blur_tok or audio_rows or added) and single and self.d.cleaner is not None:
-            # 🕵️‍♀️, 🎧 and 📢 go after a minute; 📱 WhatsApp? and 💬 Find subtitles stay (saved, so /update can't skip it)
-            await self._safe(self.d.cleaner.buttons_later(job.chat_id, message_ids[0], wa, after=60))
-        elif (blur_tok or audio_rows) and single and self.d.blur is not None:
-            self.d.blur.hide_later(job.chat_id, message_ids[0], keep=wa)
+        share_rows = ((await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption,
+                                                             message_ids)) or [])
+                      if self.d.sharing is not None else [])
+        if single:   # 🔘 one rule for every button: it stays, or it goes after a while (bot/buttons.py)
+            await self._safe(self._buttons().put(
+                job.chat_id, message_ids[0],
+                brief(share_rows, SHARE_S), stay(wa), stay(subs_rows), brief(audio_rows), brief(blur_rows)))
         elif blur_tok:               # an album: a small note under it, gone after a minute
             note = await self._safe(self.d.api.send_text(job.chat_id, M.BLUR_ALBUM,
                                                          buttons=self.d.blur.rows(blur_tok)))
-            if note:
-                self.d.blur.delete_later(job.chat_id, note)
+            if note and self.d.cleaner is not None:
+                await self._safe(self.d.cleaner.later(job.chat_id, note, after=BRIEF_S))
         if await self._pref(job, "delete_link") and not job.payload.get("keep_message"):
             # the link, or the message with /trim, /convert or /audio (💬 Find subtitles keeps the video)
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
@@ -597,6 +591,12 @@ class Pipeline:
                 await asyncio.wait_for(stop.wait(), timeout=every_s)
             except asyncio.TimeoutError:
                 await self._safe(self.refresh_ig_waits())
+
+    def _buttons(self):
+        if self.d.buttons is None:   # tests: a board without timers being swept
+            from ..bot.buttons import Buttons
+            return Buttons(self.d.db, self.d.api, clock=self.d.clock)
+        return self.d.buttons
 
     def ready_for(self, lane: str):
         """'live' takes /live jobs, 'torrent' finished torrents (🏴‍☠️), 'main' everything else."""

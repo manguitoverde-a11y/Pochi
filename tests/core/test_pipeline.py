@@ -958,12 +958,11 @@ async def test_per_video_blur_puts_a_button_under_the_download(env):
     await run(deps, link())
     (mid, rows), = deps.api.buttons
     assert mid == 77 and rows[0][0][0] == "🕵️‍♀️ Blur" and rows[0][0][1].startswith("blur:")
-    for t in list(deps.blur.hiding):
-        t.cancel()
 
 
-async def test_extra_buttons_go_after_a_minute_through_the_saved_list(env):
-    """🕵️‍♀️ / 🎧 / 📢 leave after a minute via the cleaner, which lives in the database (survives /update)."""
+async def test_every_button_goes_through_the_board_with_its_lifetime(env):
+    """🔘 Share 30 s, 📱 stays, 🕵️‍♀️ a minute: all in one put on the saved board (survives /update)."""
+    import dataclasses
     from pochi.bot.blur import BlurOffers
     from pochi.bot.prefs import DEFAULTS
     deps, src, tmp = env
@@ -975,22 +974,26 @@ async def test_extra_buttons_go_after_a_minute_through_the_saved_list(env):
         async def get(self, uid, key):
             return DEFAULTS[key]
 
-    class C:
-        trims = []
+    class Share:
+        async def offer(self, *a):
+            return [[("📢 Share", "share:t")]]
 
-        async def buttons_later(self, chat_id, message_id, rows, after):
-            self.trims.append((chat_id, message_id, rows, after))
+    class Board:
+        puts = []
 
-        async def later(self, *a, **k):
-            pass
-    deps.prefs = P()
+        async def put(self, chat_id, message_id, *groups):
+            self.puts.append((chat_id, message_id, [(g["rows"][0][0][0] if g["rows"] else None, g["for"])
+                                                    for g in groups]))
+    deps.prefs, deps.sharing, deps.buttons = P(), Share(), Board()
+    deps.settings = dataclasses.replace(deps.settings, big_files=True, whatsapp_bytes=1)
     deps.api = SizedApi()
     deps.blur = BlurOffers(deps.api)
-    deps.cleaner = C()
     src.behaviour = ["video"]
     await run(deps, link())
-    assert deps.cleaner.trims == [(5, 77, [], 60)]
-    assert not deps.blur.hiding                       # no in-memory timer that a restart would lose
+    (chat, mid, groups), = deps.buttons.puts
+    assert (chat, mid) == (5, 77)
+    shown = [g for g in groups if g[0]]
+    assert shown == [("📢 Share", 30), ("📱 WhatsApp?", None), ("🕵️‍♀️ Blur", 60)]
 
 
 async def test_subtitle_jobs_go_in_the_slow_line(env):

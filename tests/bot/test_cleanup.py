@@ -173,28 +173,3 @@ async def test_passing_boss_notes_vanish_but_plain_ones_stay(db):
     await c.sweep()
     assert api.deleted == [(7, 501)]
 
-
-class ButtonsApi(Api):
-    def __init__(self):
-        super().__init__()
-        self.buttons = []
-
-    async def add_buttons(self, chat_id, message_id, rows):
-        self.buttons.append((chat_id, message_id, rows))
-
-
-@pytest.mark.anyio
-async def test_buttons_are_trimmed_even_after_a_restart(db):
-    """🎧 / 🕵️‍♀️ / 📢 go after a minute, even if Pochi restarts (/update) in that minute."""
-    clock = Clock()
-    wa = [[("📱 WhatsApp?", "wa:info")]]
-    await Cleaner(db, ButtonsApi(), 60, clock=lambda: clock.now).buttons_later(5, 10, wa, after=60)
-    api = ButtonsApi()
-    restarted = Cleaner(db, api, 60, clock=lambda: clock.now)   # a fresh Pochi, same database
-    await restarted.sweep()
-    assert api.buttons == []                                    # not yet
-    clock.now += 61
-    await restarted.sweep()
-    assert api.buttons == [(5, 10, wa)]
-    await restarted.sweep()
-    assert len(api.buttons) == 1                                # only once

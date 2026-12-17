@@ -164,7 +164,8 @@ It asks for your bot token and your Telegram ID, offers the optional extras, and
 - **Video and audio:** ffmpeg
 - **Storage:** SQLite
 - **Speed:** works in a RAM disk to spare the SD card; repeat links are re-sent instantly from Telegram's own copy
-- **Tests:** 814 automated tests, run on GitHub for every change (Python 3.11 and 3.13)
+- **Buttons:** one rule for every button under a download, in `pochi/bot/buttons.py`: it either **stays** (📱 WhatsApp?, 💬 Find subtitles) or **goes after a while** (📢 Share 30 s, 🎧 and 🕵️‍♀️ a minute). The timers are saved, so a restart or /update never leaves one behind. New features add their buttons there; a test fails if anything sets buttons on its own
+- **Tests:** 1,000+ automated tests, run on GitHub for every change (Python 3.11 and 3.13)
 
 ## 💕 Made by
 

@@ -16,6 +16,7 @@ from aiogram.client.telegram import TelegramAPIServer
 
 from .bot import (routes_admin, routes_basic, routes_big, routes_inline, routes_links, routes_media,
                   routes_settings, routes_users)
+from .bot.buttons import Buttons
 from .bot.blur import BlurOffers
 from .bot.inline import InlinePicks
 from .bot.pairing import Pairer
@@ -221,9 +222,11 @@ async def amain() -> None:
                 ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
                 scratch=scratch, settings=settings)
     deps.prefs = Prefs(db)
-    deps.sharing = Sharing(db, api, settings.admin_id)
-    deps.blur = BlurOffers(api)
-    deps.cleaner = cleaner   # 🎧 / 🕵️‍♀️ / 📢 leave after a minute, even across a restart
+    buttons = Buttons(db, api)   # 🔘 every button under a download: stays, or goes after a while (saved)
+    cleaner.buttons = buttons
+    deps.buttons, deps.cleaner = buttons, cleaner
+    deps.sharing = Sharing(db, api, settings.admin_id, cleaner=cleaner)
+    deps.blur = BlurOffers(api, buttons=buttons)
     pipeline = Pipeline(deps)
 
     if not settings.ram_scratch.is_dir():

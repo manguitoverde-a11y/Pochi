@@ -62,12 +62,7 @@ class Api:
 
 
 def offers(api, clock=None):
-    b = BlurOffers(api, clock=clock or (lambda: 0.0))
-
-    async def no_wait(_):
-        pass
-    b.sleep = no_wait
-    return b
+    return BlurOffers(api, clock=clock or (lambda: 0.0))
 
 
 async def test_one_video_gets_a_button_that_blurs_and_unblurs_it():
@@ -102,18 +97,18 @@ async def test_only_the_person_who_got_it_can_blur_it():
     assert await b.toggle(tok, 6) is None and api.calls == []
 
 
-async def test_the_button_hides_after_a_minute_and_other_buttons_stay():
-    api = Api()
-    b = offers(api)
-    waited = []
-
-    async def sleep(s):
-        waited.append(s)
-    b.sleep = sleep
+async def test_blurring_puts_back_every_button_that_is_showing():
+    """Swapping the video drops its buttons; the 🔘 board says which were there (📢, 📱, 🎧, 🕵️‍♀️)."""
     wa = [[("📱 WhatsApp?", "wa:info")]]
-    b.hide_later(5, 10, keep=wa)
-    await asyncio.gather(*b.hiding)
-    assert waited == [60] and api.calls[-1] == ("buttons", 10, wa)
+
+    class Board:
+        async def current(self, chat_id, message_id):
+            return wa + [[("🕵️‍♀️ Blur", "blur:x")]]
+    api = Api()
+    b = BlurOffers(api, clock=lambda: 0.0, buttons=Board())
+    tok = b.offer(5, [SentFile("video", "F1", 10)], None)
+    await b.toggle(tok, 5)
+    assert api.calls[-1][5] == wa + [[("🕵️‍♀️ Blur", "blur:x")]]
 
 
 async def test_an_old_offer_is_too_late():
