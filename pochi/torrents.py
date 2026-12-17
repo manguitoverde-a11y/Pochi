@@ -23,7 +23,7 @@ STALL_S = 3 * 3600      # no progress for 3 hours: give up and free the space
 MISSING_POLLS = 3       # not on Seedr at all for this many checks: it was dropped
 KV = "torrents"
 EVERYONE_KV = "torrents_everyone"
-PER_FRIEND = 1          # torrents a friend can have waiting at once (the free Seedr does one at a time)
+PER_FRIEND = 3          # torrents a friend can have in line at once (the boss: no limit)
 PICK_S = 30 * 60        # no answer to "what should I send?": the ticked files (the videos) go out
 SHOWN = 20              # files listed in the picker at most
 
@@ -88,10 +88,14 @@ class Torrents:
         self.clock, self.poll_s, self.cap = clock, poll_s, cap
         self.pending: list[dict] = []
         self._wake = asyncio.Event()
+        self._last_sent = float("-inf")   # when the last torrent's files started coming down from Seedr
 
     async def load(self) -> None:
         with contextlib.suppress(Exception):
             self.pending = json.loads(await self.db.kv_get(KV) or "[]")
+        for e in self.pending:   # saved before the line existed: they were at Seedr
+            e.setdefault("state", "seedr")
+            e.setdefault("full", 0)
 
     async def _save(self) -> None:
         await self.db.kv_set(KV, json.dumps(self.pending))
@@ -109,6 +113,8 @@ class Torrents:
         if entry in self.pending:
             self.pending.remove(entry)
         await self._save()
+        self._last_sent = self.clock()
+        self._wake.set()   # the next one in line may fit now
         log.info("Torrent: sending %d file(s), joining the torrent line", len(files))
         await self._say(entry, f"Sending {len(files)} file(s)… ⏳")
         await self.start_job(entry, entry["folder"], files)
@@ -193,40 +199,91 @@ class Torrents:
     async def allowed(self, user_id: int, is_boss: bool) -> bool:
         return is_boss or await self.everyone()
 
+    def _waiting(self) -> list[dict]:
+        return [e for e in self.pending if e.get("state") == "waiting"]
+
     async def add(self, magnet: str, chat_id: int, user_id: int, message_id: int, is_boss: bool = False) -> None:
-        if not is_boss and sum(e["user"] == user_id for e in self.pending) >= PER_FRIEND:
-            await self.api.send_text(chat_id, "🧲 Only one torrent at a time, please, yours is still going. "
-                                              "Send this one when it's done.", reply_to=message_id)
-            return
+        """Into the torrent line; the first one goes to Seedr right away (one there at a time)."""
         if not self.seedr.connected():
             await self.api.send_text(chat_id, NOT_CONNECTED, reply_to=message_id)
             return
+        if not is_boss and sum(e["user"] == user_id for e in self.pending) >= PER_FRIEND:
+            await self.api.send_text(chat_id, f"🧲 You already have {PER_FRIEND} torrents in line. "
+                                              "Send this one when one of them is done.", reply_to=message_id)
+            return
+        entry = {"name": magnet_name(magnet)[:120], "magnet": magnet, "state": "waiting", "boss": is_boss,
+                 "hash": magnet_hash(magnet), "task": None, "chat": chat_id, "user": user_id,
+                 "message": message_id, "logged": -1, "pct": -1, "missing": 0, "full": 0}
+        waiting = self._waiting()
+        spot = len(waiting)
+        if is_boss:   # 👑 the boss goes ahead of friends who are waiting
+            spot = next((i for i, e in enumerate(waiting) if not e.get("boss")), len(waiting))
+        after = waiting[spot - 1] if spot else None
+        idx = (self.pending.index(after) + 1) if after else (self.pending.index(waiting[0]) if waiting else
+                                                             len(self.pending))
+        self.pending.insert(idx, entry)
+        busy = any(e.get("state") == "seedr" for e in self.pending)
+        pos = self._waiting().index(entry) + (1 if busy else 0)
+        text = "Sending it to Seedr…" if pos == 0 else f"#{pos} in the torrent line (I'll update this)"
+        entry["status"] = await self.api.send_text(chat_id, f"🧲 {entry['name']}\n{text}", reply_to=message_id)
+        log.info("Torrent: in line (%d waiting)", len(self._waiting()))
+        await self._save()
+        await self._start_next()
+        await self._show_line()
+        self._wake.set()
+
+    async def _start_next(self) -> None:
+        """When nothing is downloading at Seedr, the first one in line goes there."""
+        if any(e.get("state") == "seedr" for e in self.pending):
+            return
+        waiting = self._waiting()
+        if not waiting:
+            return
+        entry = waiting[0]
         try:
-            answer = await self.seedr.add_magnet(magnet)
+            answer = await self.seedr.add_magnet(entry["magnet"])
         except NotConnected:
-            await self.api.send_text(chat_id, NOT_CONNECTED, reply_to=message_id)
+            await self._say(entry, NOT_CONNECTED[2:])
             return
         except Exception as e:
-            log.warning("Torrent: couldn't reach Seedr (%s)", _ascii(str(e))[:120])
-            await self.api.send_text(chat_id, "🧲 Couldn't reach Seedr right now, try again in a bit.",
-                                     reply_to=message_id)
+            log.info("Torrent: couldn't reach Seedr (%s), it stays in line", _ascii(str(e))[:120])
             return
         if answer.get("status_code") or answer.get("result") not in (None, True):
-            log.info("Torrent: Seedr refused it (%s)", _ascii(refusal(answer))[:160])
-            await self.api.send_text(chat_id, "🧲 " + refusal(answer), reply_to=message_id)
+            why = refusal(answer)
+            # Still room coming? (one waiting for the boss to pick, or one sent in the last hour that's
+            # still coming down from Seedr.) Otherwise it just doesn't fit in Seedr's space.
+            others = any(e.get("state") == "picking" for e in self.pending) or \
+                self.clock() - self._last_sent < 3600
+            if ("space" in why.lower() or "queue" in why.lower()) and others:
+                entry["full"] += 1
+                if entry["full"] == 1:
+                    log.info("Torrent: Seedr is full, it waits until there's room")
+                    await self._say(entry, "Waiting for space on Seedr (another torrent is still there). "
+                                           "I'll send it as soon as there's room.")
+                await self._save()
+                return
+            log.info("Torrent: Seedr refused it (%s)", _ascii(why)[:160])
+            self.pending.remove(entry)
+            await self._save()
+            await self._say(entry, why)
+            await self._start_next()
             return
-        name = str(answer.get("title") or answer.get("name") or magnet_name(magnet))[:120]
-        task = answer.get("user_torrent_id") or answer.get("id") or (answer.get("task") or {}).get("id")
-        status = await self.api.send_text(chat_id, f"🧲 {name}\nAt Seedr: starting… (I'll update this)",
-                                          reply_to=message_id)
-        now = self.clock()
-        self.pending.append({"name": name, "task": task,
-                             "hash": (answer.get("torrent_hash") or magnet_hash(magnet)).lower(),
-                             "chat": chat_id, "user": user_id, "message": message_id, "status": status,
-                             "logged": -1, "pct": -1, "moved_at": now, "missing": 0})
+        entry.update(state="seedr", task=answer.get("user_torrent_id") or answer.get("id")
+                     or (answer.get("task") or {}).get("id"),
+                     name=str(answer.get("title") or answer.get("name") or entry["name"])[:120],
+                     hash=(answer.get("torrent_hash") or entry["hash"]).lower(), moved_at=self.clock())
+        entry.pop("magnet", None)   # it's at Seedr now: the link isn't kept
         await self._save()
-        log.info("Torrent: added to Seedr (%s)", _ascii(name))
-        self._wake.set()
+        log.info("Torrent: added to Seedr (%s)", _ascii(entry["name"]))
+        await self._say(entry, "At Seedr: starting… (I'll update this)")
+
+    async def _show_line(self) -> None:
+        busy = any(e.get("state") == "seedr" for e in self.pending)
+        for i, e in enumerate(self._waiting()):
+            pos = i + (1 if busy else 0)
+            if pos and e.get("shown") != pos and not e["full"]:
+                e["shown"] = pos
+                await self._say(e, f"#{pos} in the torrent line (I'll update this)")
 
     def _find(self, items: list, entry: dict):
         for it in items or []:
@@ -240,6 +297,10 @@ class Torrents:
     async def check_once(self) -> None:
         if not self.pending:
             return
+        if not any(e.get("state") != "waiting" for e in self.pending):
+            await self._start_next()
+            await self._show_line()
+            return
         try:
             tasks = await self.seedr.tasks()
             folders = None
@@ -248,6 +309,8 @@ class Torrents:
             return
         now = self.clock()
         for entry in list(self.pending):
+            if entry.get("state") == "waiting":
+                continue
             if entry.get("state") == "picking":
                 if now - entry["ready_at"] > PICK_S:
                     log.info("Torrent: no answer in 30 minutes, sending the ticked files")
@@ -315,6 +378,8 @@ class Torrents:
                 await self._say(entry, "Seedr dropped it (removed there, or the link was bad).")
                 self.pending.remove(entry)
         await self._save()
+        await self._start_next()   # something finished: the next in line may go now
+        await self._show_line()
 
     async def loop(self, stop: asyncio.Event) -> None:
         while not stop.is_set():

@@ -98,7 +98,7 @@ async def test_seedr_refusing_is_said_plainly(setup):
     t, seedr, api, *_ = setup
     seedr.add_answer = {"status_code": 400, "reason_phrase": "not_enough_space_wishlist_full"}
     await t.add(MAGNET, 1, 1, 10)
-    assert "space" in api.sent[-1] and t.pending == []
+    assert "space" in api.edits[-1][1] and t.pending == []
 
 
 async def test_not_connected_points_to_seedr_command(setup):
@@ -133,7 +133,7 @@ async def test_waiting_torrents_survive_a_restart(setup):
     again = Torrents(seedr, db, api, t.start_job, clock=clock)
     await again.load()
     assert [e["name"] for e in again.pending] == ["Bunny"]
-    assert "magnet" not in json.dumps(again.pending)                            # no links kept
+    assert "magnet" not in json.dumps(again.pending)                            # sent to Seedr: link not kept
 
 
 async def test_seedr_hiccups_dont_lose_anything(setup):
@@ -179,6 +179,11 @@ async def finished(t, seedr, files=SEASON):
     seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
     await t.check_once()
     return t.pending[0] if t.pending else None
+
+
+def data_of_picker(api):
+    return next(d for buttons in reversed(api.buttons) if buttons for row in buttons for t_, d in row
+                if t_.startswith("📥"))
 
 
 def labels(api):
@@ -301,16 +306,6 @@ async def test_the_switch_starts_on_boss_only_and_remembers(setup):
     assert await t.allowed(7, is_boss=False)
 
 
-async def test_a_friend_has_one_torrent_at_a_time(setup):
-    t, seedr, api, clock, jobs, _ = setup
-    await t.set_everyone(True)
-    await t.add(MAGNET, chat_id=7, user_id=7, message_id=10)
-    await t.add(MAGNET, chat_id=7, user_id=7, message_id=11)
-    assert len(seedr.added) == 1 and "one torrent at a time" in api.sent[-1]
-    await t.add(MAGNET, chat_id=1, user_id=1, message_id=12, is_boss=True)   # the boss isn't limited
-    assert len(seedr.added) == 2
-
-
 async def test_only_the_owner_or_the_boss_can_pick_files(setup):
     t, seedr, api, clock, jobs, _ = setup
     await t.add(MAGNET, chat_id=7, user_id=7, message_id=10)
@@ -327,3 +322,67 @@ async def test_the_picker_explains_subtitles_when_there_are_some(setup):
     t, seedr, api, clock, jobs, _ = setup
     await finished(t, seedr)
     assert "burn" in api.edits[-1][1].lower()
+
+
+
+# --- 🧲 the torrent line: one at Seedr at a time, the rest wait their turn ----------------------------
+
+M2 = "magnet:?xt=urn:btih:" + "b" * 40 + "&dn=Second"
+M3 = "magnet:?xt=urn:btih:" + "c" * 40 + "&dn=Third"
+
+
+async def test_torrents_wait_in_line_and_go_one_by_one(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.set_everyone(True)
+    await t.add(MAGNET, chat_id=7, user_id=7, message_id=10)
+    await t.add(M2, chat_id=8, user_id=8, message_id=11)
+    await t.add(M3, chat_id=9, user_id=9, message_id=12)
+    assert seedr.added == [MAGNET]
+    assert "#1 in the torrent line" in api.sent[1] and "#2 in the torrent line" in api.sent[2]
+    seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
+    await t.check_once()                                             # Bunny done -> Second goes to Seedr
+    assert seedr.added == [MAGNET, M2] and jobs
+    assert any("#1 in the torrent line" in text for mid, text in api.edits if mid == 503)   # Third moved up
+
+
+async def test_the_boss_skips_ahead_of_friends(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.set_everyone(True)
+    await t.add(MAGNET, chat_id=7, user_id=7, message_id=10)
+    await t.add(M2, chat_id=8, user_id=8, message_id=11)
+    await t.add(M3, chat_id=1, user_id=1, message_id=12, is_boss=True)
+    waiting = [e["name"] for e in t.pending if e["state"] == "waiting"]
+    assert waiting == ["Third", "Second"]
+
+
+async def test_a_full_seedr_keeps_it_waiting_instead_of_dropping_it(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.add(MAGNET, 1, 1, 10)                                    # Bunny at Seedr
+    seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
+    seedr.files[77] = SEASON
+    await t.check_once()                                             # Bunny waits for the boss to pick
+    seedr.add_answer = {"status_code": 400, "reason_phrase": "not_enough_space_wishlist_full"}
+    await t.add(M2, 1, 1, 11)
+    assert any(e["name"] == "Second" and e["state"] == "waiting" for e in t.pending)
+    assert "space" in api.edits[-1][1].lower()                       # told why it's waiting
+    seedr.add_answer = {"user_torrent_id": 10, "title": "Second"}
+    await t.tap(data_of_picker(api), 1, True)                         # Bunny's files go out, space frees up
+    await t.check_once()
+    assert seedr.added[-1] == M2
+
+
+async def test_a_friend_can_have_three_waiting(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.set_everyone(True)
+    for i, m in enumerate([MAGNET, M2, M3, "magnet:?xt=urn:btih:" + "d" * 40]):
+        await t.add(m, 7, 7, 20 + i)
+    assert "3 torrents" in api.sent[-1] and len([e for e in t.pending if e["user"] == 7]) == 3
+
+
+async def test_a_waiting_torrent_keeps_its_link_until_it_goes(setup):
+    t, seedr, api, clock, jobs, db = setup
+    await t.add(MAGNET, 1, 1, 10)
+    await t.add(M2, 1, 1, 11)
+    again = Torrents(seedr, db, api, t.start_job, clock=clock)
+    await again.load()
+    assert [e.get("magnet") for e in again.pending] == [None, M2]    # only the one still waiting
