@@ -87,3 +87,4 @@ class JobContext:
     report: Callable[[str], Awaitable[None]] = field(default=None)  # type: ignore[assignment]
     progress: Callable[[float], Awaitable[None]] | None = None    # percentage for the status message
     more_time: Callable[[float], None] | None = None   # slow work: give the job this many more seconds
+    low_priority: bool = False   # the slow line (torrents): ffmpeg runs "nice", so other downloads stay quick

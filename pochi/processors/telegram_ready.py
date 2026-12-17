@@ -34,15 +34,16 @@ def reencode_timeout(ctx: JobContext, duration: float | None) -> float:
 async def run_ffmpeg(ctx: JobContext, args: list[str], out: Path, timeout: float, stage: str,
                      duration: float | None = None) -> Path:
     progress = getattr(ctx, "progress", None)
+    nice = ["nice", "-n", "15"] if getattr(ctx, "low_priority", False) else []   # the slow line yields the CPU
     if progress is not None and duration:
         async def on_line(line: str) -> None:
             pct = parse_ffmpeg_progress(line, duration)
             if pct is not None:
                 await progress(pct)
-        res = await ctx.runner.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", *args, "-progress", "pipe:1",
+        res = await ctx.runner.run([*nice, "ffmpeg", "-hide_banner", "-v", "error", "-y", *args, "-progress", "pipe:1",
                                     "-nostats", str(out)], timeout=timeout, stage=stage, on_output=on_line)
     else:
-        res = await ctx.runner.run(["ffmpeg", "-hide_banner", "-v", "error", "-y", *args, str(out)],
+        res = await ctx.runner.run([*nice, "ffmpeg", "-hide_banner", "-v", "error", "-y", *args, str(out)],
                                    timeout=timeout, stage=stage)
     if res.returncode != 0 or not out.exists():
         raise ToolFailed("ffmpeg", res.tail())

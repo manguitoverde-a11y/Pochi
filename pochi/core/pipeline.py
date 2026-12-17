@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from dataclasses import asdict, dataclass
@@ -247,7 +248,8 @@ class Pipeline:
 
             ctx = JobContext(job=job, workdir=workdir, settings=self.d.settings, runner=self.d.runner,
                              ig_guard=self.d.ig_guard, sessions=self.d.sessions, http=self.d.http, report=report,
-                             progress=progress, more_time=lambda s: self._extend(job, s))
+                             progress=progress, more_time=lambda s: self._extend(job, s),
+                             low_priority=lane_of(job) == "torrent")
             if job.kind == "link":
                 await self._link(job, ctx, report)
             elif job.kind == "live":
@@ -373,7 +375,9 @@ class Pipeline:
             log.info("Leaving out the slideshow music (this person's setting)")
         await report("processing")
         t0 = time.monotonic()
-        async with self.heavy:
+        # The slow line (torrents) never waits for, or holds up, the "one heavy job at a time" rule:
+        # its ffmpeg runs at low priority beside everyone else's (an hour-long re-make can't block a TikTok).
+        async with (contextlib.nullcontext() if ctx.low_priority else self.heavy):
             if audio:
                 result.items = [await extract_audio(ctx, it) if it.kind in ("video", "animation") else it
                                 for it in result.items if it.kind in ("video", "animation", "audio")]

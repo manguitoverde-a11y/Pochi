@@ -1069,3 +1069,59 @@ async def test_an_audio_job_from_the_button_keeps_the_caption(env, monkeypatch):
     p = Pipeline(deps)
     await p.run(await deps.queue.claim_next(p.ready_for("main")))
     assert deps.api.captions[-1] == "🎵 <b>@someone</b>"
+
+
+async def test_a_torrents_heavy_video_work_never_blocks_other_downloads(env, monkeypatch):
+    """🏴‍☠️ Re-making a 1080p episode can take an hour: it runs beside friends' links, not in front of them."""
+    import pochi.core.pipeline as pl
+    deps, src, tmp = env
+    seen = {}
+
+    class Torrentish:
+        name = "torrent"
+
+        def matches(self, url):
+            return "seedr.cc" in url
+
+        def normalize(self, url):
+            return url
+
+        async def fetch(self, url, workdir, ctx):
+            workdir.mkdir(parents=True, exist_ok=True)
+            f = workdir / "ep.mkv"
+            f.write_bytes(b"v")
+            return FetchResult([MediaItem(f, "video")], "🏴‍☠️ ep", "torrent")
+
+    async def ready(ctx, item, **kw):
+        seen["low"] = ctx.low_priority
+        return item
+    monkeypatch.setattr(pl, "make_telegram_ready", ready)
+    monkeypatch.setattr(pl, "ensure_public", lambda *a, **k: asyncio.sleep(0))
+    deps.router.sources.insert(0, Torrentish())
+    p = Pipeline(deps)
+    job = Job(id="TOR777", user_id=5, chat_id=5, message_id=1, kind="link",
+              payload={"url": "https://www.seedr.cc/folder/7"}, site="torrent")
+    await deps.queue.enqueue(job)
+    async with p.heavy:                                     # a friend's video is being squeezed right now
+        await asyncio.wait_for(p.run(await deps.queue.claim_next(p.ready_for("torrent"))), 3)
+    assert seen["low"] is True
+
+
+async def test_low_priority_ffmpeg_runs_nice(tmp_path):
+    from helpers import make_ctx
+    from pochi.processors.telegram_ready import run_ffmpeg
+
+    class Runner:
+        async def run(self, argv, **kw):
+            self.argv = argv
+            out.write_bytes(b"x")
+            from pochi.engines.runner import RunResult
+            return RunResult(0, "", "")
+    out = tmp_path / "o.mp4"
+    ctx = make_ctx(tmp_path, None, Runner())
+    ctx.low_priority = True
+    await run_ffmpeg(ctx, ["-i", "a"], out, 10, "remux")
+    assert ctx.runner.argv[:3] == ["nice", "-n", "15"]
+    ctx.low_priority = False
+    await run_ffmpeg(ctx, ["-i", "a"], out, 10, "remux")
+    assert ctx.runner.argv[0] == "ffmpeg"

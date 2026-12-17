@@ -499,7 +499,7 @@ class Torrents:
             if running is not None and finished_in and state in ("finished", "completed", "done", ""):
                 if entry["logged"] < 100:
                     entry["logged"] = 100
-                    log.info("Torrent: at Seedr 100%%")
+                    log.info("Torrent: at Seedr 100%")
                 await self._ready(entry, finished_in)
                 continue
             if running is not None:
