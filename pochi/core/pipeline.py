@@ -16,6 +16,7 @@ from ..logging import job_id_var, user_var
 from ..delivery.naming import pochi_names
 from ..engines.streamlink import is_live_channel, live_caption, record_live
 from ..bot.buttons import BRIEF_S, brief, stay
+from ..bot.status import sending_stage
 from ..bot.sharing import SHOW_S as SHARE_S
 from ..processors.audio_only import extract_audio
 from ..text import messages as M
@@ -350,7 +351,7 @@ class Pipeline:
                     sent_files = [f for f in sent_files if f.kind != "audio"]
                 log.info("Cache hit: re-sending %s already on Telegram", _plural(len(sent_files), "file"))
                 self._fact(job, cache_hit=True, files=len(sent_files))
-                await report("sending")
+                await report(sending_stage({f.kind for f in sent_files}))
                 try:
                     ids = await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
                     await self._count(job, [f.kind for f in sent_files], 0)
@@ -538,8 +539,7 @@ class Pipeline:
 
     async def _send(self, job: Job, result: FetchResult, report, ctx: JobContext | None = None) -> list:
         kinds = {i.kind for i in result.items}
-        await report("sending_photo" if kinds == {"photo"} else "sending_audio" if kinds == {"audio"}
-                     else "sending_document" if kinds == {"document"} else "sending")
+        await report(sending_stage(kinds))
         log.info("Uploading %s (%s) to Telegram...", _plural(len(result.items), "file"),
                  _mb(i.path for i in result.items))
         for item, new in zip(result.items, pochi_names(job.id, [i.path for i in result.items])):

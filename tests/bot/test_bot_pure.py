@@ -105,7 +105,7 @@ class ActionApi(Api):
 async def test_presence_shows_chat_actions_and_keeps_them_alive():
     import asyncio
     api = ActionApi()
-    r = ChatStatusReporter(api, action_interval=0.05)
+    r = ChatStatusReporter(api, action_interval=0.05, busy=False)
     j = Job(id="P", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
     await r.stage(j, "downloading")
     await asyncio.sleep(0.18)
@@ -152,6 +152,55 @@ async def test_presence_survives_api_errors():
     await asyncio.sleep(0.15)
     await r.done(j)
     assert len(api.actions) >= 2
+
+
+class Dice:
+    """A predictable stand-in for random: a fun status every 3 refreshes, always the first one on the list."""
+    def randint(self, a, b):
+        return 3
+
+    def choice(self, seq):
+        return seq[0]
+
+
+@pytest.mark.anyio
+async def test_busy_pochi_slips_in_a_random_status_now_and_then():
+    """🐝 She looks like she's juggling: every few refreshes a different status, then back to the real one."""
+    import asyncio
+    from pochi.bot.status import BUSY_ACTIONS
+    api = ActionApi()
+    r = ChatStatusReporter(api, action_interval=0.01, rng=Dice())
+    j = Job(id="S", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
+    await r.stage(j, "downloading")
+    await asyncio.sleep(0.15)
+    await r.done(j)
+    a = api.actions
+    fun = [i for i, x in enumerate(a) if x != "record_video"]
+    assert fun and all(a[i] in BUSY_ACTIONS for i in fun)
+    assert all(a[i + 1] == "record_video" for i in fun if i + 1 < len(a))   # straight back to work
+    assert a[0] == "record_video"                                             # starts with the truth
+
+
+@pytest.mark.anyio
+async def test_sending_is_never_shuffled():
+    """The last bit stays honest: "sending a photo…" means it's about to land."""
+    import asyncio
+    api = ActionApi()
+    r = ChatStatusReporter(api, action_interval=0.01, rng=Dice())
+    j = Job(id="T", user_id=1, chat_id=1, message_id=9, kind="link", payload={}, site="y", status_message_id=5)
+    await r.stage(j, "sending_photo")
+    await asyncio.sleep(0.12)
+    await r.done(j)
+    assert set(api.actions) == {"upload_photo"}
+
+
+@pytest.mark.parametrize("kinds,stage", [
+    ({"photo"}, "sending_photo"), ({"photo", "audio"}, "sending_photo"),      # a slideshow with its music
+    ({"audio"}, "sending_audio"), ({"document"}, "sending_document"),
+    ({"video"}, "sending"), ({"video", "photo"}, "sending"), ({"animation"}, "sending"), (set(), "sending")])
+def test_the_sending_status_matches_what_is_sent(kinds, stage):
+    from pochi.bot.status import sending_stage
+    assert sending_stage(kinds) == stage
 
 
 def test_command_name_is_read_from_the_text():

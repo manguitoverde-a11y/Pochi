@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import asyncio
-import random
 import contextlib
 import logging
+import random
 import time
 from dataclasses import dataclass, field
 
@@ -20,6 +20,24 @@ ACTIONS = {"checking": "typing", "downloading": "record_video", "processing": "r
            "recording": "record_video_note", "compressing": "choose_sticker", "sending": "upload_video",
            "sending_photo": "upload_photo", "sending_audio": "upload_voice", "sending_document": "upload_document"}
 AUDIO_ACTIONS = {"downloading": "record_voice", "processing": "record_voice"}   # /audio jobs
+
+
+# 🐝 Busy Pochi: now and then she slips into another status for a moment, so she looks swamped.
+BUSY_ACTIONS = ("typing", "choose_sticker", "upload_photo", "record_voice", "upload_document")
+BUSY_EVERY = (3, 5)   # refreshes between fun ones (about 12-20 s)
+
+
+def sending_stage(kinds: set) -> str:
+    """The right "sending…" status for what's going out (photos with their music are still photos)."""
+    if not kinds or kinds & {"video", "animation"}:
+        return "sending"
+    if "photo" in kinds:
+        return "sending_photo"
+    if kinds == {"audio"}:
+        return "sending_audio"
+    if kinds == {"document"}:
+        return "sending_document"
+    return "sending"
 
 
 def action_for(stage: str, job: Job) -> str | None:
@@ -113,17 +131,26 @@ class ChatStatusReporter:
     """Edits the job's status message through stages; deletes it on success; shows the error on failure.
     While a job runs it also keeps a chat action (rich presence) visible: recording → uploading video."""
 
-    def __init__(self, api, action_interval: float = ACTION_INTERVAL_S, cleaner=None):
+    def __init__(self, api, action_interval: float = ACTION_INTERVAL_S, cleaner=None, busy: bool = True,
+                 rng=None):
         self.api = api
+        self.busy, self.rng = busy, rng or random.Random()
         self.cleaner = cleaner   # failed downloads are tidied away with their link
         self.interval = action_interval
         self._action: dict[str, str] = {}
         self._tasks: dict[str, asyncio.Task] = {}
 
     async def _presence(self, job: Job) -> None:
+        until_fun = self.rng.randint(*BUSY_EVERY)
         while job.id in self._action:
+            action = self._action[job.id]
+            if self.busy and not action.startswith("upload_"):   # never while sending: that one stays honest
+                until_fun -= 1
+                if until_fun <= 0:
+                    action = self.rng.choice([a for a in BUSY_ACTIONS if a != action])
+                    until_fun = self.rng.randint(*BUSY_EVERY)
             try:
-                await self.api.send_chat_action(job.chat_id, self._action[job.id])
+                await self.api.send_chat_action(job.chat_id, action)
             except asyncio.CancelledError:
                 raise
             except Exception:
