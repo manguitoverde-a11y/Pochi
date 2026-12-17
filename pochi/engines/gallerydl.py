@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..browsers import ua_for_cookies
 from .common import EngineOutput, collect_output, finish
 from .runner import Runner, RunResult
 
@@ -15,6 +16,7 @@ def build_command(url: str, outdir: Path, *, cookies: Path | None = None, user_a
            "--retries", "2"]
     if cookies is not None:
         cmd += ["--cookies", str(cookies), "-o", "cookies-update=true"]
+    user_agent = user_agent or ua_for_cookies(cookies)   # 🍪 look like the browser the cookies came from
     if user_agent:
         cmd += ["-o", f"extractor.user-agent={user_agent}"]
     if sleep_request:

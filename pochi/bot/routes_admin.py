@@ -13,6 +13,7 @@ from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
+from .. import browsers
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
 from ..core.metrics import RETENTION_DAYS, format_perf, new_sites, summarize
@@ -62,10 +63,31 @@ async def _install(message: Message, app: AppState) -> None:
     if app.redactor is not None:
         app.redactor.add(session_cookie_values(path))
     await app.sessions.clear(info.site)
+    browsers.forget(path)   # new cookies may come from another browser: ask again
     exp = time.strftime("%Y-%m-%d", time.localtime(info.session_expires)) if info.session_expires else "unknown"
     await message.answer(f"✅ {display(info.site)} cookies updated (session expires {exp}).")
+    text, rows = browsers.question(info.site, display(info.site))
+    await message.answer(text, reply_markup=keyboard(rows))
     await app.api.delete(message.chat.id, message.message_id)
     log.info("%s cookies replaced by admin", info.site)
+
+
+@router.callback_query(F.data.startswith("ckb:"))
+async def cookie_browser(cb: CallbackQuery, app: AppState) -> None:
+    """🍪 The boss says which browser the cookies came from; downloads for that site look like it."""
+    picked = browsers.parse_button(cb.data)
+    if picked is None or not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    site, key = picked
+    cookies = app.settings.cookie_path(site)
+    if not cookies.exists():
+        await cb.answer("Those cookies are gone, send them again with /cookies.", show_alert=True)
+        return
+    await asyncio.to_thread(browsers.save_choice, cookies, key)
+    log.info("%s cookies: browser set to %s", site, key)
+    await cb.message.edit_text(browsers.chosen_text(display(site), key))
+    await cb.answer()
 
 
 _UPDATES: set = set()   # the background "update when the download is done" task

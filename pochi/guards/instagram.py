@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Callable, Literal
 from urllib.parse import urlsplit, urlunsplit
 
+from ..browsers import ua_for_cookies
 from ..config import Settings
 from ..core.errors import SessionExpired, SiteCoolingDown
 from ..storage.db import Database
@@ -121,7 +122,7 @@ class InstagramGuard:
         if s.state == "waiting" and s.until:
             await asyncio.sleep(max(0.0, s.until - self.clock()))
         try:
-            final = await http.final_url(url, headers={"User-Agent": self.settings.ig_user_agent},
+            final = await http.final_url(url, headers={"User-Agent": ua_for_cookies(self.settings.ig_cookies) or self.settings.ig_user_agent},
                                          cookie_file=self.settings.ig_cookies, timeout=20)
         finally:
             await self.end_request()

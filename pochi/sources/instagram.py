@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..browsers import ua_for_cookies
 from ..core.errors import Unsupported
 from ..core.models import FetchResult, JobContext
 from ..engines import gallerydl
@@ -59,7 +60,7 @@ class Instagram(BaseSource):
             await ctx.report("downloading")
             outdir = workdir / "a"
             res = await gallerydl.run_raw(ctx.runner, url, outdir, cookies=existing(ctx.settings.ig_cookies),
-                                          user_agent=ctx.settings.ig_user_agent, sleep_request="1.2-2.5",
+                                          user_agent=ua_for_cookies(existing(ctx.settings.ig_cookies)) or ctx.settings.ig_user_agent, sleep_request="1.2-2.5",
                                           timeout=ctx.settings.timeout_engine_s)
             await ctx.ig_guard.inspect(res.stderr)  # stdout lists file paths
             out = gallerydl.result_to_output(res, outdir)

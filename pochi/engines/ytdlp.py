@@ -6,6 +6,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from ..browsers import ua_for_cookies
 from ..core.errors import TooLarge, human_size
 from ..core.progress import parse_ytdlp_progress
 from ..text import messages as M
@@ -48,6 +49,8 @@ def build_command(url: str, outdir: Path, *, cookies: Path | None = None, max_by
         cmd += ["--cookies", str(cookies)]
     if impersonate:
         cmd += ["--impersonate", impersonate]
+    elif (ua := ua_for_cookies(cookies)) is not None:   # 🍪 look like the browser the cookies came from
+        cmd += ["--add-headers", f"User-Agent:{ua}"]
     cmd += ["--", url]
     return cmd
 
