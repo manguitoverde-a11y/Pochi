@@ -33,6 +33,7 @@ async def test_settings_view():
                     [("🧹 Delete my link  🟢", "pref:delete_link")],
                     [("🌫️ Spoiler blur  ⚪", "pref:spoiler")],
                     [("🎉 Milestones  🟢", "pref:milestones")],
+                    [("💬 Subtitles  🇪🇸 ES", "sublang:next")],
                     [("🎩 Concierge  ⚪", "persona:next")]]
 
 
@@ -237,3 +238,12 @@ def test_the_torrents_switch_has_a_popup():
     on, off = popup("torrents", True), popup("torrents", False)
     assert "Everyone" in on and "magnet" in on.lower() and "Boss only" in off
     assert all(20 < len(p) <= 200 for p in (on, off))
+
+
+def test_subtitle_language_button_and_popups():
+    from pochi.bot.prefs import popup, settings_view
+    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_lang="pt")
+    assert [("💬 Subtitles  🇧🇷 PT", "sublang:next")] in rows
+    for lang in ("en", "es", "pt"):
+        text = popup("sub_lang", lang)
+        assert 20 < len(text) <= 200 and "Find subtitles" in text

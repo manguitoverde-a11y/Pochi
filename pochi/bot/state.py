@@ -32,5 +32,7 @@ class AppState:
     pairer: Any = None   # bot.pairing.Pairer (a forwarded video + its /trim comment)
     torrents: Any = None     # torrents.Torrents (🧲 magnets through Seedr, boss only)
     seedr: Any = None        # seedr.Seedr
+    opensubs: Any = None     # opensubs.OpenSubs (💬 subtitles from OpenSubtitles.com)
+    findsubs: Any = None     # findsubs.FindSubs (the 💬 Find subtitles button)
     request_restart: Any = None   # callable: stop polling and exit so systemd restarts the bot
     started_at: float = field(default_factory=time.time)

@@ -23,6 +23,8 @@ from .bot.prefs import Prefs
 from .bot.sharing import Sharing
 from .ai.ollama import Ollama
 from .core.models import Job, new_job_id
+from .findsubs import FindSubs
+from .opensubs import OpenSubs
 from .seedr import Seedr
 from .sources.torrent import folder_url
 from .torrents import Torrents
@@ -195,6 +197,8 @@ async def amain() -> None:
     ig_guard = InstagramGuard(db, sessions, settings)
     queue = JobQueue(db)
     seedr = Seedr(settings.secrets_dir / "seedr.json")   # 🧲 torrents run on Seedr, never from the home IP
+    opensubs = OpenSubs(settings.secrets_dir / "opensubtitles.json")   # 💬 Find subtitles
+    redactor.add(opensubs.secrets())
     if seedr.token():
         redactor.add([seedr.token()])
     source_router = default_router(seedr)
@@ -267,6 +271,15 @@ async def amain() -> None:
         job.status_message_id = entry["status"]
         await queue.enqueue(job)
     app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes, cleaner=cleaner)
+
+    async def burn_found(*, chat_id, user_id, video_message_id, file_id, subs_text, status_message_id):
+        job = Job(id=new_job_id(), user_id=user_id, chat_id=chat_id, message_id=video_message_id, kind="subs",
+                  site="local", payload={"file_id": file_id, "subs_text": subs_text, "subs_ext": ".srt",
+                                         "offset": 0, "keep_message": True})
+        job.status_message_id = status_message_id
+        await queue.enqueue(job)
+    app.opensubs = opensubs
+    app.findsubs = deps.findsubs = FindSubs(db, api, opensubs, burn_found, cleaner=cleaner)
     await app.torrents.load()
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us

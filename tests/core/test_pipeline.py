@@ -971,3 +971,29 @@ async def test_subtitle_jobs_go_in_the_slow_line(env):
                                  site="local"))
     assert await deps.queue.claim_next(p.ready_for("main")) is None
     assert (await deps.queue.claim_next(p.ready_for("torrent"))).id == "SUB001"
+
+
+async def test_found_subtitles_come_in_the_job_itself(env, monkeypatch):
+    """💬 Find subtitles: the text from OpenSubtitles rides in the job, no file to download."""
+    import pochi.core.pipeline as pl
+    deps, src, tmp = env
+    seen = {}
+
+    async def fake_burn(ctx, video, subs, offset=0.0):
+        seen["text"] = subs.read_text()
+        out = video.with_name("out.mp4")
+        out.write_bytes(b"v")
+        return MediaItem(out, "video")
+    monkeypatch.setattr(pl, "burn", fake_burn)
+
+    async def download_file(file_id, dest):
+        dest.write_bytes(b"video")
+        return dest
+    deps.api.download_file = download_file
+    job = Job(id="SUB002", user_id=5, chat_id=5, message_id=1, kind="subs", site="local",
+              payload={"file_id": "V", "subs_text": "1\n00:00:01,000 --> 00:00:02,000\nHola\n", "subs_ext": ".srt"})
+    await deps.queue.enqueue(job)
+    p = Pipeline(deps)
+    claimed = await deps.queue.claim_next(p.ready_for("torrent"))
+    await p.run(claimed)
+    assert "Hola" in seen["text"]

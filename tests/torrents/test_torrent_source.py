@@ -169,3 +169,16 @@ async def test_subtitles_inside_a_zip_come_as_files_not_burned(ctx, monkeypatch)
     res = await Torrent(ZipSeedr([{"name": "M.zip", "size": len(data), "folder_file_id": 7}])).fetch(
         folder_url(84), ctx.workdir, ctx)
     assert [i.kind for i in res.items] == ["video", "document"]
+
+
+async def test_videos_remember_their_fingerprint_for_find_subtitles(ctx):
+    data = b"\x01" + b"\0" * 200_000
+
+    class BigSeedr(FakeSeedr):
+        async def download(self, url, dest, on_progress=None, total=0):
+            Path(dest).write_bytes(data)
+    seedr = BigSeedr([{"name": "John.Wick.2014.720p.mkv", "size": len(data), "folder_file_id": 9}])
+    await Torrent(seedr).fetch(folder_url(85), ctx.workdir, ctx)
+    from pochi.opensubs import movie_hash
+    info = ctx.job.payload["find_subs"]
+    assert info == [{"hash": movie_hash(ctx.workdir / "part01.mkv"), "name": "John Wick 2014 720p"}]

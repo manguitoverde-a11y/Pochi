@@ -111,7 +111,7 @@ async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) ->
     duration = info.duration or 0
     if ctx.more_time is not None:
         ctx.more_time(300 + duration * 3)   # a movie on a Pi takes a while
-    out = work / "burned.mp4"
+    out = work / f"{video.stem}.burned.mp4"   # one per video: a season burns several in one folder
     log.info("Subtitles: burning them in (%d min of video, this takes a while)", round(duration / 60))
     state = {"step": 0}
 

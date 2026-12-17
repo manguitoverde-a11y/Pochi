@@ -4,8 +4,10 @@ from __future__ import annotations
 import asyncio
 import time
 
+from ..opensubs import FLAGS, LANGS
 from ..text import messages as M
 
+SUB_LANG_DEFAULT = "es"   # 💬 Find subtitles: most friends speak Spanish
 DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True}
 # The settings menu is plain for everyone: personalities are for downloads.
 LABELS = {"tiktok_music": "🎵 TikTok music", "delete_link": "🧹 Delete my link", "spoiler": "🌫️ Spoiler blur",
@@ -16,6 +18,7 @@ GUIDE = ("🎵 Music on TikTok photo posts\n"
          "🧹 Delete your link or command after delivery\n"
          "🌫️ Blur photos and videos: ⚪ never, 🟢 always, or 🕵️‍♀️ per video (a button under each one)\n"
          "🎉 A note at your 10th, 50th, 100th…\n"
+         "💬 Language for 💬 Find subtitles (torrent movies and episodes)\n"
          "🎩 Concierge: calm, formal messages instead of Pochi's cute ones")
 PERSONA_BUTTON = "🎩 Concierge  {mark}"
 SAVED = "Saved."
@@ -37,6 +40,9 @@ POPUPS = {
     ("ai", True): "🧠 AI: on\nOnce a day, while she's idle, she writes fresh lines and uses them all day. "
                   "First time: a few minutes to download the model.",
     ("ai", False): "⚪ AI: off\nBack to her saved lines. Its memory is freed right away.",
+    ("sub_lang", "en"): "🇺🇸 Subtitles: English\n💬 Find subtitles looks for English ones.",
+    ("sub_lang", "es"): "🇪🇸 Subtitles: Spanish\n💬 Find subtitles looks for Spanish ones.",
+    ("sub_lang", "pt"): "🇧🇷 Subtitles: Portuguese\n💬 Find subtitles looks for Portuguese ones.",
     ("everyone", True): "📢 Sharing: everyone\nEach friend sees a Share button under their own downloads.",
     ("everyone", False): "📢 Sharing: only you\nOnly you see the Share button.",
     ("torrents", True): "🧲 Torrents: Everyone\nAnyone can send a magnet link (one torrent each at a time). "
@@ -87,6 +93,17 @@ class Prefs:
         await self.db.pref_set(user_id, "spoiler", {"off": "0", "always": "1", "ask": "ask"}[new])
         return new
 
+    async def sub_lang(self, user_id: int) -> str:
+        value = await self.db.pref_get(user_id, "sub_lang")
+        return value if value in LANGS else SUB_LANG_DEFAULT
+
+    async def next_sub_lang(self, user_id: int) -> str:
+        """💬 en → es → pt → en."""
+        now = await self.sub_lang(user_id)
+        new = LANGS[(LANGS.index(now) + 1) % len(LANGS)]
+        await self.db.pref_set(user_id, "sub_lang", new)
+        return new
+
     async def toggle(self, user_id: int, key: str) -> bool:
         new = not await self.get(user_id, key)
         await self.db.pref_set(user_id, key, "1" if new else "0")
@@ -100,7 +117,8 @@ SPOILER_MARK = {"off": OFF, "always": ON, "ask": "🕵️‍♀️"}
 
 
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bool = False,
-                  spoiler: str | None = None) -> tuple[str, list[list[tuple[str, str]]]]:
+                  spoiler: str | None = None, sub_lang: str = SUB_LANG_DEFAULT
+                  ) -> tuple[str, list[list[tuple[str, str]]]]:
     """One switch per row (name + 🟢 on / ⚪ off; 🌫️ blur has a third state, 🕵️‍♀️ per video), what each one
     does spelled out above, then the 🎩 Concierge switch. The boss also gets a button to their own page."""
     def mark(k: str) -> str:
@@ -109,6 +127,7 @@ def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bo
             return SPOILER_MARK[mode]
         return ON if values.get(k, DEFAULTS[k]) else OFF
     rows = [[(f"{LABELS[k]}  {mark(k)}", f"pref:{k}")] for k in DEFAULTS]
+    rows.append([(f"💬 Subtitles  {FLAGS.get(sub_lang, '')} {sub_lang.upper()}", "sublang:next")])
     rows.append([(PERSONA_BUTTON.format(mark=ON if persona == "normal" else OFF), "persona:next")])
     if is_boss:
         rows.append([("👑 Boss settings ›", "boss:open")])

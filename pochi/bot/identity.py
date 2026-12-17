@@ -33,6 +33,7 @@ ADMIN_COMMANDS = USER_COMMANDS + [
     ("channel", "the share channel 📢"),
     ("cookies", "update site logins 🍪"),
     ("seedr", "torrents through Seedr 🧲"),
+    ("opensubs", "subtitles from OpenSubtitles 💬"),
     ("update", "get the newest me 🔄"),
     ("perf", "how each site is doing 📈"),
     ("report", "my week in numbers 📊"),

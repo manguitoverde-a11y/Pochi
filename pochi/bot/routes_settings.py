@@ -21,7 +21,8 @@ router = Router(name="settings")
 async def _view(app: AppState, uid: int, persona: str | None = None):
     """The /settings menu for this person; the boss also gets the Instagram daily limit."""
     return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
-                         is_boss=is_admin(uid, app.settings), spoiler=await app.prefs.spoiler_mode(uid))
+                         is_boss=is_admin(uid, app.settings), spoiler=await app.prefs.spoiler_mode(uid),
+                         sub_lang=await app.prefs.sub_lang(uid))
 
 
 async def _boss_view(app: AppState):
@@ -49,6 +50,15 @@ async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
     text, rows = await _boss_view(app)
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer(f"Instagram: {n} downloads a day")
+
+
+@router.callback_query(F.data == "sublang:next")
+async def next_sub_lang(cb: CallbackQuery, app: AppState) -> None:
+    """💬 Which language 💬 Find subtitles looks for: EN → ES → PT."""
+    lang = await app.prefs.next_sub_lang(cb.from_user.id)
+    _, rows = await _view(app, cb.from_user.id)
+    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
+    await cb.answer(popup("sub_lang", lang), show_alert=True)
 
 
 @router.callback_query(F.data == "tor:toggle")

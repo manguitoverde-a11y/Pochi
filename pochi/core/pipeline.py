@@ -83,6 +83,7 @@ class Deps:
     prefs: Any = None     # bot.prefs.Prefs (personal settings); None = defaults
     sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
     blur: Any = None      # bot.blur.BlurOffers (🕵️‍♀️ per-video blur button); None = off
+    findsubs: Any = None  # findsubs.FindSubs (💬 Find subtitles under torrent videos); None = off
 
 
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
@@ -271,7 +272,9 @@ class Pipeline:
             blur_tok = self.d.blur.offer(job.chat_id, files, caption)
         single = len(message_ids) == 1
         blur_rows = self.d.blur.rows(blur_tok) if blur_tok and single else []
-        extra = (wa or []) + blur_rows
+        subs_rows = (await self._safe(self.d.findsubs.offer(job, files)) or []) if self.d.findsubs else []
+        wa = (wa or []) + subs_rows   # 💬 Find subtitles stays, like 📱 WhatsApp?
+        extra = wa + blur_rows
         added = False
         if self.d.sharing is not None:
             if extra:
@@ -288,7 +291,8 @@ class Pipeline:
                                                          buttons=self.d.blur.rows(blur_tok)))
             if note:
                 self.d.blur.delete_later(job.chat_id, note)
-        if await self._pref(job, "delete_link"):   # the link, or the message with /trim, /convert or /audio
+        if await self._pref(job, "delete_link") and not job.payload.get("keep_message"):
+            # the link, or the message with /trim, /convert or /audio (💬 Find subtitles keeps the video)
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
                 await self._safe(self.d.api.delete(job.chat_id, job.message_id))
             if job.payload.get("source_message_id"):   # /trim as a reply to a video they uploaded themselves
@@ -396,8 +400,11 @@ class Pipeline:
         log.info("Downloaded input video from Telegram (%s)", _mb([src]))
         await report("processing")
         if job.kind == "subs":   # 💬 long and low-priority: not under the heavy lock, so others keep moving
-            subs = await self.d.api.download_file(job.payload["subs_file_id"],
-                                                  ctx.workdir / ("subs_in" + job.payload.get("subs_ext", ".srt")))
+            subs = ctx.workdir / ("subs_in" + job.payload.get("subs_ext", ".srt"))
+            if job.payload.get("subs_text"):   # 💬 Find subtitles: they came from OpenSubtitles
+                subs.write_text(job.payload["subs_text"], encoding="utf-8")
+            else:
+                subs = await self.d.api.download_file(job.payload["subs_file_id"], subs)
             item = await burn(ctx, src, subs, float(job.payload.get("offset") or 0))
             sent = await self._send(job, FetchResult([item], "", "local"), report, ctx)
             await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)

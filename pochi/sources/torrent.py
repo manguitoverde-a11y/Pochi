@@ -2,6 +2,7 @@
 is deleted from Seedr (free accounts have 2 GB), whatever happens."""
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import html
 import logging
@@ -10,6 +11,7 @@ from pathlib import Path
 
 from ..core.errors import NotFound, TooLarge, human_size
 from ..core.models import FetchResult, MediaItem, kind_for_path
+from ..opensubs import movie_hash
 from ..processors.archives import is_archive, unpack
 from ..processors.subtitles import burn, is_subtitle, match
 from ..seedr import pick_files
@@ -59,8 +61,13 @@ class Torrent:
         pairs = match(videos, subs)
         where = {name: path for path, name in got}
         used = set(pairs.values())
-        items = []
+        items, finds = [], []   # finds: per video, its fingerprint for 💬 Find subtitles (None: already has some)
         for path, name in got:
+            if kind_for_path(path) == "video" and name not in pairs:
+                fp = await asyncio.to_thread(movie_hash, path)
+                finds.append({"hash": fp, "name": pretty(Path(name.name).stem)})
+            elif kind_for_path(path) == "video":
+                finds.append(None)
             if name in pairs:
                 log.info("Torrent: burning subtitles into file %d", [n for _, n in got].index(name) + 1)
                 if ctx.report is not None:
@@ -70,6 +77,8 @@ class Torrent:
                 continue
             else:
                 items.append(MediaItem(path, kind_for_path(path) or "document"))
+        if ctx.job is not None and any(finds):
+            ctx.job.payload["find_subs"] = finds
         return items
 
     def __init__(self, seedr):

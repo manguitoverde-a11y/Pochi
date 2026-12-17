@@ -14,6 +14,8 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from .. import browsers
+from ..opensubs import CONSUMERS_PAGE
+from ..opensubs import SubsError as OpenSubsError
 from ..seedr import TOKENS_PAGE, NotConnected, SeedrError, parse_token
 from ..core.errors import human_size
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
@@ -460,3 +462,78 @@ async def torrent_pick(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         return
     await cb.answer(await app.torrents.tap(cb.data, cb.from_user.id, is_admin(cb.from_user.id, app.settings)))
+
+
+# ---- 💬 OpenSubtitles (for the Find subtitles button) -----------------------------------------------------
+
+@router.message(Command("opensubs"))
+async def opensubs_cmd(message: Message, app: AppState) -> None:
+    """💬 /opensubs key KEY (5 a day), /opensubs login USER PASSWORD (20 a day), or see how it's set up."""
+    if not is_admin(message.from_user.id, app.settings) or app.opensubs is None:
+        await message.answer(M.NO_LINK)
+        return
+    words = (message.text or "").split(maxsplit=3)
+    what = words[1].lower() if len(words) > 1 else ""
+    if what in ("key", "login"):
+        with contextlib.suppress(Exception):   # the key or password leaves the chat first
+            await app.api.delete(message.chat.id, message.message_id)
+        if app.redactor is not None:
+            app.redactor.add(words[2:])
+        try:
+            if what == "key" and len(words) == 3:
+                await app.opensubs.connect(words[2])
+                log.info("OpenSubtitles: connected (5 downloads a day)")
+                await message.answer("✅ OpenSubtitles connected: 5 subtitles a day. 💬 Find subtitles now shows "
+                                     "under torrent movies and episodes.\nFor 20 a day, also send:\n"
+                                     "/opensubs login USERNAME PASSWORD")
+            elif what == "login" and len(words) == 4:
+                allowed = await app.opensubs.login(words[2], words[3])
+                log.info("OpenSubtitles: signed in (%d downloads a day)", allowed)
+                await message.answer(f"✅ Signed in to OpenSubtitles: {allowed} subtitles a day. I deleted your "
+                                     "message; the sign-in is kept privately on the Pi to renew it each day.")
+            else:
+                await message.answer("💬 Send it in one message: /opensubs key YOUR-KEY, or "
+                                     "/opensubs login USERNAME PASSWORD")
+        except OpenSubsError as e:
+            log.info("OpenSubtitles: refused")
+            await message.answer(f"💬 {e}")
+        except Exception:
+            log.warning("OpenSubtitles: couldn't reach it")
+            await message.answer("💬 Couldn't reach OpenSubtitles right now, try again in a bit.")
+        return
+    if app.opensubs.connected():
+        plan = "signed in (20 a day)" if app.opensubs.signed_in() else "API key only (5 a day)"
+        await message.answer(f"💬 OpenSubtitles is connected: {plan}.\nEach person picks their language in "
+                             "/settings → 💬 Subtitles.", reply_markup=keyboard([[("🔌 Disconnect", "os:off")]]))
+        return
+    await message.answer(f"💬 To connect OpenSubtitles (once):\n1. Make a free account and open {CONSUMERS_PAGE}\n"
+                         "2. Create a consumer (type: personal use) and copy its API key\n"
+                         "3. Send me: /opensubs key PASTE-IT-HERE\n\n"
+                         "That gives 5 subtitles a day. For 20, also send /opensubs login USERNAME PASSWORD. "
+                         "I delete those messages right away.")
+
+
+@router.callback_query(F.data == "os:off")
+async def opensubs_off(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings) or app.opensubs is None:
+        await cb.answer()
+        return
+    app.opensubs.disconnect()
+    log.info("OpenSubtitles: disconnected by the boss")
+    await cb.message.edit_text("🔌 OpenSubtitles disconnected (key and sign-in deleted).")
+    await cb.answer()
+
+
+@router.callback_query(F.data.startswith("fs:"))
+async def find_subtitles(cb: CallbackQuery, app: AppState) -> None:
+    """💬 Find subtitles under a torrent video: in the person's language, then burned in."""
+    if app.findsubs is None:
+        await cb.answer()
+        return
+    problem = await app.findsubs.check(cb.data, cb.from_user.id)
+    if problem:
+        await cb.answer(problem, show_alert=True)
+        return
+    lang = await app.prefs.sub_lang(cb.from_user.id) if app.prefs is not None else "es"
+    await cb.answer("🔎 Looking…")   # right away: Telegram gives up on slow answers to a tap
+    await app.findsubs.tap(cb.data, cb.from_user.id, lang)
