@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from .core.models import kind_for_path
+from .processors.subtitles import is_subtitle
 from .seedr import NotConnected, magnet_hash, magnet_name, pick_files, refusal
 
 log = logging.getLogger(__name__)
@@ -65,6 +66,9 @@ def options_for(files: list[dict], cap: int) -> tuple[list[dict], list[int]]:
 def picker_view(entry: dict) -> tuple[str, list]:
     key, opts, ticked = entry["key"], entry["options"], set(entry["ticked"])
     text = f"🧲 {entry['name']}\nReady at Seedr ✅ What should I send?\nTap files to tick them."
+    if any(is_subtitle(Path(o["name"])) for o in opts):
+        text += ("\n💬 Tick a subtitle file to burn it into its video (it shows everywhere, "
+                 "but takes a while: roughly as long as the video).")
     if len(opts) > SHOWN:
         text += f"\n(showing {SHOWN} of {len(opts)} files)"
     rows = []

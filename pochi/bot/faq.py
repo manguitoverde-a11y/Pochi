@@ -43,6 +43,12 @@ TOPICS = (
           "🧲 Send a magnet link and I'll fetch it through Seedr, so your home connection stays out of it. "
           "When it's ready you choose which files to send. Available if the boss has enabled torrents for "
           "everyone."),
+    Topic("subtitles", r"subtit|subs\b|\.srt|captions? (on|in|to)",
+          "💬 send the subtitle file (.srt) as a reply to the video, with /subs as its caption~ i burn them in "
+          "so they show everywhere ✨ off by a bit? /subs +2 or /subs -1. it takes about as long as the video 💕",
+          "💬 Send the subtitle file (.srt) as a reply to the video, with /subs as its caption, and I'll burn "
+          "them in so they show everywhere. Off by a little? /subs +2 or /subs -1. It takes about as long as "
+          "the video."),
     Topic("whatsapp", r"whatsapp|\bwhats\b|\bwa\b",
           "📱 whatsapp won't play big videos in the chat~ in whatsapp tap 📎 Attach → Document and pick the video. "
           "ur friends download it, then it plays 💕",

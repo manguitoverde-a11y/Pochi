@@ -34,6 +34,7 @@ SAMPLES = {
     "vanish": ["why do messages disappear?", "por que se borran los mensajes"],
     "about": ["what can you do?", "quien eres?"],
     "torrents": ["can you download torrents?", "como mando un magnet"],
+    "subtitles": ["can you add subtitles?", "como le pongo subtitulos"],
 }
 
 

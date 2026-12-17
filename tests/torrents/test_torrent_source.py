@@ -84,9 +84,31 @@ async def test_a_failed_download_still_frees_seedr(ctx):
 async def test_only_the_chosen_files_come_in_the_chosen_order(ctx):
     seedr = FakeSeedr([{"name": "Show/E1.mkv", "size": 400, "folder_file_id": 11},
                        {"name": "Show/E2.mkv", "size": 400, "folder_file_id": 12},
-                       {"name": "Show/subs.srt", "size": 50, "folder_file_id": 13}])
+                       {"name": "Show/cover.pdf", "size": 50, "folder_file_id": 13}])
     ctx.job.payload = {"url": folder_url(80), "files": [11, 13]}
     res = await Torrent(seedr).fetch(folder_url(80), ctx.workdir, ctx)
     assert seedr.fetched == ["https://dl.seedr.cc/11", "https://dl.seedr.cc/13"]
-    assert [i.kind for i in res.items] == ["video", "document"]                # subtitles as a file
+    assert [i.kind for i in res.items] == ["video", "document"]                # a pdf comes as a file
     assert seedr.deleted == [("folder", 80)]
+
+
+async def test_ticked_subtitles_are_burned_into_their_episode(ctx, monkeypatch):
+    import pochi.sources.torrent as T
+    from pochi.core.models import MediaItem
+    burned = []
+
+    async def fake_burn(c, video, subs, offset=0.0):
+        burned.append((video.name, subs.name))
+        out = video.with_name(video.stem + ".burned.mp4")
+        out.write_bytes(b"v")
+        return MediaItem(out, "video")
+    monkeypatch.setattr(T, "burn", fake_burn)
+    seedr = FakeSeedr([{"name": "Show/S01E01.mkv", "size": 400, "folder_file_id": 11},
+                       {"name": "Show/S01E02.mkv", "size": 400, "folder_file_id": 12},
+                       {"name": "Show/S01E02.en.srt", "size": 50, "folder_file_id": 22},
+                       {"name": "Show/notes.srt", "size": 50, "folder_file_id": 23}])
+    ctx.job.payload = {"url": folder_url(81), "files": [11, 12, 22, 23]}
+    res = await Torrent(seedr).fetch(folder_url(81), ctx.workdir, ctx)
+    assert len(burned) == 1 and burned[0][1].endswith(".srt")             # only episode 2 has its subtitles
+    assert [i.kind for i in res.items] == ["video", "video", "document"]     # the unmatched one comes as a file
+    assert res.items[1].path.name.endswith(".burned.mp4")

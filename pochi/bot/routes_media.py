@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 from aiogram import Router
 from aiogram.types import Message
 
 from ..text import messages as M
 from ..core.models import Job, new_job_id
+from ..processors.subtitles import is_subtitle, parse_offset
 from ..processors.trim import parse_trim
 from ..text.urls import extract_urls
 from .parsing import audio_source, media_target_error, parse_media_command
@@ -17,6 +19,7 @@ from .state import AppState
 from .status import queued_text
 
 router = Router(name="media")
+SUBS_MAX_BYTES = 5_000_000   # a subtitle file is tiny; anything bigger isn't one
 
 
 def video_of(m: Message | None) -> tuple[str, int | None] | None:
@@ -52,6 +55,9 @@ async def media_command(message: Message, app: AppState) -> None:
         if use in ("links", "reply_links"):
             await enqueue_links(message, app, extract_urls(args, []) if use == "links" else reply_urls, audio=True)
             return
+    if cmd == "subs":   # 💬 a subtitle file (this message) burned into a video (the one it replies to)
+        await _subs(message, app, args, reply)
+        return
     vid = video_of(message) or video_of(reply)
     if vid is None and app.pairer is not None:
         recent = app.pairer.claim_video(message.chat.id)       # they sent the video first, then the command
@@ -89,8 +95,31 @@ async def lone_video(message: Message, app: AppState) -> None:
     await message.reply(M.NO_LINK)
 
 
+def subtitle_of(m: Message | None):
+    d = m.document if m is not None else None
+    if d and is_subtitle(Path(d.file_name or "")) and (d.file_size or 0) < SUBS_MAX_BYTES:
+        return d
+    return None
+
+
+async def _subs(message: Message, app: AppState, args: str, reply: Message | None) -> None:
+    doc, vid = subtitle_of(message), video_of(reply)
+    if doc is None or vid is None:
+        tidy()
+        await message.reply(M.SUBS_USAGE)
+        return
+    try:
+        offset = parse_offset(args)
+    except ValueError as e:
+        tidy()
+        await message.reply(f"💬 {e}")
+        return
+    await queue_edit(message, app, "subs", args, vid, extra={
+        "subs_file_id": doc.file_id, "subs_ext": Path(doc.file_name).suffix.lower(), "offset": offset})
+
+
 async def queue_edit(message: Message, app: AppState, cmd: str, args: str, vid: tuple[str, int | None],
-                     source_message_id: int | None = None) -> None:
+                     source_message_id: int | None = None, extra: dict | None = None) -> None:
     """Queue /trim, /convert or /audio on a video (the status message replies to `message`)."""
     file_id, size = vid
     limit = app.settings.max_download_bytes
@@ -101,6 +130,7 @@ async def queue_edit(message: Message, app: AppState, cmd: str, args: str, vid: 
     payload: dict = {"file_id": file_id, "file_size": size}
     if source_message_id:
         payload["source_message_id"] = source_message_id
+    payload.update(extra or {})
     if cmd == "trim":
         try:
             spec = parse_trim(args)

@@ -4,10 +4,10 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-_CMD = re.compile(r"^/(trim|convert|audio)(?:@\w+)?(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
+_CMD = re.compile(r"^/(trim|convert|audio|subs)(?:@\w+)?(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
 
 
-def parse_media_command(text: str | None) -> tuple[Literal["trim", "convert", "audio"], str] | None:
+def parse_media_command(text: str | None) -> tuple[Literal["trim", "convert", "audio", "subs"], str] | None:
     m = _CMD.match((text or "").strip())
     if not m:
         return None

@@ -20,6 +20,7 @@ from ..text.captions import host_of
 from ..processors.convert import convert
 from ..processors.probe import probe
 from ..processors.details import add_details
+from ..processors.subtitles import burn
 from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
 from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, UserFacingError,
@@ -90,7 +91,7 @@ IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
 def lane_of(job: Job) -> str:
     if job.kind == "live":
         return "live"
-    return "torrent" if job.site == "torrent" else "main"
+    return "torrent" if job.site == "torrent" or job.kind == "subs" else "main"   # the slow line
 
 
 class Pipeline:
@@ -394,6 +395,14 @@ class Pipeline:
         src = await self.d.api.download_file(job.payload["file_id"], ctx.workdir / "input")
         log.info("Downloaded input video from Telegram (%s)", _mb([src]))
         await report("processing")
+        if job.kind == "subs":   # 💬 long and low-priority: not under the heavy lock, so others keep moving
+            subs = await self.d.api.download_file(job.payload["subs_file_id"],
+                                                  ctx.workdir / ("subs_in" + job.payload.get("subs_ext", ".srt")))
+            item = await burn(ctx, src, subs, float(job.payload.get("offset") or 0))
+            sent = await self._send(job, FetchResult([item], "", "local"), report, ctx)
+            await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
+            await self._after_delivery(job, sent, "", [f.message_id for f in sent if f.message_id])
+            return
         async with self.heavy:
             if job.kind == "audio":
                 item = await extract_audio(ctx, MediaItem(src, "video"))

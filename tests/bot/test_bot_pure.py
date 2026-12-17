@@ -12,6 +12,7 @@ from pochi.guards.instagram import IgStatus
 def test_parse_media_command():
     assert parse_media_command("/trim@vid_bot 0:10-0:20") == ("trim", "0:10-0:20")
     assert parse_media_command("/convert") == ("convert", "")
+    assert parse_media_command("/subs +2.5") == ("subs", "+2.5")
     assert parse_media_command("/TRIM exact 1-2") == ("trim", "exact 1-2")
     assert parse_media_command("hello") is None and parse_media_command(None) is None
     assert parse_media_command("/trimmer 1-2") is None

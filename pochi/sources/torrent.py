@@ -10,6 +10,7 @@ from pathlib import Path
 
 from ..core.errors import NotFound, TooLarge, human_size
 from ..core.models import FetchResult, MediaItem, kind_for_path
+from ..processors.subtitles import burn, is_subtitle, match
 from ..seedr import pick_files
 from ..text.captions import line
 from .base import host_in, path_parts
@@ -30,6 +31,26 @@ def pretty(name: str) -> str:
 
 class Torrent:
     name = "torrent"
+
+    async def _with_subtitles(self, got: list, ctx) -> list[MediaItem]:
+        """💬 Ticked subtitle files are burned into their video; any left over come as files."""
+        videos = [name for path, name in got if kind_for_path(path) == "video"]
+        subs = [name for path, name in got if is_subtitle(path)]
+        pairs = match(videos, subs)
+        where = {name: path for path, name in got}
+        used = set(pairs.values())
+        items = []
+        for path, name in got:
+            if name in pairs:
+                log.info("Torrent: burning subtitles into file %d", [n for _, n in got].index(name) + 1)
+                if ctx.report is not None:
+                    await ctx.report("processing")
+                items.append(await burn(ctx, path, where[pairs[name]]))
+            elif is_subtitle(path) and name in used:
+                continue
+            else:
+                items.append(MediaItem(path, kind_for_path(path) or "document"))
+        return items
 
     def __init__(self, seedr):
         self.seedr = seedr
@@ -67,7 +88,7 @@ class Torrent:
                 ctx.more_time(120 + total / SLOW_BYTES_PER_S)
             log.info("Torrent: downloading %d file(s), %s, from Seedr", len(picked), human_size(total))
             await ctx.report("downloading")
-            items, done = [], 0
+            got, done = [], 0   # (path on the Pi, its name in the torrent)
             workdir.mkdir(parents=True, exist_ok=True)
             for i, f in enumerate(picked, 1):
                 suffix = Path(f["name"]).suffix.lower()
@@ -81,8 +102,9 @@ class Torrent:
                         await ctx.progress((before + size * pct / 100) * 100 / total)
                 await self.seedr.download(link, dest, on_progress, total=int(f["size"]))
                 done += int(f["size"])
-                items.append(MediaItem(dest, kind_for_path(dest) or "document"))
+                got.append((dest, Path(f["name"])))
                 log.info("Torrent: file %d of %d is here", i, len(picked))
+            items = await self._with_subtitles(got, ctx)
             return FetchResult(items, f"🧲 <b>{html.escape(line(title or 'torrent'))}</b>", "torrent")
         finally:
             with contextlib.suppress(Exception):

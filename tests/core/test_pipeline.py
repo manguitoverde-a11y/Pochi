@@ -957,3 +957,14 @@ async def test_per_video_blur_puts_a_button_under_the_download(env):
     assert mid == 77 and rows[0][0][0] == "🕵️‍♀️ Blur" and rows[0][0][1].startswith("blur:")
     for t in list(deps.blur.hiding):
         t.cancel()
+
+
+async def test_subtitle_jobs_go_in_the_slow_line(env):
+    """💬 Burning subtitles takes a while: it never holds up friends' links."""
+    deps, src, tmp = env
+    p = Pipeline(deps)
+    await deps.queue.enqueue(Job(id="SUB001", user_id=5, chat_id=5, message_id=1, kind="subs",
+                                 payload={"file_id": "V", "subs_file_id": "S", "subs_ext": ".srt", "offset": 0},
+                                 site="local"))
+    assert await deps.queue.claim_next(p.ready_for("main")) is None
+    assert (await deps.queue.claim_next(p.ready_for("torrent"))).id == "SUB001"

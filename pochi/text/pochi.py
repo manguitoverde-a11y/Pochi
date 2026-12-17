@@ -406,6 +406,9 @@ AUDIO_TOO_LONG = (
     "over 50 MB even compressed… way too long for telegram (╥﹏╥)",
     "can't make it fit in 50 MB, the audio runtime is huge o///o",
 )
+SUBS_USAGE = ("💬 send the subtitle file (.srt) as a reply to the video, with /subs as its caption~\n"
+              "off by a bit? /subs +2 (later) or /subs -1 (earlier) ✨\n"
+              "heads up: it takes a while, about as long as the video 💕")
 AUDIO_USAGE = (
     "send /audio and a link pwease~ or put /audio on a video 🎧",
     "use /audio + a link, or reply /audio to a video uwu ✨",
@@ -522,7 +525,9 @@ HELP = (
     "• /trim 0:10-0:45 — cut a part (fast)\n"
     "• /trim exact 0:10-0:45 — perfect cut (slower)\n"
     "• /convert — make it a normal mp4\n"
-    "• /audio — just its sound\n\n"
+    "• /audio — just its sound\n"
+    "• /subs — burn subtitles in: reply to the video with the .srt file and /subs as its caption "
+    "(slow, about as long as the video)\n\n"
     "📏 big videos\n"
     "telegram only lets me send 50 MB, so i pick a smaller quality or squish it for u (can take a few minutes)\n\n"
     "🎀 ur stuff\n"
