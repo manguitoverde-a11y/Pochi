@@ -62,6 +62,7 @@ def test_magnets_never_reach_the_normal_link_line():
     assert all("tracker" not in u for u in extract_urls(magnet, []))
 
 
+@pytest.mark.anyio
 async def test_tapping_whatsapp_takes_the_button_off():
     """📱 WhatsApp? is read once: after the pop-up, the button goes (via the 🔘 board)."""
     from types import SimpleNamespace
