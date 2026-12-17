@@ -25,6 +25,8 @@ RESOURCE = BASE + "/oauth_test/resource.php"
 DEVICE_CODE = BASE + "/api/device/code"
 DEVICE_AUTH = BASE + "/api/device/authorize"
 CLIENT = "seedr_xbmc"           # Seedr's "TV app" sign-in: a code instead of a password
+TOKEN = BASE + "/oauth_test/token.php"
+LOGIN_CLIENT = "seedr_chrome"   # email + password sign-in (used once; only the tokens are kept)
 MAX_FILES = 10                  # a whole season at most per torrent (one album of 10)
 SKIP = re.compile(r"(^|[\W_])sample([\W_]|$)", re.I)
 
@@ -138,10 +140,15 @@ class Seedr:
         except (OSError, ValueError):
             return {}
 
-    def _save(self, token: str, device_code: str) -> None:
+    def _save(self, token: str, device_code: str | None = None, refresh: str | None = None) -> None:
+        data = {"access_token": token}
+        if device_code:
+            data["device_code"] = device_code
+        if refresh:
+            data["refresh_token"] = refresh
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"access_token": token, "device_code": device_code}))
+        tmp.write_text(json.dumps(data))
         os.chmod(tmp, 0o600)
         tmp.replace(self.path)
 
@@ -179,6 +186,29 @@ class Seedr:
                 log.info("Seedr: unexpected answer while connecting (fields: %s), still waiting", shape)
         return False
 
+    async def login(self, email: str, password: str) -> None:
+        """Email + password, once: only the tokens Seedr gives back are kept, never the password."""
+        answer = await self._http("POST", TOKEN, data={"grant_type": "password", "client_id": LOGIN_CLIENT,
+                                                       "type": "login", "username": email, "password": password})
+        if not answer.get("access_token"):
+            if answer.get("error") in ("invalid_grant", "invalid_request") or answer.get("status_code") in (400, 401):
+                raise SeedrError("Seedr didn't accept that email or password.")
+            raise SeedrError(refusal(answer))
+        self._save(str(answer["access_token"]), refresh=answer.get("refresh_token"))
+
+    async def _renew(self, saved: dict) -> bool:
+        if saved.get("refresh_token"):
+            answer = await self._http("POST", TOKEN, data={"grant_type": "refresh_token",
+                                                           "refresh_token": saved["refresh_token"],
+                                                           "client_id": LOGIN_CLIENT})
+            if answer.get("access_token"):
+                self._save(str(answer["access_token"]), refresh=answer.get("refresh_token") or saved["refresh_token"])
+                return True
+            return False
+        if saved.get("device_code"):
+            return await self.finish_connect(saved["device_code"])
+        return False
+
     # ---- calls --------------------------------------------------------------------------------------
     async def call(self, func: str, data: dict | None = None, method: str = "POST") -> dict:
         saved = self._saved()
@@ -186,8 +216,8 @@ class Seedr:
             raise NotConnected("Seedr isn't connected")
         answer = await self._http(method, RESOURCE, params={"access_token": saved["access_token"], "func": func},
                                   data=data)
-        if _expired(answer) and saved.get("device_code"):   # renew once with the same sign-in, no code needed
-            if not await self.finish_connect(saved["device_code"]):
+        if _expired(answer):   # renew once with the same sign-in, nothing to type
+            if not await self._renew(saved):
                 raise NotConnected("Seedr sign-in expired")
             answer = await self._http(method, RESOURCE, params={"access_token": self.token(), "func": func},
                                       data=data)
@@ -235,3 +265,12 @@ class Seedr:
 
 def _expired(answer: dict) -> bool:
     return answer.get("error") in ("expired_token", "invalid_token") or answer.get("status_code") == 401
+
+
+_LOGIN = re.compile(r"^/seedr(?:@\w+)?\s+login\s+(\S+@\S+\.\S+)\s+(.+)$", re.S)
+
+
+def parse_login(text: str | None) -> tuple[str, str] | None:
+    """'/seedr login me@mail.com my password' -> ('me@mail.com', 'my password')."""
+    m = _LOGIN.match((text or "").strip())
+    return (m.group(1), m.group(2).strip()) if m else None

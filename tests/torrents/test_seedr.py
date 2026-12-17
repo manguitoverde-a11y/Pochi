@@ -151,3 +151,44 @@ async def test_an_empty_token_is_still_waiting_said_once_with_empty_fields_marke
     assert said == ["Seedr: unexpected answer while connecting (fields: access_token (empty), expires_in, "
                     "token_type), still waiting"]                               # once, not every 5 seconds
     assert s.token() == "REAL"
+
+
+# --- sign in with email + password, once (the password is never kept) -----------------------------------
+
+async def test_login_keeps_tokens_never_the_password(tmp_path):
+    http = Http({"access_token": "ACC", "refresh_token": "REF", "expires_in": 3600, "token_type": "Bearer"})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    await s.login("me@example.com", "hunter2")
+    method, url, params, data = http.calls[0]
+    assert method == "POST" and url == "https://www.seedr.cc/oauth_test/token.php"
+    assert data == {"grant_type": "password", "client_id": "seedr_chrome", "type": "login",
+                    "username": "me@example.com", "password": "hunter2"}
+    saved = (tmp_path / "seedr.json").read_text()
+    assert json.loads(saved) == {"access_token": "ACC", "refresh_token": "REF"}
+    assert "hunter2" not in saved and "me@example.com" not in saved
+    assert stat.S_IMODE((tmp_path / "seedr.json").stat().st_mode) == 0o600
+
+
+async def test_a_wrong_password_is_said_plainly(tmp_path):
+    http = Http({"error": "invalid_grant", "error_description": "Invalid username and password combination"})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    with pytest.raises(S.SeedrError, match="email or password"):
+        await s.login("me@example.com", "nope")
+    assert not s.connected()
+
+
+async def test_an_expired_login_renews_with_its_refresh_token(tmp_path):
+    (tmp_path / "seedr.json").write_text(json.dumps({"access_token": "OLD", "refresh_token": "REF"}))
+    http = Http({"error": "expired_token", "status_code": 401}, {"access_token": "NEW", "expires_in": 3600},
+                {"space_used": 1, "space_max": 2})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    assert await s.space() == (1, 2)
+    assert http.calls[1][3] == {"grant_type": "refresh_token", "refresh_token": "REF", "client_id": "seedr_chrome"}
+    assert json.loads((tmp_path / "seedr.json").read_text()) == {"access_token": "NEW", "refresh_token": "REF"}
+
+
+def test_login_words_are_read_from_one_message():
+    assert S.parse_login("/seedr login me@example.com my pass word") == ("me@example.com", "my pass word")
+    assert S.parse_login("/seedr@somebot login me@example.com pw") == ("me@example.com", "pw")
+    assert S.parse_login("/seedr login") is None and S.parse_login("/seedr") is None
+    assert S.parse_login("/seedr login notanemail pw") is None
