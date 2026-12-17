@@ -11,6 +11,7 @@ from aiogram.types import CallbackQuery, Message
 from ..core.models import Job, new_job_id
 from ..text import messages as M
 from ..text.urls import extract_urls
+from ..seedr import find_magnets
 from . import faq
 from .access import is_admin
 from .autodelete import keep, tidy
@@ -73,6 +74,16 @@ async def whatsapp_info(cb: CallbackQuery) -> None:
 async def links(message: Message, app: AppState) -> None:
     text = message.text if message.text is not None else message.caption
     entities = (message.entities if message.text is not None else message.caption_entities) or []
+    magnets = find_magnets(text)
+    if magnets:   # 🧲 torrents go to Seedr (boss only), never through the home connection
+        if not is_admin(message.from_user.id, app.settings) or app.torrents is None:
+            tidy()
+            await message.reply(M.NO_LINK)
+            return
+        keep()
+        for magnet in magnets:
+            await app.torrents.add(magnet, message.chat.id, message.from_user.id, message.message_id)
+        return
     urls = extract_urls(text, [e.url for e in entities if e.type == "text_link" and e.url])
     if not urls:   # a stray command or chat: nudge, then both are tidied away
         cmd = command_name(text)

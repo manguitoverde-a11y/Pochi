@@ -32,6 +32,7 @@ ADMIN_COMMANDS = USER_COMMANDS + [
     ("removeuser", "kick someone out ➖"),
     ("channel", "the share channel 📢"),
     ("cookies", "update site logins 🍪"),
+    ("seedr", "torrents through Seedr 🧲"),
     ("update", "get the newest me 🔄"),
     ("perf", "how each site is doing 📈"),
     ("report", "my week in numbers 📊"),

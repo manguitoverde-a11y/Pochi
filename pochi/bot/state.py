@@ -30,5 +30,7 @@ class AppState:
     cleaner: Any = None      # bot.autodelete.Cleaner (to tidy messages sent outside a handler's reply)
     live_stops: Any = None   # core.livestop.LiveStops (⏹ Stop and send / /livestop)
     pairer: Any = None   # bot.pairing.Pairer (a forwarded video + its /trim comment)
+    torrents: Any = None     # torrents.Torrents (🧲 magnets through Seedr, boss only)
+    seedr: Any = None        # seedr.Seedr
     request_restart: Any = None   # callable: stop polling and exit so systemd restarts the bot
     started_at: float = field(default_factory=time.time)

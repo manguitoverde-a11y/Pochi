@@ -22,6 +22,10 @@ from .bot.pairing import Pairer
 from .bot.prefs import Prefs
 from .bot.sharing import Sharing
 from .ai.ollama import Ollama
+from .core.models import Job, new_job_id
+from .seedr import Seedr
+from .sources.torrent import folder_url
+from .torrents import Torrents
 from .ai.switch import AiSwitch
 from .ai.writer import AiLines
 from . import bigfiles as BF
@@ -190,7 +194,10 @@ async def amain() -> None:
     sessions = SessionState(db)
     ig_guard = InstagramGuard(db, sessions, settings)
     queue = JobQueue(db)
-    source_router = default_router()
+    seedr = Seedr(settings.secrets_dir / "seedr.json")   # 🧲 torrents run on Seedr, never from the home IP
+    if seedr.token():
+        redactor.add([seedr.token()])
+    source_router = default_router(seedr)
     scratch = Scratch(settings.ram_scratch, settings.overflow_dir, settings.ram_margin_bytes)
     cleaner = Cleaner(db, api, settings.cleanup_after_s)   # commands, replies, failures and update notices vanish
     bot.session.middleware(SentMessages())
@@ -252,7 +259,15 @@ async def amain() -> None:
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
                    pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,
-                   inline=InlinePicks(), blur=deps.blur)
+                   inline=InlinePicks(), blur=deps.blur, seedr=seedr)
+
+    async def torrent_job(entry: dict, folder_id: int) -> None:   # 🧲 done at Seedr: into the normal line
+        job = Job(id=new_job_id(), user_id=entry["user"], chat_id=entry["chat"], message_id=entry["message"],
+                  kind="link", payload={"url": folder_url(folder_id)}, site="torrent")
+        job.status_message_id = entry["status"]
+        await queue.enqueue(job)
+    app.torrents = Torrents(seedr, db, api, torrent_job)
+    await app.torrents.load()
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True
@@ -321,6 +336,7 @@ async def amain() -> None:
     pipeline.after_job = ai_switch.lines.poke   # 🧠 the AI writes only when Pochi is idle
     ai_writer = asyncio.create_task(
         ai_switch.lines.loop(stop, busy=lambda: pipeline.active > 0 or pipeline.heavy.locked()), name="ai")
+    torrent_watch = asyncio.create_task(app.torrents.loop(stop), name="torrents")
     with contextlib.suppress(Exception):
         await ai_switch.restore()   # 🧠 back on if the boss left it on
     try:
@@ -329,9 +345,10 @@ async def amain() -> None:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        for t in (worker, live_worker, etas, maint, report, tools, tidier, ai_writer):
+        for t in (worker, live_worker, etas, maint, report, tools, tidier, ai_writer, torrent_watch):
             t.cancel()
-        await asyncio.gather(worker, live_worker, etas, maint, report, tools, tidier, ai_writer, return_exceptions=True)
+        await asyncio.gather(worker, live_worker, etas, maint, report, tools, tidier, ai_writer, torrent_watch,
+                             return_exceptions=True)
         await db.close()
         await bot.session.close()
 

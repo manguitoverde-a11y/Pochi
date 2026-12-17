@@ -23,7 +23,7 @@ class Router:
         raise KeyError(name)
 
 
-def default_router() -> Router:
+def default_router(seedr=None) -> Router:
     from ..sources.chan import Chan
     from ..sources.erome import Erome
     from ..sources.facebook import Facebook
@@ -31,8 +31,9 @@ def default_router() -> Router:
     from ..sources.instagram import Instagram
     from ..sources.reddit import Reddit
     from ..sources.tiktok import TikTok
+    from ..sources.torrent import Torrent
     from ..sources.twitch_clips import TwitchClips
     from ..sources.twitter import Twitter
     from ..sources.youtube import YouTube
     return Router([Instagram(), Twitter(), YouTube(), TikTok(), Reddit(), Facebook(), Erome(), Chan(),
-                   TwitchClips(), Generic()])
+                   TwitchClips(), Torrent(seedr), Generic()])

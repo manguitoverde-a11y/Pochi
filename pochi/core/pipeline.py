@@ -229,7 +229,7 @@ class Pipeline:
 
             ctx = JobContext(job=job, workdir=workdir, settings=self.d.settings, runner=self.d.runner,
                              ig_guard=self.d.ig_guard, sessions=self.d.sessions, http=self.d.http, report=report,
-                             progress=progress)
+                             progress=progress, more_time=lambda s: self._extend(job, s))
             if job.kind == "link":
                 await self._link(job, ctx, report)
             elif job.kind == "live":

@@ -14,6 +14,8 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from .. import browsers
+from ..seedr import NotConnected, SeedrError
+from ..core.errors import human_size
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
 from ..core.metrics import RETENTION_DAYS, format_perf, new_sites, summarize
@@ -23,7 +25,7 @@ from ..core.updater import self_update, update_reply, update_when_idle
 from ..text.captions import set_custom_label
 from ..text import messages as M
 from .access import is_admin
-from .autodelete import tidy
+from .autodelete import keep, tidy
 from ..delivery.aiogram_api import keyboard
 from .info import find_people, format_info, people, people_buttons
 from .parsing import parse_label, parse_media_command
@@ -391,3 +393,79 @@ async def info_button(cb: CallbackQuery, app: AppState) -> None:
     match = [p for p in await _everyone(app) if p[0] == target]
     if match:
         await _card(cb.message, app, target, match[0][1])
+
+
+# ---- 🧲 torrents through Seedr --------------------------------------------------------------------------
+
+_CONNECTING: set = set()
+
+
+@router.message(Command("seedr"))
+async def seedr_cmd(message: Message, app: AppState) -> None:
+    """🧲 Seedr: connect it once with a code (no password kept), or see its space."""
+    if not is_admin(message.from_user.id, app.settings) or app.seedr is None:
+        await message.answer(M.NO_LINK)
+        return
+    if app.seedr.connected():
+        try:
+            used, most = await app.seedr.space()
+            text = (f"🧲 Seedr is connected.\nSpace: {human_size(used)} of {human_size(most)} used.\n\n"
+                    "Send me a magnet link and I'll do the rest.")
+        except NotConnected:
+            text = "🧲 Seedr's sign-in ran out. Disconnect, then send /seedr to connect again."
+        except Exception:
+            text = "🧲 Seedr is connected, but didn't answer just now."
+        await message.answer(text, reply_markup=keyboard([[("🔌 Disconnect", "seedr:off")]]))
+        return
+    try:
+        code = await app.seedr.start_connect()
+    except Exception as e:
+        log.warning("Seedr: couldn't get a sign-in code (%s)", str(e).encode("ascii", "replace").decode()[:120])
+        await message.answer("🧲 Couldn't reach Seedr right now, try again in a bit.")
+        return
+    url = code.get("verification_url") or "https://www.seedr.cc/devices"
+    mins = int(code.get("expires_in") or 600) // 60
+    keep()
+    note = await message.answer(f"🧲 Connect Seedr (once):\n1. Open {url} and log in\n"
+                                f"2. Type this code: {code['user_code']}\n\nI'll wait {mins} minutes.")
+    log.info("Seedr: waiting for the code to be typed on seedr.cc")
+    task = asyncio.create_task(_wait_for_code(app, note.chat.id, note.message_id, code))
+    _CONNECTING.add(task)
+    task.add_done_callback(_CONNECTING.discard)
+
+
+async def _wait_for_code(app: AppState, chat: int, mid: int, code: dict) -> None:
+    every = max(3, int(code.get("interval") or 5))
+    tries = max(1, int(code.get("expires_in") or 600) // every)
+    ok = False
+    for _ in range(tries):
+        await asyncio.sleep(every)
+        try:
+            if await app.seedr.finish_connect(code["device_code"]):
+                ok = True
+                break
+        except SeedrError as e:
+            log.warning("Seedr: connecting failed (%s)", str(e).encode("ascii", "replace").decode()[:120])
+            break
+        except Exception:
+            continue   # a hiccup: keep waiting
+    if ok and app.redactor is not None:
+        app.redactor.add([app.seedr.token()])
+    log.info("Seedr: %s", "connected" if ok else "the code wasn't used, not connected")
+    text = ("✅ Seedr connected! Send me a magnet link any time 🧲" if ok
+            else "🧲 The code ran out before it was typed. Send /seedr to try again.")
+    with contextlib.suppress(Exception):
+        await app.api.edit_text(chat, mid, text)
+        if app.cleaner is not None:
+            await app.cleaner.later(chat, mid)
+
+
+@router.callback_query(F.data == "seedr:off")
+async def seedr_off(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings) or app.seedr is None:
+        await cb.answer()
+        return
+    app.seedr.disconnect()
+    log.info("Seedr: disconnected by the boss")
+    await cb.message.edit_text("🔌 Seedr disconnected. Send /seedr to connect it again.")
+    await cb.answer()

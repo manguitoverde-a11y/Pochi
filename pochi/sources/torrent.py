@@ -1,0 +1,82 @@
+"""🧲 A torrent Seedr finished (see pochi/torrents.py): its files come to the Pi over HTTPS, then the folder
+is deleted from Seedr (free accounts have 2 GB), whatever happens."""
+from __future__ import annotations
+
+import contextlib
+import html
+import logging
+import re
+from pathlib import Path
+
+from ..core.errors import NotFound, TooLarge, human_size
+from ..core.models import FetchResult, MediaItem, kind_for_path
+from ..seedr import pick_files
+from ..text.captions import line
+from .base import host_in, path_parts
+
+log = logging.getLogger(__name__)
+
+SLOW_BYTES_PER_S = 2_000_000   # extra job time for the transfer, assuming at least 2 MB/s
+
+
+def folder_url(folder_id: int) -> str:
+    return f"https://www.seedr.cc/folder/{int(folder_id)}"
+
+
+def pretty(name: str) -> str:
+    """'Big.Buck.Bunny.2008.1080p' -> 'Big Buck Bunny 2008 1080p'."""
+    return re.sub(r"[._]+", " ", name or "").strip() or "torrent"
+
+
+class Torrent:
+    name = "torrent"
+
+    def __init__(self, seedr):
+        self.seedr = seedr
+
+    def matches(self, url: str) -> bool:
+        parts = path_parts(url)
+        return host_in(url, "seedr.cc") and len(parts) == 2 and parts[0] == "folder" and parts[1].isdigit()
+
+    def normalize(self, url: str) -> str:
+        return url
+
+    async def fetch(self, url: str, workdir: Path, ctx) -> FetchResult:
+        folder_id = int(path_parts(url)[1])
+        try:
+            listing = await self.seedr.contents(folder_id)
+            files = await self.seedr.all_files(folder_id)
+            cap = ctx.settings.max_fetch_bytes
+            picked = pick_files(files, cap)
+            if not picked:
+                biggest = max((int(f.get("size") or 0) for f in files), default=0)
+                log.info("Torrent: nothing in it fits (biggest file %s)", human_size(biggest))
+                if biggest > cap:
+                    raise TooLarge(biggest, message=f"🧲 That torrent's files are bigger than {human_size(cap)}, "
+                                                    "too big to send on Telegram.")
+                raise NotFound("torrent has no files")
+            total = sum(int(f["size"]) for f in picked)
+            if ctx.more_time is not None:
+                ctx.more_time(120 + total / SLOW_BYTES_PER_S)
+            log.info("Torrent: downloading %d file(s), %s, from Seedr", len(picked), human_size(total))
+            await ctx.report("downloading")
+            items, done = [], 0
+            workdir.mkdir(parents=True, exist_ok=True)
+            for i, f in enumerate(picked, 1):
+                suffix = Path(f["name"]).suffix.lower()
+                dest = workdir / f"part{i:02d}{suffix if re.fullmatch(r'\.[a-z0-9]{1,5}', suffix) else ''}"
+                link = await self.seedr.file_url(f["folder_file_id"])
+
+                async def on_progress(pct, size=int(f["size"]), before=done):
+                    if ctx.progress is not None and total:
+                        await ctx.progress((before + size * pct / 100) * 100 / total)
+                await self.seedr.download(link, dest, on_progress, total=int(f["size"]))
+                done += int(f["size"])
+                items.append(MediaItem(dest, kind_for_path(dest) or "document"))
+                log.info("Torrent: file %d of %d is here", i, len(picked))
+            title = pretty(listing.get("name") or "")
+            return FetchResult(items, f"🧲 <b>{html.escape(line(title))}</b>", "torrent")
+        finally:
+            with contextlib.suppress(Exception):
+                await self.seedr.delete("folder", folder_id)
+                log.info("Torrent: deleted from Seedr")

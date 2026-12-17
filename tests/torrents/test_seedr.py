@@ -1,0 +1,124 @@
+"""🧲 Torrents through Seedr: the torrent runs on Seedr's servers, so the home IP is never in the swarm."""
+import json
+import logging
+import stat
+
+import pytest
+
+from pochi import seedr as S
+
+pytestmark = pytest.mark.anyio
+
+MAGNET = ("magnet:?xt=urn:btih:" + "a" * 40 + "&dn=Big.Buck.Bunny.2008.1080p&tr=udp%3A%2F%2Ftracker.example%3A80")
+
+
+# --- magnets ---------------------------------------------------------------------------------------
+
+def test_magnets_are_found_in_a_message():
+    assert S.find_magnets(f"look {MAGNET} nice") == [MAGNET]
+    assert S.find_magnets("magnet:?xt=urn:btih:short") == []
+    assert S.find_magnets("https://example.com") == []
+    assert S.find_magnets(f"{MAGNET}\n{MAGNET}") == [MAGNET]                   # once each
+
+
+def test_a_magnet_has_a_readable_name():
+    assert S.magnet_name(MAGNET) == "Big.Buck.Bunny.2008.1080p"
+    assert S.magnet_name("magnet:?xt=urn:btih:" + "b" * 40) == "torrent"
+    assert S.magnet_hash(MAGNET) == "a" * 40
+
+
+# --- which files to send ---------------------------------------------------------------------------
+
+def f(name, size, fid=1):
+    return {"name": name, "size": size, "folder_file_id": fid}
+
+
+def test_videos_are_picked_and_extras_skipped():
+    files = [f("movie.mkv", 900_000_000, 1), f("movie.srt", 50_000, 2), f("info.nfo", 1_000, 3),
+             f("sample.mkv", 20_000_000, 4)]
+    picked = S.pick_files(files, cap=1_500_000_000)
+    assert [p["name"] for p in picked] == ["movie.mkv"]                         # no "sample" clips
+
+
+def test_a_season_comes_in_order_up_to_ten():
+    files = [f(f"Show.S01E{i:02d}.mp4", 300_000_000, i) for i in range(12, 0, -1)]
+    picked = S.pick_files(files, cap=1_500_000_000)
+    assert [p["name"] for p in picked] == [f"Show.S01E{i:02d}.mp4" for i in range(1, 11)]
+
+
+def test_no_videos_means_music_or_the_biggest_file():
+    assert [p["name"] for p in S.pick_files([f("a.mp3", 5), f("b.flac", 9), f("c.txt", 1)], cap=100)] \
+        == ["a.mp3", "b.flac"]
+    assert [p["name"] for p in S.pick_files([f("book.pdf", 50), f("x.txt", 1)], cap=100)] == ["book.pdf"]
+
+
+def test_files_too_big_for_telegram_are_left_out():
+    assert S.pick_files([f("huge.mkv", 3_000_000_000)], cap=1_500_000_000) == []
+
+
+# --- the account: connected once with a code, no password kept ---------------------------------------
+
+class Http:
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), []
+
+    def __call__(self, method, url, params=None, data=None, timeout=30):
+        self.calls.append((method, url, dict(params or {}), dict(data or {})))
+        return self.answers.pop(0)
+
+
+async def test_connecting_with_a_code_saves_only_a_token(tmp_path):
+    http = Http({"device_code": "DEV", "user_code": "AB12CD", "verification_url": "https://www.seedr.cc/devices",
+                 "expires_in": 600, "interval": 5},
+                {"error": "authorization_pending"},
+                {"access_token": "TOKEN1"})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    assert not s.connected()
+    code = await s.start_connect()
+    assert code["user_code"] == "AB12CD" and http.calls[0][2]["client_id"] == "seedr_xbmc"
+    assert await s.finish_connect("DEV") is False                              # not typed in yet
+    assert await s.finish_connect("DEV") is True
+    assert s.connected()
+    saved = json.loads((tmp_path / "seedr.json").read_text())
+    assert saved == {"access_token": "TOKEN1", "device_code": "DEV"}
+    assert stat.S_IMODE((tmp_path / "seedr.json").stat().st_mode) == 0o600
+    s.disconnect()
+    assert not s.connected()
+
+
+async def test_an_expired_token_is_renewed_once_by_itself(tmp_path):
+    (tmp_path / "seedr.json").write_text(json.dumps({"access_token": "OLD", "device_code": "DEV"}))
+    http = Http({"error": "expired_token", "status_code": 401}, {"access_token": "NEW"},
+                {"space_used": 10, "space_max": 2_000_000_000})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    assert await s.space() == (10, 2_000_000_000)
+    assert http.calls[2][2]["access_token"] == "NEW" and http.calls[2][2]["func"] == "get_memory_bandwidth"
+    assert json.loads((tmp_path / "seedr.json").read_text())["access_token"] == "NEW"
+
+
+async def test_the_api_calls(tmp_path):
+    (tmp_path / "seedr.json").write_text(json.dumps({"access_token": "T", "device_code": "D"}))
+    http = Http({"result": True, "title": "Bunny", "torrent_hash": "a" * 40},
+                {"folders": [], "files": [], "torrents": []},
+                {"url": "https://dl.seedr.cc/x"}, {"result": True})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    assert (await s.add_magnet(MAGNET))["title"] == "Bunny"
+    await s.contents(7)
+    assert await s.file_url(55) == "https://dl.seedr.cc/x"
+    await s.delete("folder", 7)
+    funcs = [(c[2]["func"], c[3]) for c in http.calls]
+    assert funcs == [("add_torrent", {"torrent_magnet": MAGNET, "folder_id": "-1"}),
+                     ("list_contents", {"content_type": "folder", "content_id": "7"}),
+                     ("fetch_file", {"folder_file_id": "55"}),
+                     ("delete", {"delete_arr": '[{"type":"folder","id":7}]'})]
+
+
+async def test_not_connected_says_so(tmp_path):
+    with pytest.raises(S.NotConnected):
+        await S.Seedr(tmp_path / "seedr.json", http=Http()).space()
+
+
+def test_refusals_in_plain_words():
+    assert "space" in S.refusal({"result": "not_enough_space_added_to_wishlist"})
+    assert "queue" in S.refusal({"result": "queue_full_added_to_wishlist"})
+    assert S.refusal({"result": "something_new"}) == "Seedr said: something new"

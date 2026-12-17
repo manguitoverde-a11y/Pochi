@@ -14,7 +14,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..guards.instagram import InstagramGuard
     from ..guards.session import SessionState
 
-MediaKind = Literal["video", "photo", "animation", "audio"]
+MediaKind = Literal["video", "photo", "animation", "audio", "document"]
 JobKind = Literal["link", "trim", "convert"]
 JobStatus = Literal["queued", "running", "done", "failed"]
 
@@ -22,7 +22,7 @@ _EXT = {
     "video": {"mp4", "mov", "webm", "mkv", "m4v", "avi", "flv", "ts"},
     "photo": {"jpg", "jpeg", "png", "webp", "heic"},
     "animation": {"gif"},
-    "audio": {"m4a", "mp3", "opus", "ogg", "aac"},
+    "audio": {"m4a", "mp3", "opus", "ogg", "aac", "flac", "wav"},
 }
 
 
@@ -86,3 +86,4 @@ class JobContext:
     http: "HttpClient"
     report: Callable[[str], Awaitable[None]] = field(default=None)  # type: ignore[assignment]
     progress: Callable[[float], Awaitable[None]] | None = None    # percentage for the status message
+    more_time: Callable[[float], None] | None = None   # slow work: give the job this many more seconds

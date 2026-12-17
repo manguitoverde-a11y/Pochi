@@ -8,7 +8,7 @@ from ..text import messages as M
 SITE_DISPLAY = {
     "instagram": "Instagram", "x": "X", "twitter": "X", "youtube": "YouTube", "tiktok": "TikTok",
     "reddit": "Reddit", "facebook": "Facebook", "erome": "Erome", "chan": "4chan",
-    "twitch_clips": "Twitch", "generic": "That site",
+    "twitch_clips": "Twitch", "generic": "That site", "torrent": "Torrent",
 }
 
 

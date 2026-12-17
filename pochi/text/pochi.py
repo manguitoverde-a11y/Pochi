@@ -536,6 +536,7 @@ HELP_ADMIN = (
     "/info name — someone's stats (send me their old stats.json to add their v1 numbers)\n"
     "/channel — where the share button posts\n"
     "/cookies — site logins · /update — get the newest me (i finish running downloads first)\n"
+    "/seedr — torrents 🧲 (send a magnet link; they run on Seedr, never from ur home)\n"
     "/perf — how each site is doing · /report — my week in numbers\n"
     "/label — give a site its own caption\n"
     "/pfp — my profile picture from a video (a seamless loop) or photo\n"

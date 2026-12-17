@@ -51,3 +51,12 @@ def test_videos_carry_their_length_size_and_preview(tmp_path):
     m = _media("video", "F1", None, None, item=item)
     assert (m.duration, m.width, m.height, m.supports_streaming) == (9, 720, 1280, True)
     assert m.thumbnail is not None
+
+
+def test_magnets_never_reach_the_normal_link_line():
+    """🧲 A magnet isn't a web link: only the torrent watcher handles it (boss only)."""
+    from pochi.seedr import find_magnets
+    from pochi.text.urls import extract_urls
+    magnet = "magnet:?xt=urn:btih:" + "a" * 40 + "&dn=x&tr=https%3A%2F%2Ftracker.example%2Fannounce"
+    assert find_magnets(magnet) == [magnet]
+    assert all("tracker" not in u for u in extract_urls(magnet, []))
