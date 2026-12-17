@@ -223,6 +223,7 @@ async def amain() -> None:
     deps.prefs = Prefs(db)
     deps.sharing = Sharing(db, api, settings.admin_id)
     deps.blur = BlurOffers(api)
+    deps.cleaner = cleaner   # 🎧 / 🕵️‍♀️ / 📢 leave after a minute, even across a restart
     pipeline = Pipeline(deps)
 
     if not settings.ram_scratch.is_dir():

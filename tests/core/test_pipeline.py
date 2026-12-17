@@ -962,6 +962,37 @@ async def test_per_video_blur_puts_a_button_under_the_download(env):
         t.cancel()
 
 
+async def test_extra_buttons_go_after_a_minute_through_the_saved_list(env):
+    """🕵️‍♀️ / 🎧 / 📢 leave after a minute via the cleaner, which lives in the database (survives /update)."""
+    from pochi.bot.blur import BlurOffers
+    from pochi.bot.prefs import DEFAULTS
+    deps, src, tmp = env
+
+    class P:
+        async def spoiler_mode(self, uid):
+            return "ask"
+
+        async def get(self, uid, key):
+            return DEFAULTS[key]
+
+    class C:
+        trims = []
+
+        async def buttons_later(self, chat_id, message_id, rows, after):
+            self.trims.append((chat_id, message_id, rows, after))
+
+        async def later(self, *a, **k):
+            pass
+    deps.prefs = P()
+    deps.api = SizedApi()
+    deps.blur = BlurOffers(deps.api)
+    deps.cleaner = C()
+    src.behaviour = ["video"]
+    await run(deps, link())
+    assert deps.cleaner.trims == [(5, 77, [], 60)]
+    assert not deps.blur.hiding                       # no in-memory timer that a restart would lose
+
+
 async def test_subtitle_jobs_go_in_the_slow_line(env):
     """💬 Burning subtitles takes a while: it never holds up friends' links."""
     deps, src, tmp = env

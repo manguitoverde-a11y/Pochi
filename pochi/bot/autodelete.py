@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import time
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 log = logging.getLogger(__name__)
+TRIMS_KV = "button_trims"
 
 
 class Cleaner:
@@ -30,7 +32,32 @@ class Cleaner:
         """Someone tapped a button on it: give them the full time again."""
         await self.db.cleanup_bump(chat_id, message_id, self.clock() + self.after_s)
 
+    async def buttons_later(self, chat_id: int, message_id: int, rows: list, after: float) -> None:
+        """Swap a message's buttons for `rows` later (🎧 / 🕵️‍♀️ / 📢 go, 📱 WhatsApp? stays).
+        Kept in the database like the deletions, so a restart in between doesn't leave them forever."""
+        trims = json.loads(await self.db.kv_get(TRIMS_KV) or "[]")
+        trims = [t for t in trims if (t["chat"], t["mid"]) != (chat_id, message_id)]
+        trims.append({"chat": chat_id, "mid": message_id, "rows": rows, "at": self.clock() + after})
+        await self.db.kv_set(TRIMS_KV, json.dumps(trims))
+
+    async def _trim_buttons(self) -> None:
+        raw = await self.db.kv_get(TRIMS_KV)
+        if not raw:
+            return
+        trims, now = json.loads(raw), self.clock()
+        due = [t for t in trims if t["at"] <= now]
+        if not due:
+            return
+        await self.db.kv_set(TRIMS_KV, json.dumps([t for t in trims if t["at"] > now]) if len(due) < len(trims)
+                             else None)
+        for t in due:
+            try:
+                await self.api.add_buttons(t["chat"], t["mid"], [[tuple(b) for b in row] for row in t["rows"]])
+            except Exception as e:
+                log.info("could not trim the buttons on message %s: %s", t["mid"], e)
+
     async def sweep(self) -> None:
+        await self._trim_buttons()
         for chat_id, message_id in await self.db.cleanup_due(self.clock()):
             try:
                 await self.api.delete(chat_id, message_id)

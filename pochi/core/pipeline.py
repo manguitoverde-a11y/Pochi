@@ -85,6 +85,7 @@ class Deps:
     sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
     blur: Any = None      # bot.blur.BlurOffers (🕵️‍♀️ per-video blur button); None = off
     findsubs: Any = None  # findsubs.FindSubs (💬 Find subtitles under torrent videos); None = off
+    cleaner: Any = None   # bot.autodelete.Cleaner (saved to-do list: survives a restart); None = in-memory timers
     audio: Any = None     # bot.audio_button.AudioButton (🎧 Just the audio under YouTube videos); None = off
 
 
@@ -298,8 +299,10 @@ class Pipeline:
                 await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
         if extra and not added and single:
             await self._safe(self.d.api.add_buttons(job.chat_id, message_ids[0], extra))
-        if (blur_tok or audio_rows) and single and self.d.blur is not None:
-            # 🕵️‍♀️ and 🎧 go after a minute; 📱 WhatsApp? and 💬 Find subtitles stay
+        if (blur_tok or audio_rows or added) and single and self.d.cleaner is not None:
+            # 🕵️‍♀️, 🎧 and 📢 go after a minute; 📱 WhatsApp? and 💬 Find subtitles stay (saved, so /update can't skip it)
+            await self._safe(self.d.cleaner.buttons_later(job.chat_id, message_ids[0], wa, after=60))
+        elif (blur_tok or audio_rows) and single and self.d.blur is not None:
             self.d.blur.hide_later(job.chat_id, message_ids[0], keep=wa)
         elif blur_tok:               # an album: a small note under it, gone after a minute
             note = await self._safe(self.d.api.send_text(job.chat_id, M.BLUR_ALBUM,
