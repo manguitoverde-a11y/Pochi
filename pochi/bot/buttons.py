@@ -69,6 +69,24 @@ class Buttons:
         board = (await self._load()).get(f"{chat_id}:{message_id}")
         return None if board is None else self._showing(board, self.clock())
 
+    async def tapped(self, message, data: str) -> None:
+        """📱 / 💬 / 🎧 are used once: take the tapped button off, keep the rest (and keep it gone for good)."""
+        if message is None:
+            return
+        chat_id, mid = message.chat.id, message.message_id
+        markup = getattr(message, "reply_markup", None)
+        showing = [[(b.text, b.callback_data) for b in row] for row in getattr(markup, "inline_keyboard", None) or []]
+        left = [r for r in ([b for b in row if b[1] != data] for row in showing) if r]
+        async with self.lock:
+            boards = await self._load()
+            board = boards.get(f"{chat_id}:{mid}")
+            if board is not None:
+                for g in board:
+                    g["rows"] = [r for r in ([b for b in row if b[1] != data] for row in g["rows"]) if r]
+                await self._save(boards)
+        if left != showing:
+            await self.api.add_buttons(chat_id, mid, left)
+
     async def sweep(self) -> None:
         """Take off whatever's time is up (the cleaner calls this every few seconds)."""
         now, edits = self.clock(), []

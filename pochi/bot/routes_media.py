@@ -14,6 +14,7 @@ from ..processors.trim import parse_trim
 from ..text.urls import extract_urls
 from .parsing import audio_source, media_target_error, parse_media_command
 from .routes_links import enqueue_links
+from .audio_button import NOT_YOURS
 from .autodelete import keep, tidy
 from .state import AppState
 from .status import queued_text
@@ -158,4 +159,7 @@ async def just_the_audio(cb: CallbackQuery, app: AppState) -> None:
     if app.audio is None:
         await cb.answer()
         return
-    await cb.answer(await app.audio.tap(cb.data, cb.from_user.id))
+    reply = await app.audio.tap(cb.data, cb.from_user.id)
+    await cb.answer(reply)
+    if reply != NOT_YOURS and app.buttons is not None:   # used once: the button goes
+        await app.buttons.tapped(cb.message, cb.data)

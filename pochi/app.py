@@ -269,7 +269,7 @@ async def amain() -> None:
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
                    pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,
-                   inline=InlinePicks(), blur=deps.blur, seedr=seedr)
+                   inline=InlinePicks(), blur=deps.blur, seedr=seedr, buttons=deps.buttons)
 
     async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🏴‍☠️ done at Seedr: its own line
         job = Job(id=new_job_id(), user_id=entry["user"], chat_id=entry["chat"], message_id=entry["message"],

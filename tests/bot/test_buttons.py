@@ -114,3 +114,39 @@ def test_nothing_else_sets_buttons_on_its_own():
                     and not line.lstrip().startswith("async def add_buttons"):
                 bad.append(f"{rel}:{n}: {line.strip()}")
     assert bad == [], "use bot/buttons.py (stay/brief) instead:\n" + "\n".join(bad)
+
+
+class Msg:
+    """What Telegram hands a button tap: the message, with the buttons it has right now."""
+    def __init__(self, chat_id, message_id, rows):
+        self.chat = type("C", (), {"id": chat_id})()
+        self.message_id = message_id
+        btn = lambda t, d: type("B", (), {"text": t, "callback_data": d})()   # noqa: E731
+        self.reply_markup = type("K", (), {"inline_keyboard": [[btn(t, d) for t, d in row] for row in rows]})()
+
+
+@pytest.mark.anyio
+async def test_a_tapped_button_goes_and_the_rest_stay(db):
+    """📱 / 💬 / 🎧 are used once: tapping one takes it off, the others stay."""
+    api = Api()
+    b = Buttons(db, api)
+    await b.tapped(Msg(5, 10, WA + AUDIO), "wa:info")
+    assert api.calls == [(5, 10, AUDIO)]
+
+
+@pytest.mark.anyio
+async def test_a_tapped_button_doesnt_come_back_when_a_brief_one_leaves(db):
+    api, clock = Api(), Clock()
+    b = Buttons(db, api, clock=clock)
+    await b.put(5, 10, stay(WA), brief(AUDIO))
+    await b.tapped(Msg(5, 10, WA + AUDIO), "wa:info")
+    clock.now += 61
+    await b.sweep()
+    assert api.calls[-1] == (5, 10, [])               # 🎧 left on time, 📱 didn't come back
+
+
+@pytest.mark.anyio
+async def test_the_last_button_tapped_leaves_no_buttons(db):
+    api = Api()
+    await Buttons(db, api).tapped(Msg(5, 10, AUDIO), "au:t")
+    assert api.calls == [(5, 10, [])]

@@ -60,3 +60,22 @@ def test_magnets_never_reach_the_normal_link_line():
     magnet = "magnet:?xt=urn:btih:" + "a" * 40 + "&dn=x&tr=https%3A%2F%2Ftracker.example%2Fannounce"
     assert find_magnets(magnet) == [magnet]
     assert all("tracker" not in u for u in extract_urls(magnet, []))
+
+
+async def test_tapping_whatsapp_takes_the_button_off():
+    """📱 WhatsApp? is read once: after the pop-up, the button goes (via the 🔘 board)."""
+    from types import SimpleNamespace
+    from pochi.bot.routes_links import whatsapp_info
+    seen = []
+
+    class Board:
+        async def tapped(self, message, data):
+            seen.append((message, data))
+
+    class Cb:
+        data, message = "wa:info", "MSG"
+
+        async def answer(self, *a, **k):
+            seen.append("answered")
+    await whatsapp_info(Cb(), SimpleNamespace(buttons=Board()))
+    assert seen == ["answered", ("MSG", "wa:info")]

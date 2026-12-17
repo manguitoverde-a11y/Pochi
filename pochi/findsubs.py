@@ -10,6 +10,9 @@ import time
 
 from .opensubs import LANG_NAMES, SubsError
 
+NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
+NOT_CONNECTED = "The boss hasn't connected OpenSubtitles yet."
+
 log = logging.getLogger(__name__)
 
 KV = "find_subs"
@@ -67,9 +70,9 @@ class FindSubs:
         if entry is None:
             return "That button is too old, sorry."
         if entry["user"] != user_id:
-            return "That video is not yours."
+            return NOT_YOURS
         if self.subs is None or not self.subs.connected():
-            return "The boss hasn't connected OpenSubtitles yet."
+            return NOT_CONNECTED
         return None
 
     async def tap(self, data: str, user_id: int, lang: str) -> str:

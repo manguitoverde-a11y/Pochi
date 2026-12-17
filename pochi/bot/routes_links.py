@@ -65,9 +65,11 @@ async def blur_button(cb: CallbackQuery, app: AppState) -> None:
 
 
 @router.callback_query(F.data == "wa:info")
-async def whatsapp_info(cb: CallbackQuery) -> None:
-    """📱 WhatsApp? under a big video: how to share it there (a pop-up, nothing added to the chat)."""
+async def whatsapp_info(cb: CallbackQuery, app: AppState) -> None:
+    """📱 WhatsApp? under a big video: how to share it there (a pop-up, nothing added to the chat). Once read, it goes."""
     await cb.answer(M.WHATSAPP_INFO, show_alert=True)
+    if app.buttons is not None:
+        await app.buttons.tapped(cb.message, cb.data)
 
 
 @router.message()   # must stay last: it answers everything

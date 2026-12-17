@@ -10,6 +10,8 @@ import time
 from ..core.models import Job, new_job_id
 from .status import queued_text
 
+NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
+
 KV = "audio_buttons"
 KEEP = 300
 
@@ -43,7 +45,7 @@ class AudioButton:
         if entry is None:
             return "That button is too old, sorry."
         if entry["user"] != user_id:
-            return "That video is not yours."
+            return NOT_YOURS
         job = Job(id=new_job_id(), user_id=user_id, chat_id=entry["chat"], message_id=entry["message"],
                   kind="audio", payload={"file_id": entry["file_id"], "keep_message": True,
                                          "caption": entry.get("caption", "")}, site="local")
