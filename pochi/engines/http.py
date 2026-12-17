@@ -13,6 +13,12 @@ from typing import Mapping
 from ..core.errors import NotFound, TimedOut, ToolFailed, TooLarge
 
 DEFAULT_UA = "Mozilla/5.0 (X11; Linux aarch64) pochi/2"
+BROWSER_HEADERS = {   # page scans: some sites only show their player to something that looks like a browser
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/160.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9,es;q=0.8",
+}
 
 
 class HttpClient:
@@ -89,3 +95,25 @@ class HttpClient:
 
     async def get_json(self, url: str, *, timeout: float = 10, headers: Mapping[str, str] | None = None):
         return await asyncio.to_thread(self._get_json_sync, url, headers, timeout)
+
+    def _get_text_sync(self, url, headers, timeout, max_bytes):
+        try:
+            with self._opener().open(self._request(url, {**BROWSER_HEADERS, **(headers or {})}),
+                                     timeout=timeout) as resp:
+                raw = resp.read(max_bytes)
+                charset = resp.headers.get_content_charset() or "utf-8"
+        except urllib.error.HTTPError as e:
+            raise ToolFailed("http", f"HTTP {e.code}") from None
+        except (socket.timeout, TimeoutError):
+            raise TimedOut("page") from None
+        except (urllib.error.URLError, ValueError) as e:
+            raise ToolFailed("http", str(e)) from None
+        try:
+            return raw.decode(charset, errors="replace")
+        except LookupError:
+            return raw.decode("utf-8", errors="replace")
+
+    async def get_text(self, url: str, *, timeout: float = 15, headers: Mapping[str, str] | None = None,
+                       max_bytes: int = 3_000_000) -> str:
+        """A web page's text (the first `max_bytes` of it), as a browser would ask for it."""
+        return await asyncio.to_thread(self._get_text_sync, url, headers, timeout, max_bytes)

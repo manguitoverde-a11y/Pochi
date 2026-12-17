@@ -48,6 +48,7 @@ step "checking for package updates (about a minute)"
 sudo apt-get update -q >>"$LOG" 2>&1 || die "Couldn't check for packages (is the Pi online?)"
 step "ffmpeg, git and Python"
 apt_install ffmpeg git python3-venv python3-pip fonts-dejavu-core || die "Couldn't install ffmpeg, git or Python"
+apt_install 7zip >/dev/null 2>&1 || apt_install p7zip-full >/dev/null 2>&1 || true   # rar/7z in torrents (optional)
 step "build tools for 🚀 big files (only used if you turn it on; a few minutes the first time)"
 apt_install cmake g++ gperf make zlib1g-dev libssl-dev || die "Couldn't install the build tools"
 ok "packages ready"

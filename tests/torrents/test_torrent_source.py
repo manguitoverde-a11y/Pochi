@@ -112,3 +112,60 @@ async def test_ticked_subtitles_are_burned_into_their_episode(ctx, monkeypatch):
     assert len(burned) == 1 and burned[0][1].endswith(".srt")             # only episode 2 has its subtitles
     assert [i.kind for i in res.items] == ["video", "video", "document"]     # the unmatched one comes as a file
     assert res.items[1].path.name.endswith(".burned.mp4")
+
+
+async def test_a_ticked_zip_is_unpacked_and_its_videos_sent(ctx):
+    import zipfile
+    import io
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Movie/movie.mp4", b"video")
+        z.writestr("Movie/readme.txt", b"hi")
+    data = buf.getvalue()
+
+    class ZipSeedr(FakeSeedr):
+        async def download(self, url, dest, on_progress=None, total=0):
+            self.fetched.append(url)
+            Path(dest).write_bytes(data)
+    seedr = ZipSeedr([{"name": "Movie.zip", "size": len(data), "folder_file_id": 5}])
+    res = await Torrent(seedr).fetch(folder_url(82), ctx.workdir, ctx)
+    assert [i.kind for i in res.items] == ["video"] and res.items[0].path.read_bytes() == b"video"
+    assert seedr.deleted == [("folder", 82)]
+
+
+async def test_a_zip_with_no_videos_comes_as_the_file(ctx):
+    import zipfile
+    import io
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("book.pdf", b"pdf")
+    data = buf.getvalue()
+
+    class ZipSeedr(FakeSeedr):
+        async def download(self, url, dest, on_progress=None, total=0):
+            Path(dest).write_bytes(data)
+    res = await Torrent(ZipSeedr([{"name": "Book.zip", "size": len(data), "folder_file_id": 6}])).fetch(
+        folder_url(83), ctx.workdir, ctx)
+    assert [i.kind for i in res.items] == ["document"] and res.items[0].path.suffix == ".zip"
+
+
+async def test_subtitles_inside_a_zip_come_as_files_not_burned(ctx, monkeypatch):
+    import io
+    import zipfile
+    import pochi.sources.torrent as T
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("m/movie.mp4", b"video")
+        z.writestr("m/movie.srt", b"1\n00:00:01,000 --> 00:00:02,000\nhi\n")
+    data = buf.getvalue()
+
+    async def no_burn(*a, **k):
+        raise AssertionError("nobody ticked those subtitles")
+    monkeypatch.setattr(T, "burn", no_burn)
+
+    class ZipSeedr(FakeSeedr):
+        async def download(self, url, dest, on_progress=None, total=0):
+            Path(dest).write_bytes(data)
+    res = await Torrent(ZipSeedr([{"name": "M.zip", "size": len(data), "folder_file_id": 7}])).fetch(
+        folder_url(84), ctx.workdir, ctx)
+    assert [i.kind for i in res.items] == ["video", "document"]

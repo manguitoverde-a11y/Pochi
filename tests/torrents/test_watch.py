@@ -318,10 +318,10 @@ async def test_only_the_owner_or_the_boss_can_pick_files(setup):
     assert jobs
 
 
-async def test_the_picker_explains_subtitles_when_there_are_some(setup):
+async def test_the_picker_explains_subtitles_and_zips_when_there_are_some(setup):
     t, seedr, api, clock, jobs, _ = setup
     await finished(t, seedr)
-    assert "burn" in api.edits[-1][1].lower()
+    assert "burn" in api.edits[-1][1].lower() and "unpacked" in api.edits[-1][1]   # SEASON has Extras.zip
 
 
 

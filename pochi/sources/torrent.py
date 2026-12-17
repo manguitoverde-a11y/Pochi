@@ -10,6 +10,7 @@ from pathlib import Path
 
 from ..core.errors import NotFound, TooLarge, human_size
 from ..core.models import FetchResult, MediaItem, kind_for_path
+from ..processors.archives import is_archive, unpack
 from ..processors.subtitles import burn, is_subtitle, match
 from ..seedr import pick_files
 from ..text.captions import line
@@ -17,7 +18,8 @@ from .base import host_in, path_parts
 
 log = logging.getLogger(__name__)
 
-SLOW_BYTES_PER_S = 2_000_000   # extra job time for the transfer, assuming at least 2 MB/s
+SLOW_BYTES_PER_S = 2_000_000
+MAX_UNPACKED = 10              # files sent from one archive at most   # extra job time for the transfer, assuming at least 2 MB/s
 
 
 def folder_url(folder_id: int) -> str:
@@ -32,10 +34,28 @@ def pretty(name: str) -> str:
 class Torrent:
     name = "torrent"
 
+    async def _unpacked(self, got: list, ctx) -> list:
+        """📦 Archives come out: the videos (or music, or photos) inside are sent instead of the archive."""
+        out = []
+        for path, name in got:
+            if not is_archive(path):
+                out.append((path, name))
+                continue
+            inside = await unpack(path, path.parent / (path.stem + "_unpacked"), ctx.settings.max_fetch_bytes * 2)
+            keep = [(p, Path(name.stem) / n) for p, n in inside or []
+                    if (kind_for_path(p) or is_subtitle(p)) and p.stat().st_size <= ctx.settings.max_fetch_bytes]
+            if any(kind_for_path(p) for p, _ in keep):
+                log.info("Torrent: unpacked %s, %d file(s) to send", path.suffix, len(keep))
+                out += sorted(keep, key=lambda x: str(x[1]).lower())[:MAX_UNPACKED]
+            else:
+                out.append((path, name))   # nothing playable inside: the archive itself, as a file
+        return out
+
     async def _with_subtitles(self, got: list, ctx) -> list[MediaItem]:
-        """💬 Ticked subtitle files are burned into their video; any left over come as files."""
+        """💬 Ticked subtitle files are burned into their video; any left over come as files.
+        Subtitles found inside an archive weren't ticked by anyone: they come as files (use /subs)."""
         videos = [name for path, name in got if kind_for_path(path) == "video"]
-        subs = [name for path, name in got if is_subtitle(path)]
+        subs = [name for path, name in got if is_subtitle(path) and "_unpacked" not in path.parent.name]
         pairs = match(videos, subs)
         where = {name: path for path, name in got}
         used = set(pairs.values())
@@ -104,7 +124,7 @@ class Torrent:
                 done += int(f["size"])
                 got.append((dest, Path(f["name"])))
                 log.info("Torrent: file %d of %d is here", i, len(picked))
-            items = await self._with_subtitles(got, ctx)
+            items = await self._with_subtitles(await self._unpacked(got, ctx), ctx)
             return FetchResult(items, f"🧲 <b>{html.escape(line(title or 'torrent'))}</b>", "torrent")
         finally:
             with contextlib.suppress(Exception):
