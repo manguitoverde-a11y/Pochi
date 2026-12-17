@@ -559,7 +559,7 @@ class Pipeline:
                 await self._safe(self.refresh_ig_waits())
 
     def ready_for(self, lane: str):
-        """'live' takes /live jobs, 'torrent' finished torrents (🧲), 'main' everything else."""
+        """'live' takes /live jobs, 'torrent' finished torrents (🏴‍☠️), 'main' everything else."""
         async def ready(job: Job) -> bool:
             return lane_of(job) == lane and await self._is_ready(job)
         return ready

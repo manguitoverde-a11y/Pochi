@@ -38,9 +38,9 @@ TOPICS = (
           "🎵 TikTok photo slideshows arrive without their song. Turn on 🎵 TikTok music in /settings "
           "and the song comes along."),
     Topic("torrents", r"torrent|magnet|seedr",
-          "🧲 send me a magnet link and i grab it through Seedr, so ur home stays hidden~ when it's done i show "
+          "🏴‍☠️ send me a magnet link and i grab it through Seedr, so ur home stays hidden~ when it's done i show "
           "u the files to pick 💕 (if the boss turned torrents on for everyone)",
-          "🧲 Send a magnet link and I'll fetch it through Seedr, so your home connection stays out of it. "
+          "🏴‍☠️ Send a magnet link and I'll fetch it through Seedr, so your home connection stays out of it. "
           "When it's ready you choose which files to send. Available if the boss has enabled torrents for "
           "everyone."),
     Topic("subtitles", r"subtit|subs\b|\.srt|captions? (on|in|to)",

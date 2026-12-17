@@ -717,7 +717,7 @@ async def test_lanes_split_live_from_everything_else(env):
 
 
 async def test_torrents_have_their_own_line(env):
-    """🧲 A finished torrent's download never holds up friends' links (and the other way round)."""
+    """🏴‍☠️ A finished torrent's download never holds up friends' links (and the other way round)."""
     deps, src, tmp = env
     p = Pipeline(deps)
     t = Job(id="TOR001", user_id=5, chat_id=5, message_id=1, kind="link",

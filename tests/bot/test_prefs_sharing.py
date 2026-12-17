@@ -143,9 +143,9 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
     assert rows == [[("➖ 5", "igb:-5"), ("📸 40/day", "noop"), ("➕ 5", "igb:+5")],
                     [("🚀 Big files  ⚪", "big:ask")],
                     [("🧠 AI (experimental)  ⚪", "ai:toggle")],
-                    [("🧲 Torrents  👑 Boss only", "tor:toggle")], [("‹ Back", "boss:back")]]
+                    [("🏴‍☠️ Torrents  👑 Boss only", "tor:toggle")], [("‹ Back", "boss:back")]]
     _, rows = boss_view(budget=40, used=12, torrents_everyone=True)
-    assert [("🧲 Torrents  👥 Everyone", "tor:toggle")] in rows
+    assert [("🏴‍☠️ Torrents  👥 Everyone", "tor:toggle")] in rows
 
 
 def test_friends_never_see_the_boss_page():

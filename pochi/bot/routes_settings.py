@@ -63,7 +63,7 @@ async def next_sub_lang(cb: CallbackQuery, app: AppState) -> None:
 
 @router.callback_query(F.data == "tor:toggle")
 async def torrents_toggle(cb: CallbackQuery, app: AppState) -> None:
-    """🧲 Torrents for the boss only, or for everyone (boss only)."""
+    """🏴‍☠️ Torrents for the boss only, or for everyone (boss only)."""
     if not is_admin(cb.from_user.id, app.settings) or app.torrents is None:
         await cb.answer()
         return

@@ -144,7 +144,7 @@ HELP_ADMIN = (
     "/info name — someone's stats (send their old stats.json to add their v1 numbers)\n"
     "/channel — where the Share button posts\n"
     "/cookies — site logins · /update — get the newest version (waits for running downloads)\n"
-    "/seedr — torrents 🧲 (send a magnet link; they run on Seedr, never from your home)\n"
+    "/seedr — torrents 🏴‍☠️ (send a magnet link; they run on Seedr, never from your home)\n"
     "/opensubs — subtitles from OpenSubtitles 💬 (for the Find subtitles button)\n"
     "/perf — how each site is doing · /report — the week in numbers\n"
     "/label — give a site its own caption\n"

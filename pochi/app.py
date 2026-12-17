@@ -196,7 +196,7 @@ async def amain() -> None:
     sessions = SessionState(db)
     ig_guard = InstagramGuard(db, sessions, settings)
     queue = JobQueue(db)
-    seedr = Seedr(settings.secrets_dir / "seedr.json")   # 🧲 torrents run on Seedr, never from the home IP
+    seedr = Seedr(settings.secrets_dir / "seedr.json")   # 🏴‍☠️ torrents run on Seedr, never from the home IP
     opensubs = OpenSubs(settings.secrets_dir / "opensubtitles.json")   # 💬 Find subtitles
     redactor.add(opensubs.secrets())
     if seedr.token():
@@ -265,7 +265,7 @@ async def amain() -> None:
                    pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,
                    inline=InlinePicks(), blur=deps.blur, seedr=seedr)
 
-    async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🧲 done at Seedr: its own line
+    async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🏴‍☠️ done at Seedr: its own line
         job = Job(id=new_job_id(), user_id=entry["user"], chat_id=entry["chat"], message_id=entry["message"],
                   kind="link", payload={"url": folder_url(folder_id), "files": files}, site="torrent")
         job.status_message_id = entry["status"]

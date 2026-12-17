@@ -1,4 +1,4 @@
-"""🧲 Torrents (boss only): a magnet goes to Seedr, Pochi watches its progress there, and once it's done the
+"""🏴‍☠️ Torrents (boss only): a magnet goes to Seedr, Pochi watches its progress there, and once it's done the
 finished files join Pochi's normal line (see sources/torrent.py). Waiting on Seedr never blocks other links.
 
 Every step is in pochi-logs. Nothing about the torrent is kept but its name and where its status message is."""
@@ -25,10 +25,11 @@ MISSING_POLLS = 3       # not on Seedr at all for this many checks: it was dropp
 KV = "torrents"
 EVERYONE_KV = "torrents_everyone"
 PER_FRIEND = 3          # torrents a friend can have in line at once (the boss: no limit)
+SENDING_S = 6 * 3600   # a sent torrent still on Seedr after this long: deleted so the line moves
 PICK_S = 30 * 60        # no answer to "what should I send?": the ticked files (the videos) go out
 SHOWN = 20              # files listed in the picker at most
 
-NOT_CONNECTED = "🧲 Seedr isn't connected yet. Send /seedr to see how (once, with a token from Seedr's site)."
+NOT_CONNECTED = "🏴‍☠️ Seedr isn't connected yet. Send /seedr to see how (once, with a token from Seedr's site)."
 
 
 def _ascii(text: str) -> str:
@@ -66,7 +67,7 @@ def options_for(files: list[dict], cap: int) -> tuple[list[dict], list[int]]:
 
 def picker_view(entry: dict) -> tuple[str, list]:
     key, opts, ticked = entry["key"], entry["options"], set(entry["ticked"])
-    text = f"🧲 {entry['name']}\nReady at Seedr ✅ What should I send?\nTap files to tick them."
+    text = f"🏴‍☠️ {entry['name']}\nReady at Seedr ✅ What should I send?\nTap files to tick them."
     if any(is_archive(Path(o["name"])) for o in opts):
         text += "\n📦 Zips (and rar/7z) get unpacked: I send the videos inside."
     if any(is_subtitle(Path(o["name"])) for o in opts):
@@ -105,7 +106,7 @@ class Torrents:
 
     async def _say(self, entry: dict, text: str, buttons=None) -> None:
         with contextlib.suppress(Exception):
-            await self.api.edit_text(entry["chat"], entry["status"], f"🧲 {entry['name']}\n{text}", buttons=buttons)
+            await self.api.edit_text(entry["chat"], entry["status"], f"🏴‍☠️ {entry['name']}\n{text}", buttons=buttons)
 
     async def _end(self, entry: dict, text: str) -> None:
         """🧹 It ended without files: say why, then the status message and the magnet go after a minute."""
@@ -127,8 +128,9 @@ class Torrents:
             await self.api.edit_text(entry["chat"], entry["status"], text, buttons=rows)
 
     async def _send(self, entry: dict, files: list[int]) -> None:
-        if entry in self.pending:
-            self.pending.remove(entry)
+        # It stays in the line ("sending") until its files are down and its folder is gone from Seedr:
+        # only then does the next torrent go in (one at a time, Seedr's space is small).
+        entry.update(state="sending", sent_at=self.clock())
         await self._save()
         self._last_sent = self.clock()
         self._wake.set()   # the next one in line may fit now
@@ -216,6 +218,9 @@ class Torrents:
     async def allowed(self, user_id: int, is_boss: bool) -> bool:
         return is_boss or await self.everyone()
 
+    def _busy(self) -> bool:
+        return any(e.get("state") in ("seedr", "picking", "sending") for e in self.pending)
+
     def _waiting(self) -> list[dict]:
         return [e for e in self.pending if e.get("state") == "waiting"]
 
@@ -225,7 +230,7 @@ class Torrents:
             await self._reply(chat_id, message_id, NOT_CONNECTED)
             return
         if not is_boss and sum(e["user"] == user_id for e in self.pending) >= PER_FRIEND:
-            await self._reply(chat_id, message_id, f"🧲 You already have {PER_FRIEND} torrents in line. "
+            await self._reply(chat_id, message_id, f"🏴‍☠️ You already have {PER_FRIEND} torrents in line. "
                                                    "Send this one when one of them is done.")
             return
         entry = {"name": magnet_name(magnet)[:120], "magnet": magnet, "state": "waiting", "boss": is_boss,
@@ -239,10 +244,10 @@ class Torrents:
         idx = (self.pending.index(after) + 1) if after else (self.pending.index(waiting[0]) if waiting else
                                                              len(self.pending))
         self.pending.insert(idx, entry)
-        busy = any(e.get("state") == "seedr" for e in self.pending)
+        busy = self._busy()
         pos = self._waiting().index(entry) + (1 if busy else 0)
         text = "Sending it to Seedr…" if pos == 0 else f"#{pos} in the torrent line (I'll update this)"
-        entry["status"] = await self.api.send_text(chat_id, f"🧲 {entry['name']}\n{text}", reply_to=message_id)
+        entry["status"] = await self.api.send_text(chat_id, f"🏴‍☠️ {entry['name']}\n{text}", reply_to=message_id)
         log.info("Torrent: in line (%d waiting)", len(self._waiting()))
         await self._save()
         await self._start_next()
@@ -250,8 +255,8 @@ class Torrents:
         self._wake.set()
 
     async def _start_next(self) -> None:
-        """When nothing is downloading at Seedr, the first one in line goes there."""
-        if any(e.get("state") == "seedr" for e in self.pending):
+        """When Seedr is empty (nothing downloading, waiting to be picked or coming down), the next goes."""
+        if self._busy():
             return
         waiting = self._waiting()
         if not waiting:
@@ -297,7 +302,7 @@ class Torrents:
         await self._say(entry, "At Seedr: starting… (I'll update this)")
 
     async def _show_line(self) -> None:
-        busy = any(e.get("state") == "seedr" for e in self.pending)
+        busy = self._busy()
         for i, e in enumerate(self._waiting()):
             pos = i + (1 if busy else 0)
             if pos and e.get("shown") != pos and not e["full"]:
@@ -329,6 +334,21 @@ class Torrents:
         now = self.clock()
         for entry in list(self.pending):
             if entry.get("state") == "waiting":
+                continue
+            if entry.get("state") == "sending":   # coming down to the Pi: done once its folder is gone
+                if folders is None:
+                    try:
+                        folders = await self.seedr.root_folders()
+                    except Exception:
+                        continue
+                if all(str(f.get("id")) != str(entry["folder"]) for f in folders):
+                    log.info("Torrent: finished and gone from Seedr, the next one can go")
+                    self.pending.remove(entry)
+                elif now - entry["sent_at"] > SENDING_S:
+                    log.warning("Torrent: still on Seedr after 6 hours, deleting it so the line moves")
+                    with contextlib.suppress(Exception):
+                        await self.seedr.delete("folder", entry["folder"])
+                    self.pending.remove(entry)
                 continue
             if entry.get("state") == "picking":
                 if now - entry["ready_at"] > PICK_S:

@@ -1,4 +1,4 @@
-"""🧲 The finished torrent's files come from Seedr to the Pi over HTTPS, then Seedr is cleaned up."""
+"""🏴‍☠️ The finished torrent's files come from Seedr to the Pi over HTTPS, then Seedr is cleaned up."""
 from pathlib import Path
 
 import pytest
@@ -59,7 +59,7 @@ async def test_the_files_arrive_and_seedr_is_emptied(ctx):
     res = await Torrent(seedr).fetch(folder_url(77), ctx.workdir, ctx)
     assert [i.kind for i in res.items] == ["video"] and res.items[0].path.suffix == ".mkv"
     assert seedr.fetched == ["https://dl.seedr.cc/3"] and seedr.deleted == [("folder", 77)]
-    assert "Bunny" in res.caption and res.caption.startswith("🧲")
+    assert "Bunny" in res.caption and res.caption.startswith("🏴‍☠️")
     assert ctx.extended                                     # a big file gets extra time to come over
 
 

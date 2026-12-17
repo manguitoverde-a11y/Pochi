@@ -54,7 +54,7 @@ def test_videos_carry_their_length_size_and_preview(tmp_path):
 
 
 def test_magnets_never_reach_the_normal_link_line():
-    """🧲 A magnet isn't a web link: only the torrent watcher handles it (boss only)."""
+    """🏴‍☠️ A magnet isn't a web link: only the torrent watcher handles it (boss only)."""
     from pochi.seedr import find_magnets
     from pochi.text.urls import extract_urls
     magnet = "magnet:?xt=urn:btih:" + "a" * 40 + "&dn=x&tr=https%3A%2F%2Ftracker.example%2Fannounce"

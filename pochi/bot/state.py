@@ -30,7 +30,7 @@ class AppState:
     cleaner: Any = None      # bot.autodelete.Cleaner (to tidy messages sent outside a handler's reply)
     live_stops: Any = None   # core.livestop.LiveStops (⏹ Stop and send / /livestop)
     pairer: Any = None   # bot.pairing.Pairer (a forwarded video + its /trim comment)
-    torrents: Any = None     # torrents.Torrents (🧲 magnets through Seedr, boss only)
+    torrents: Any = None     # torrents.Torrents (🏴‍☠️ magnets through Seedr, boss only)
     seedr: Any = None        # seedr.Seedr
     opensubs: Any = None     # opensubs.OpenSubs (💬 subtitles from OpenSubtitles.com)
     findsubs: Any = None     # findsubs.FindSubs (the 💬 Find subtitles button)

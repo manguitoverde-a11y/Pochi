@@ -1,4 +1,4 @@
-"""🧲 Torrents through Seedr (seedr.cc): the torrent runs on Seedr's servers, Pochi only downloads the
+"""🏴‍☠️ Torrents through Seedr (seedr.cc): the torrent runs on Seedr's servers, Pochi only downloads the
 finished files over a normal HTTPS link, so the home IP is never in the torrent swarm.
 
 Connected once with a personal access token made on Seedr's site (v2.seedr.cc/api/v0.1/console/tokens):

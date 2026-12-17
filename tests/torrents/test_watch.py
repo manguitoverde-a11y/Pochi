@@ -1,4 +1,4 @@
-"""🧲 While Seedr works: progress in the chat and in pochi-logs, then the finished torrent joins Pochi's line.
+"""🏴‍☠️ While Seedr works: progress in the chat and in pochi-logs, then the finished torrent joins Pochi's line.
 Waiting on Seedr never blocks other links."""
 import json
 import logging
@@ -83,7 +83,11 @@ async def test_progress_then_the_finished_torrent_joins_the_line(setup, caplog):
             await t.check_once()
         seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
         await t.check_once()
-    assert jobs == [("Bunny", 77, 501, [3])] and t.pending == []           # one file: no need to ask
+    assert jobs == [("Bunny", 77, 501, [3])]                               # one file: no need to ask
+    assert [e["state"] for e in t.pending] == ["sending"]                   # still in line until Seedr is empty
+    seedr.root = {"torrents": [], "folders": [], "files": []}
+    await t.check_once()
+    assert t.pending == []
     shown = [text for _, text in api.edits]
     assert any("40%" in s for s in shown) and any("100%" in s or "done" in s.lower() for s in shown)
     logs = caplog.messages
@@ -213,7 +217,7 @@ async def test_ticking_and_sending_the_chosen_files(setup):
     await t.tap(data_of(api, "☑️ S01E02"), 1, False)                                    # untick episode 2
     assert "📥 Send selected (2)" in labels(api)
     await t.tap(data_of(api, "📥"), 1, False)
-    assert jobs == [("Bunny", 77, 501, [11, 13])] and t.pending == []
+    assert jobs == [("Bunny", 77, 501, [11, 13])] and t.pending[0]["state"] == "sending"
 
 
 async def test_too_big_files_cant_be_ticked(setup):
@@ -288,6 +292,8 @@ async def test_seedrs_own_finished_and_error_states(setup):
                                "folder_created_id": 88}]
     await t.check_once()
     assert jobs == [("Bunny", 88, 501, [3])]
+    seedr.root = {"torrents": [], "folders": [], "files": []}
+    await t.check_once()                                             # its folder is gone: Seedr is empty
     await t.add(MAGNET, 1, 1, 10)
     seedr.root["torrents"] = [{"id": 9, "name": "Bunny", "state": "error", "error_detail": "no peers"}]
     await t.check_once()
@@ -325,7 +331,7 @@ async def test_the_picker_explains_subtitles_and_zips_when_there_are_some(setup)
 
 
 
-# --- 🧲 the torrent line: one at Seedr at a time, the rest wait their turn ----------------------------
+# --- 🏴‍☠️ the torrent line: one at Seedr at a time, the rest wait their turn ----------------------------
 
 M2 = "magnet:?xt=urn:btih:" + "b" * 40 + "&dn=Second"
 M3 = "magnet:?xt=urn:btih:" + "c" * 40 + "&dn=Third"
@@ -340,8 +346,11 @@ async def test_torrents_wait_in_line_and_go_one_by_one(setup):
     assert seedr.added == [MAGNET]
     assert "#1 in the torrent line" in api.sent[1] and "#2 in the torrent line" in api.sent[2]
     seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
-    await t.check_once()                                             # Bunny done -> Second goes to Seedr
-    assert seedr.added == [MAGNET, M2] and jobs
+    await t.check_once()                                             # Bunny done, its files coming down
+    assert seedr.added == [MAGNET] and jobs                          # Second still waits: one at a time
+    seedr.root = {"torrents": [], "folders": [], "files": []}
+    await t.check_once()                                             # Bunny gone from Seedr -> Second goes
+    assert seedr.added == [MAGNET, M2]
     assert any("#1 in the torrent line" in text for mid, text in api.edits if mid == 503)   # Third moved up
 
 
@@ -355,20 +364,30 @@ async def test_the_boss_skips_ahead_of_friends(setup):
     assert waiting == ["Third", "Second"]
 
 
-async def test_a_full_seedr_keeps_it_waiting_instead_of_dropping_it(setup):
+async def test_the_next_one_waits_until_seedr_is_empty(setup):
     t, seedr, api, clock, jobs, _ = setup
     await t.add(MAGNET, 1, 1, 10)                                    # Bunny at Seedr
     seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
     seedr.files[77] = SEASON
     await t.check_once()                                             # Bunny waits for the boss to pick
-    seedr.add_answer = {"status_code": 400, "reason_phrase": "not_enough_space_wishlist_full"}
     await t.add(M2, 1, 1, 11)
-    assert any(e["name"] == "Second" and e["state"] == "waiting" for e in t.pending)
-    assert "space" in api.edits[-1][1].lower()                       # told why it's waiting
-    seedr.add_answer = {"user_torrent_id": 10, "title": "Second"}
-    await t.tap(data_of_picker(api), 1, True)                         # Bunny's files go out, space frees up
+    assert seedr.added == [MAGNET] and "#1 in the torrent line" in api.sent[-1]
+    await t.tap(data_of_picker(api), 1, True)                         # Bunny's files start coming down
     await t.check_once()
-    assert seedr.added[-1] == M2
+    assert seedr.added == [MAGNET]                                    # still there: Second keeps waiting
+    seedr.root = {"torrents": [], "folders": [], "files": []}
+    await t.check_once()
+    assert seedr.added == [MAGNET, M2]
+
+
+async def test_a_sent_torrent_stuck_on_seedr_is_cleared_after_6_hours(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.add(MAGNET, 1, 1, 10)
+    seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
+    await t.check_once()
+    clock.advance(6 * 3600 + 1)
+    await t.check_once()
+    assert ("folder", 77) in seedr.deleted and t.pending == []
 
 
 async def test_a_friend_can_have_three_waiting(setup):

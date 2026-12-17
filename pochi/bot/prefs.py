@@ -45,9 +45,9 @@ POPUPS = {
     ("sub_lang", "pt"): "🇧🇷 Subtitles: Portuguese\n💬 Find subtitles looks for Portuguese ones.",
     ("everyone", True): "📢 Sharing: everyone\nEach friend sees a Share button under their own downloads.",
     ("everyone", False): "📢 Sharing: only you\nOnly you see the Share button.",
-    ("torrents", True): "🧲 Torrents: Everyone\nAnyone can send a magnet link (one torrent each at a time). "
+    ("torrents", True): "🏴‍☠️ Torrents: Everyone\nAnyone can send a magnet link (one torrent each at a time). "
                         "They all go through your Seedr space.",
-    ("torrents", False): "🧲 Torrents: Boss only\nOnly you can send magnet links.",
+    ("torrents", False): "🏴‍☠️ Torrents: Boss only\nOnly you can send magnet links.",
 }
 
 
@@ -155,7 +155,7 @@ def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
                   [(f"🚀 Big files  {BIG_MARK.get(big, OFF)}", "big:ask")],
                   [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")]
                   + ([(f"🔄 Model: {ai_model}", "ai:model")] if ai_model else []),
-                  [("🧲 Torrents  " + ("👥 Everyone" if torrents_everyone else "👑 Boss only"), "tor:toggle")],
+                  [("🏴‍☠️ Torrents  " + ("👥 Everyone" if torrents_everyone else "👑 Boss only"), "tor:toggle")],
                   [("‹ Back", "boss:back")]]
 
 

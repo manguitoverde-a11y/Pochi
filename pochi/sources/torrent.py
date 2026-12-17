@@ -1,4 +1,4 @@
-"""🧲 A torrent Seedr finished (see pochi/torrents.py): its files come to the Pi over HTTPS, then the folder
+"""🏴‍☠️ A torrent Seedr finished (see pochi/torrents.py): its files come to the Pi over HTTPS, then the folder
 is deleted from Seedr (free accounts have 2 GB), whatever happens."""
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ class Torrent:
                 biggest = max((int(f.get("size") or 0) for f in files), default=0)
                 log.info("Torrent: nothing in it fits (biggest file %s)", human_size(biggest))
                 if biggest > cap:
-                    raise TooLarge(biggest, message=f"🧲 That torrent's files are bigger than {human_size(cap)}, "
+                    raise TooLarge(biggest, message=f"🏴‍☠️ That torrent's files are bigger than {human_size(cap)}, "
                                                     "too big to send on Telegram.")
                 raise NotFound("torrent has no files")
             total = sum(int(f["size"]) for f in picked)
@@ -134,7 +134,7 @@ class Torrent:
                 got.append((dest, Path(f["name"])))
                 log.info("Torrent: file %d of %d is here", i, len(picked))
             items = await self._with_subtitles(await self._unpacked(got, ctx), ctx)
-            return FetchResult(items, f"🧲 <b>{html.escape(line(title or 'torrent'))}</b>", "torrent")
+            return FetchResult(items, f"🏴‍☠️ <b>{html.escape(line(title or 'torrent'))}</b>", "torrent")
         finally:
             with contextlib.suppress(Exception):
                 await self.seedr.delete("folder", folder_id)

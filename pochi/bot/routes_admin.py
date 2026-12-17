@@ -397,11 +397,11 @@ async def info_button(cb: CallbackQuery, app: AppState) -> None:
         await _card(cb.message, app, target, match[0][1])
 
 
-# ---- 🧲 torrents through Seedr --------------------------------------------------------------------------
+# ---- 🏴‍☠️ torrents through Seedr --------------------------------------------------------------------------
 
 @router.message(Command("seedr"))
 async def seedr_cmd(message: Message, app: AppState) -> None:
-    """🧲 Seedr: connect once with a personal token from Seedr's site (/seedr token ...), or see its space."""
+    """🏴‍☠️ Seedr: connect once with a personal token from Seedr's site (/seedr token ...), or see its space."""
     if not is_admin(message.from_user.id, app.settings) or app.seedr is None:
         await message.answer(M.NO_LINK)
         return
@@ -411,7 +411,7 @@ async def seedr_cmd(message: Message, app: AppState) -> None:
             await app.api.delete(message.chat.id, message.message_id)
         token = parse_token(text)
         if token is None:
-            await message.answer("🧲 Send it all in one message:\n/seedr token PASTE-YOUR-TOKEN")
+            await message.answer("🏴‍☠️ Send it all in one message:\n/seedr token PASTE-YOUR-TOKEN")
             return
         if app.redactor is not None:
             app.redactor.add([token])
@@ -419,27 +419,27 @@ async def seedr_cmd(message: Message, app: AppState) -> None:
             await app.seedr.connect(token)
         except SeedrError as e:
             log.info("Seedr: the token was refused")
-            await message.answer(f"🧲 {e}")
+            await message.answer(f"🏴‍☠️ {e}")
             return
         except Exception:
             log.warning("Seedr: couldn't reach Seedr to check the token")
-            await message.answer("🧲 Couldn't reach Seedr right now, try again in a bit.")
+            await message.answer("🏴‍☠️ Couldn't reach Seedr right now, try again in a bit.")
             return
         log.info("Seedr: connected")
-        await message.answer("✅ Seedr connected! I deleted your message. Send me a magnet link any time 🧲")
+        await message.answer("✅ Seedr connected! I deleted your message. Send me a magnet link any time 🏴‍☠️")
         return
     if app.seedr.connected():
         try:
             used, most = await app.seedr.space()
-            text = (f"🧲 Seedr is connected.\nSpace: {human_size(used)} of {human_size(most)} used.\n\n"
+            text = (f"🏴‍☠️ Seedr is connected.\nSpace: {human_size(used)} of {human_size(most)} used.\n\n"
                     "Send me a magnet link and I'll do the rest.")
         except NotConnected:
-            text = "🧲 Seedr no longer accepts the token. Disconnect, then send /seedr to connect a new one."
+            text = "🏴‍☠️ Seedr no longer accepts the token. Disconnect, then send /seedr to connect a new one."
         except Exception:
-            text = "🧲 Seedr is connected, but didn't answer just now."
+            text = "🏴‍☠️ Seedr is connected, but didn't answer just now."
         await message.answer(text, reply_markup=keyboard([[("🔌 Disconnect", "seedr:off")]]))
         return
-    await message.answer(f"🧲 To connect Seedr (once):\n1. Open {TOKENS_PAGE} and log in\n"
+    await message.answer(f"🏴‍☠️ To connect Seedr (once):\n1. Open {TOKENS_PAGE} and log in\n"
                          "2. Make a new token and copy it\n3. Send me: /seedr token PASTE-IT-HERE\n\n"
                          "I delete that message right away. No password needed.")
 

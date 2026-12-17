@@ -1,4 +1,4 @@
-"""🧲 Torrents through Seedr: the torrent runs on Seedr's servers, so the home IP is never in the swarm."""
+"""🏴‍☠️ Torrents through Seedr: the torrent runs on Seedr's servers, so the home IP is never in the swarm."""
 import json
 import logging
 import stat
