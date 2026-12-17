@@ -11,7 +11,7 @@ import time
 from .opensubs import LANG_NAMES, SubsError
 
 NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
-NOT_CONNECTED = "The boss hasn't connected OpenSubtitles yet."
+NOT_CONNECTED = "OpenSubtitles isn't connected yet. Boss: send /opensubs to connect it."
 
 log = logging.getLogger(__name__)
 
@@ -21,9 +21,9 @@ NOTE_HOURS = 6          # an album's "Find subtitles for:" note stays this long
 
 
 class FindSubs:
-    def __init__(self, db, api, opensubs, queue_burn, cleaner=None, clock=time.time):
+    def __init__(self, db, api, opensubs, queue_burn, cleaner=None, clock=time.time, boss_id=None):
         self.db, self.api, self.subs, self.queue_burn = db, api, opensubs, queue_burn
-        self.cleaner, self.clock = cleaner, clock
+        self.cleaner, self.clock, self.boss_id = cleaner, clock, boss_id
 
     async def _all(self) -> dict:
         with contextlib.suppress(Exception):
@@ -46,9 +46,16 @@ class FindSubs:
 
     async def offer(self, job, files) -> list:
         """Buttons for a single video (returned), or one note for an album (sent here)."""
-        info = (job.payload or {}).get("find_subs") or []
-        if not info or self.subs is None or not self.subs.connected():
+        info = (job.payload or {}).get("find_subs")
+        if info is None:   # not a torrent
             return []
+        if not any(info):
+            log.info("Find subtitles: no button, subtitles already came with it")
+            return []
+        if self.subs is None or not self.subs.connected():
+            log.info("Find subtitles: no button, OpenSubtitles not connected (/opensubs)")
+            if job.user_id != self.boss_id:
+                return []   # the boss still sees it: tapping says how to connect
         videos = [f for f in files if f.kind == "video"]
         pairs = [(f, i) for f, i in zip(videos, info) if i and f.message_id]
         if not pairs:

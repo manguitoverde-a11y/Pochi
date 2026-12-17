@@ -291,7 +291,8 @@ async def amain() -> None:
         job.status_message_id = status_message_id
         await queue.enqueue(job)
     app.opensubs = opensubs
-    app.findsubs = deps.findsubs = FindSubs(db, api, opensubs, burn_found, cleaner=cleaner)
+    app.findsubs = deps.findsubs = FindSubs(db, api, opensubs, burn_found, cleaner=cleaner,
+                                                  boss_id=settings.admin_id)
     await app.torrents.load()
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us

@@ -100,3 +100,31 @@ async def test_old_buttons_and_other_peoples_buttons(setup):
     assert "old" in (await f.tap("fs:nope", user_id=7, lang="es")).lower()
     rows = await f.offer(Job({"find_subs": [{"hash": "abc", "name": "x"}]}), [SentFile("video", "F", 40)])
     assert "yours" in (await f.tap(rows[0][0][1], user_id=8, lang="es")).lower() and queued == []
+
+
+async def test_the_boss_sees_the_button_even_before_connecting(tmp_path):
+    """Not connected yet: the boss still gets 💬, and tapping it says how to connect (no silent hiding)."""
+    from pochi.findsubs import NOT_CONNECTED
+    db = await Database.open(tmp_path / "b.db")
+    subs = Subs(linked=False)
+
+    async def queue_burn(**kw):
+        pass
+    f = FindSubs(db, Api(), subs, queue_burn, boss_id=7)
+    rows = await f.offer(Job({"find_subs": [{"hash": "a", "name": "n"}]}), [SentFile("video", "F", 40)])
+    assert rows and rows[0][0][0] == "💬 Find subtitles"
+    assert await f.check(rows[0][0][1], 7) == NOT_CONNECTED and "/opensubs" in NOT_CONNECTED
+    await db.close()
+
+
+async def test_why_there_is_no_button_goes_in_the_log(setup, caplog):
+    import logging
+    f, api, subs, queued = setup
+    caplog.set_level(logging.INFO)
+    await f.offer(Job({"find_subs": [None]}), [SentFile("video", "F", 40)])
+    subs.linked = False
+    await f.offer(Job({"find_subs": [{"hash": "a", "name": "n"}]}), [SentFile("video", "F", 40)])
+    text = caplog.text
+    assert "Find subtitles: no button, subtitles already came with it" in text
+    assert "Find subtitles: no button, OpenSubtitles not connected (/opensubs)" in text
+    assert all(ord(c) < 128 for c in text)

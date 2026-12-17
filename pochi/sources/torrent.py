@@ -86,7 +86,7 @@ class Torrent:
                 continue
             else:
                 items.append(MediaItem(path, kind_for_path(path) or "document"))
-        if ctx.job is not None and any(finds):
+        if ctx.job is not None and finds:   # all None = every video already has subtitles (logged at delivery)
             ctx.job.payload["find_subs"] = finds
         return items
 
