@@ -266,7 +266,7 @@ async def amain() -> None:
                   kind="link", payload={"url": folder_url(folder_id), "files": files}, site="torrent")
         job.status_message_id = entry["status"]
         await queue.enqueue(job)
-    app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes)
+    app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes, cleaner=cleaner)
     await app.torrents.load()
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us

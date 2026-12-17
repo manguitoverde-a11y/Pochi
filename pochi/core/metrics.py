@@ -140,3 +140,26 @@ def format_perf(summary: list[SiteSummary], days: int, sites=None) -> str:
     if sites:
         lines += ["", "🛸 Other sites seen"] + [clip(f"  {d} · {n}× ({ok} ok)") for d, n, ok in sites[:10]]
     return "\n".join(lines)
+
+
+def broken_alert(site: str, recent_newest_first) -> str | None:
+    """⚠️ The boss's alert when a site keeps failing: which site, the last reason, and what to do."""
+    rs = list(recent_newest_first)[:BROKEN_AFTER]
+    if len(rs) < BROKEN_AFTER or any(r["ok"] for r in rs):
+        return None
+    reason = rs[0]["error"] or "no reason recorded"
+    if site == "generic":   # unknown sites: only one site failing over and over is worth a word
+        domains = {r["domain"] for r in rs}
+        if len(domains) != 1 or not next(iter(domains)):
+            return None
+        return (f"⚠️ {next(iter(domains))} failed {BROKEN_AFTER} times in a row (last: {reason}).\n"
+                "It's a site Pochi has no special support for, so there's usually nothing to fix. "
+                "/update can help if the download tools learn it later.")
+    if site == "torrent":
+        return (f"⚠️ Torrents failed {BROKEN_AFTER} times in a row (last: {reason}).\n"
+                "Check Seedr with /seedr (space, token), then try /update.")
+    fix = "Try /update (the site may have changed)"
+    if site in ("instagram", "twitter", "reddit"):
+        fix += "; if it says login, send fresh cookies with /cookies"
+    return (f"⚠️ {display(site)} failed {BROKEN_AFTER} times in a row (last: {reason}).\n"
+            f"{fix}. If it keeps happening, /perf shows the details.")

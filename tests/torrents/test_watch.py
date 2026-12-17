@@ -386,3 +386,32 @@ async def test_a_waiting_torrent_keeps_its_link_until_it_goes(setup):
     again = Torrents(seedr, db, api, t.start_job, clock=clock)
     await again.load()
     assert [e.get("magnet") for e in again.pending] == [None, M2]    # only the one still waiting
+
+
+# --- 🧹 nothing lingers: a torrent that ends badly takes its magnet and messages with it --------------
+
+class Cleaner:
+    def __init__(self):
+        self.later_calls = []
+
+    async def later(self, chat_id, *ids, after=None):
+        self.later_calls.append((chat_id, ids))
+
+
+async def test_a_refused_torrent_cleans_up_after_itself(setup):
+    t, seedr, api, *_ = setup
+    t.cleaner = Cleaner()
+    seedr.add_answer = {"status_code": 400, "reason_phrase": "something odd"}
+    await t.add(MAGNET, chat_id=1, user_id=1, message_id=10)
+    assert t.cleaner.later_calls == [(1, (501, 10))]                       # the status and the magnet
+
+
+async def test_cancel_and_not_connected_clean_up_too(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    t.cleaner = Cleaner()
+    await finished(t, seedr)
+    await t.tap(data_of(api, "🗑"), 1, False)
+    assert (1, (501, 10)) in t.cleaner.later_calls
+    seedr.linked = False
+    await t.add(MAGNET, chat_id=1, user_id=1, message_id=20)
+    assert (1, (502, 20)) in t.cleaner.later_calls

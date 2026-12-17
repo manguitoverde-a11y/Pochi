@@ -86,9 +86,9 @@ def picker_view(entry: dict) -> tuple[str, list]:
 
 class Torrents:
     def __init__(self, seedr, db, api, start_job, clock=time.time, poll_s: float = POLL_S,
-                 cap=lambda: 1_500_000_000):
+                 cap=lambda: 1_500_000_000, cleaner=None):
         self.seedr, self.db, self.api, self.start_job = seedr, db, api, start_job
-        self.clock, self.poll_s, self.cap = clock, poll_s, cap
+        self.clock, self.poll_s, self.cap, self.cleaner = clock, poll_s, cap, cleaner
         self.pending: list[dict] = []
         self._wake = asyncio.Event()
         self._last_sent = float("-inf")   # when the last torrent's files started coming down from Seedr
@@ -106,6 +106,20 @@ class Torrents:
     async def _say(self, entry: dict, text: str, buttons=None) -> None:
         with contextlib.suppress(Exception):
             await self.api.edit_text(entry["chat"], entry["status"], f"🧲 {entry['name']}\n{text}", buttons=buttons)
+
+    async def _end(self, entry: dict, text: str) -> None:
+        """🧹 It ended without files: say why, then the status message and the magnet go after a minute."""
+        await self._say(entry, text)
+        await self._tidy(entry["chat"], entry.get("status"), entry.get("message"))
+
+    async def _tidy(self, chat: int, *ids) -> None:
+        if self.cleaner is not None:
+            with contextlib.suppress(Exception):
+                await self.cleaner.later(chat, *[i for i in ids if i])
+
+    async def _reply(self, chat_id: int, message_id: int, text: str) -> None:
+        mid = await self.api.send_text(chat_id, text, reply_to=message_id)
+        await self._tidy(chat_id, mid, message_id)
 
     async def _show_picker(self, entry: dict) -> None:
         text, rows = picker_view(entry)
@@ -136,7 +150,7 @@ class Torrents:
             log.info("Torrent: nothing in it fits on Telegram, deleted from Seedr")
             with contextlib.suppress(Exception):
                 await self.seedr.delete("folder", folder_id)
-            await self._say(entry, "Everything in it is too big to send on Telegram, so I deleted it from Seedr.")
+            await self._end(entry, "Everything in it is too big to send on Telegram, so I deleted it from Seedr.")
             self.pending.remove(entry)
             return
         if len(opts) == 1:
@@ -188,7 +202,7 @@ class Torrents:
             log.info("Torrent: cancelled by the boss, deleted from Seedr")
             self.pending.remove(entry)
             await self._save()
-            await self._say(entry, "Cancelled, and deleted from Seedr.")
+            await self._end(entry, "Cancelled, and deleted from Seedr.")
             return "Cancelled"
         return "That button is old."
 
@@ -208,11 +222,11 @@ class Torrents:
     async def add(self, magnet: str, chat_id: int, user_id: int, message_id: int, is_boss: bool = False) -> None:
         """Into the torrent line; the first one goes to Seedr right away (one there at a time)."""
         if not self.seedr.connected():
-            await self.api.send_text(chat_id, NOT_CONNECTED, reply_to=message_id)
+            await self._reply(chat_id, message_id, NOT_CONNECTED)
             return
         if not is_boss and sum(e["user"] == user_id for e in self.pending) >= PER_FRIEND:
-            await self.api.send_text(chat_id, f"🧲 You already have {PER_FRIEND} torrents in line. "
-                                              "Send this one when one of them is done.", reply_to=message_id)
+            await self._reply(chat_id, message_id, f"🧲 You already have {PER_FRIEND} torrents in line. "
+                                                   "Send this one when one of them is done.")
             return
         entry = {"name": magnet_name(magnet)[:120], "magnet": magnet, "state": "waiting", "boss": is_boss,
                  "hash": magnet_hash(magnet), "task": None, "chat": chat_id, "user": user_id,
@@ -246,7 +260,9 @@ class Torrents:
         try:
             answer = await self.seedr.add_magnet(entry["magnet"])
         except NotConnected:
-            await self._say(entry, NOT_CONNECTED[2:])
+            self.pending.remove(entry)
+            await self._save()
+            await self._end(entry, NOT_CONNECTED[2:])
             return
         except Exception as e:
             log.info("Torrent: couldn't reach Seedr (%s), it stays in line", _ascii(str(e))[:120])
@@ -268,7 +284,7 @@ class Torrents:
             log.info("Torrent: Seedr refused it (%s)", _ascii(why)[:160])
             self.pending.remove(entry)
             await self._save()
-            await self._say(entry, why)
+            await self._end(entry, why)
             await self._start_next()
             return
         entry.update(state="seedr", task=answer.get("user_torrent_id") or answer.get("id")
@@ -324,7 +340,7 @@ class Torrents:
                         with contextlib.suppress(Exception):
                             await self.seedr.delete("folder", entry["folder"])
                         self.pending.remove(entry)
-                        await self._say(entry, "Nothing was ticked, so I deleted it from Seedr.")
+                        await self._end(entry, "Nothing was ticked, so I deleted it from Seedr.")
                 continue
             running = self._find(tasks, entry)
             state = str((running or {}).get("state") or "").lower()
@@ -332,7 +348,7 @@ class Torrents:
                 log.warning("Torrent: Seedr couldn't download it")
                 with contextlib.suppress(Exception):
                     await self.seedr.delete("torrent", running["id"])
-                await self._say(entry, "Seedr couldn't download it (" +
+                await self._end(entry, "Seedr couldn't download it (" +
                                 str(running.get("error_detail") or running.get("error") or "no reason given")[:80] + ").")
                 self.pending.remove(entry)
                 continue
@@ -361,7 +377,7 @@ class Torrents:
                     log.warning("Torrent: stuck at %d%% for 3 hours, removed from Seedr", entry["pct"])
                     with contextlib.suppress(Exception):
                         await self.seedr.delete("torrent", running["id"])
-                    await self._say(entry, f"Stuck at {entry['pct']}% for 3 hours (not enough people sharing it), "
+                    await self._end(entry, f"Stuck at {entry['pct']}% for 3 hours (not enough people sharing it), "
                                            "so I removed it from Seedr.")
                     self.pending.remove(entry)
                 continue
@@ -378,7 +394,7 @@ class Torrents:
             entry["missing"] += 1
             if entry["missing"] >= MISSING_POLLS:
                 log.warning("Torrent: it's gone from Seedr")
-                await self._say(entry, "Seedr dropped it (removed there, or the link was bad).")
+                await self._end(entry, "Seedr dropped it (removed there, or the link was bad).")
                 self.pending.remove(entry)
         await self._save()
         await self._start_next()   # something finished: the next in line may go now

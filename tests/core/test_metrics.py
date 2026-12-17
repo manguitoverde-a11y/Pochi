@@ -76,3 +76,34 @@ async def test_records_are_stored_listed_and_pruned(db):
     assert [r["total_s"] for r in await db.metrics_recent("x", 5)] == [20, 10]      # newest first
     await db.metrics_prune(250)
     assert [r["site"] for r in await db.metrics_since(0)] == ["facebook"]
+
+
+# --- the "site failed" alert says which site, why, and what to do ------------------------------------
+
+def bad(site, domain, error):
+    return {"site": site, "domain": domain, "error": error, "ok": 0}
+
+
+def test_a_known_site_alert_names_it_with_the_reason_and_the_fix():
+    from pochi.core.metrics import broken_alert
+    rows = [bad("instagram", "instagram.com", "login needed")] * 3
+    text = broken_alert("instagram", rows)
+    assert text.startswith("⚠️ Instagram failed 3 times in a row")
+    assert "login needed" in text and "/update" in text and "/cookies" in text
+
+
+def test_unknown_sites_only_alert_when_its_the_same_site_and_say_so():
+    from pochi.core.metrics import broken_alert
+    mixed = [bad("generic", "apps.apple.com", "link or site not supported"),
+             bad("generic", "example.org", "not found"), bad("generic", "foo.net", "timed out")]
+    assert broken_alert("generic", mixed) is None                    # three different sites: nothing broke
+    same = [bad("generic", "apps.apple.com", "link or site not supported")] * 3
+    text = broken_alert("generic", same)
+    assert "apps.apple.com" in text and "link or site not supported" in text
+    assert "no special support" in text and "That site" not in text
+
+
+def test_torrent_alerts_point_at_seedr():
+    from pochi.core.metrics import broken_alert
+    text = broken_alert("torrent", [bad("torrent", "seedr.cc", "timed out")] * 3)
+    assert "Torrents" in text and "/seedr" in text

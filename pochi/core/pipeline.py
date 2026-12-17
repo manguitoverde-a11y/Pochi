@@ -28,7 +28,7 @@ from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, To
 from .livestop import LiveStops
 from .models import FetchResult, Job, JobContext, MediaItem
 from .netguard import ensure_public, system_resolve
-from .metrics import BROKEN_AFTER, StageTimer, looks_broken
+from .metrics import BROKEN_AFTER, StageTimer, broken_alert
 from .progress import Throttle
 from .report import USER_MILESTONES, milestone_crossed
 from .summary import describe_failure
@@ -478,16 +478,16 @@ class Pipeline:
                                         f"keeping me busy, boss~ 💕")
 
     async def _broken_alert(self, site: str) -> None:
-        if not looks_broken(await self.d.db.metrics_recent(site, BROKEN_AFTER)):
+        text = broken_alert(site, [dict(r) for r in await self.d.db.metrics_recent(site, BROKEN_AFTER)])
+        if text is None:
             return
         key, now = f"broken_alert:{site}", self.d.clock()
         last = await self.d.db.kv_get(key)
         if last and now - float(last) < 6 * 3600:   # at most one alert per site every 6 hours
             return
         await self.d.db.kv_set(key, str(now))
-        log.warning("%s failed %d times in a row", display(site), BROKEN_AFTER)
-        await self.d.notifier.admin(f"⚠️ {display(site)} failed {BROKEN_AFTER} times in a row. The site may have "
-                                    f"changed: try /update, and if it keeps happening, check /perf.")
+        log.warning("%s", text.splitlines()[0].lstrip("⚠️ ").encode("ascii", "replace").decode())
+        await self.d.notifier.for_a_while(text)   # gone after 6 hours (it's in pochi-logs too)
 
     async def _count(self, job: Job, kinds: list[str], nbytes: int) -> None:
         """Per-user totals for /info (v1's videos/images sent and total downloaded)."""

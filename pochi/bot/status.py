@@ -211,6 +211,13 @@ class AdminNotifier:
         """A note that stays (milestones, warnings)."""
         return await self.api.send_text(self.admin_id, text)
 
+    async def for_a_while(self, text: str, hours: float = 6) -> int:
+        """A warning worth reading later, that still doesn't stay forever (a site keeps failing)."""
+        mid = await self.api.send_text(self.admin_id, text)
+        if self.cleaner is not None:
+            await self.cleaner.later(self.admin_id, mid, after=hours * 3600)
+        return mid
+
     async def passing(self, text: str) -> int:
         """A note that tidies itself away like everything else ("the AI is ready")."""
         mid = await self.api.send_text(self.admin_id, text)

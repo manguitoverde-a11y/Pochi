@@ -122,6 +122,9 @@ class FakeNotifier:
     async def admin(self, text):
         self.msgs.append(text)
 
+    async def for_a_while(self, text, hours=6):
+        self.msgs.append(text)
+
 
 async def fake_resolve(host):
     if host in ("192.168.1.1",):
