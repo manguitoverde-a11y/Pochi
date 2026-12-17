@@ -283,9 +283,10 @@ class Pipeline:
         single = len(message_ids) == 1
         blur_rows = self.d.blur.rows(blur_tok) if blur_tok and single else []
         subs_rows = (await self._safe(self.d.findsubs.offer(job, files)) or []) if self.d.findsubs else []
-        audio_rows = (await self._safe(self.d.audio.offer(job, files)) or []) if self.d.audio else []
-        wa = (wa or []) + audio_rows + subs_rows   # 🎧 / 💬 stay, like 📱 WhatsApp?
-        extra = wa + blur_rows
+        audio_rows = ((await self._safe(self.d.audio.offer(job, files, caption)) or [])
+                      if self.d.audio and single else [])
+        wa = (wa or []) + subs_rows   # 💬 Find subtitles stays, like 📱 WhatsApp?
+        extra = wa + audio_rows + blur_rows   # 🎧 and 🕵️‍♀️ go after a minute
         added = False
         if self.d.sharing is not None:
             if extra:
@@ -295,7 +296,8 @@ class Pipeline:
                 await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption, message_ids))
         if extra and not added and single:
             await self._safe(self.d.api.add_buttons(job.chat_id, message_ids[0], extra))
-        if blur_tok and single:      # the 🕵️‍♀️ button goes after a minute; 📱 WhatsApp? stays
+        if (blur_tok or audio_rows) and single and self.d.blur is not None:
+            # 🕵️‍♀️ and 🎧 go after a minute; 📱 WhatsApp? and 💬 Find subtitles stay
             self.d.blur.hide_later(job.chat_id, message_ids[0], keep=wa)
         elif blur_tok:               # an album: a small note under it, gone after a minute
             note = await self._safe(self.d.api.send_text(job.chat_id, M.BLUR_ALBUM,
@@ -448,7 +450,7 @@ class Pipeline:
                 item = await trim(ctx, src, TrimSpec(p["start"], p["end"], p["exact"]), info.duration, info=info)
             else:
                 item = await convert(ctx, src)
-        caption = ""   # like v1: edited videos come back without a caption
+        caption = job.payload.get("caption", "")   # 🎧 the audio keeps the video's caption; edits come back bare
         sent = await self._send(job, FetchResult([item], caption, "local"), report, ctx)
         await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])

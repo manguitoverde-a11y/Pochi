@@ -11,6 +11,7 @@ pytestmark = pytest.mark.anyio
 class Job:
     def __init__(self, site, user=7):
         self.id, self.user_id, self.chat_id, self.message_id, self.site, self.payload = "J", user, user, 3, site, {}
+        self.kind = "link"
 
 
 class Api:
@@ -41,17 +42,28 @@ async def setup(tmp_path):
     await db.close()
 
 
-async def test_only_youtube_videos_get_it(setup):
+async def test_every_single_video_download_gets_it(setup):
     b, api, queue = setup
-    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)])
-    assert rows == [[("🎧 Just the audio", rows[0][0][1])]] and rows[0][0][1].startswith("au:")
-    assert await b.offer(Job("tiktok"), [SentFile("video", "F", 40)]) == []
-    assert await b.offer(Job("youtube"), [SentFile("video", "F", 40), SentFile("video", "G", 41)]) == []
+    for site in ("youtube", "tiktok", "instagram", "generic"):
+        rows = await b.offer(Job(site), [SentFile("video", "FILE1", 40)], "cap")
+        assert rows == [[("🎧 Just the audio", rows[0][0][1])]] and rows[0][0][1].startswith("au:")
+    assert await b.offer(Job("youtube"), [SentFile("video", "F", 40), SentFile("video", "G", 41)], "") == []
+    assert await b.offer(Job("youtube"), [SentFile("photo", "P", 40)], "") == []
+    edit = Job("local")
+    edit.kind = "audio"
+    assert await b.offer(edit, [SentFile("video", "F", 40)], "") == []     # only for downloaded links
+
+
+async def test_the_audio_keeps_the_videos_caption(setup):
+    b, api, queue = setup
+    rows = await b.offer(Job("tiktok"), [SentFile("video", "FILE1", 40)], "🎵 <b>@someone</b>\n<i>hi</i>")
+    await b.tap(rows[0][0][1], user_id=7)
+    assert queue.jobs[0].payload["caption"] == "🎵 <b>@someone</b>\n<i>hi</i>"
 
 
 async def test_tapping_makes_the_mp3_of_that_video(setup):
     b, api, queue = setup
-    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)])
+    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)], "")
     note = await b.tap(rows[0][0][1], user_id=7)
     assert "audio" in note.lower()
     job = queue.jobs[0]
@@ -62,5 +74,5 @@ async def test_tapping_makes_the_mp3_of_that_video(setup):
 async def test_old_or_other_peoples_buttons(setup):
     b, api, queue = setup
     assert "old" in (await b.tap("au:nope", user_id=7)).lower()
-    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)])
+    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)], "")
     assert "yours" in (await b.tap(rows[0][0][1], user_id=8)).lower() and queue.jobs == []

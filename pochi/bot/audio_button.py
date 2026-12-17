@@ -1,5 +1,5 @@
-"""🎧 "Just the audio" under YouTube videos: one tap and the MP3 of that same video arrives (an /audio
-job on the file already in the chat, so the link isn't needed or kept)."""
+"""🎧 "Just the audio" under downloaded videos (for a minute): one tap and the MP3 of that same video
+arrives, with its caption (an /audio job on the file already in the chat, so the link isn't needed or kept)."""
 from __future__ import annotations
 
 import contextlib
@@ -12,7 +12,6 @@ from .status import queued_text
 
 KV = "audio_buttons"
 KEEP = 300
-SITES = ("youtube",)
 
 
 class AudioButton:
@@ -25,14 +24,14 @@ class AudioButton:
             return data if isinstance(data, dict) else {}
         return {}
 
-    async def offer(self, job, files) -> list:
+    async def offer(self, job, files, caption: str | None = None) -> list:
         videos = [f for f in files if f.kind == "video"]
-        if job.site not in SITES or len(files) != 1 or len(videos) != 1 or not videos[0].message_id:
+        if getattr(job, "kind", "link") != "link" or len(files) != 1 or len(videos) != 1 or not videos[0].message_id:
             return []
         data = await self._all()
         tok = secrets.token_hex(4)
         data[tok] = {"file_id": videos[0].file_id, "chat": job.chat_id, "user": job.user_id,
-                     "message": videos[0].message_id, "at": self.clock()}
+                     "message": videos[0].message_id, "caption": caption or "", "at": self.clock()}
         if len(data) > KEEP:
             for old in sorted(data, key=lambda k: data[k].get("at", 0))[:len(data) - KEEP]:
                 data.pop(old)
@@ -46,7 +45,8 @@ class AudioButton:
         if entry["user"] != user_id:
             return "That video is not yours."
         job = Job(id=new_job_id(), user_id=user_id, chat_id=entry["chat"], message_id=entry["message"],
-                  kind="audio", payload={"file_id": entry["file_id"], "keep_message": True}, site="local")
+                  kind="audio", payload={"file_id": entry["file_id"], "keep_message": True,
+                                         "caption": entry.get("caption", "")}, site="local")
         queued, running = await self.queue.counts()
         job.status_message_id = await self.api.send_text(entry["chat"], queued_text(queued + running + 1, None),
                                                          reply_to=entry["message"])

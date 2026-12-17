@@ -1046,3 +1046,26 @@ async def test_slow_line_jobs_get_far_longer_than_5_minutes(env, monkeypatch):
 def test_the_slow_limit_is_hours():
     from pochi.config import Settings
     assert Settings.timeout_slow_job_s >= 3 * 3600
+
+
+async def test_an_audio_job_from_the_button_keeps_the_caption(env, monkeypatch):
+    """🎧 Just the audio: the MP3 arrives with the video's caption."""
+    import pochi.core.pipeline as pl
+    deps, src, tmp = env
+
+    async def fake_audio(ctx, item):
+        out = item.path.with_name("a.mp3")
+        out.write_bytes(b"a")
+        return MediaItem(out, "audio")
+    monkeypatch.setattr(pl, "extract_audio", fake_audio)
+
+    async def download_file(file_id, dest):
+        dest.write_bytes(b"video")
+        return dest
+    deps.api.download_file = download_file
+    job = Job(id="AUD001", user_id=5, chat_id=5, message_id=1, kind="audio", site="local",
+              payload={"file_id": "V", "keep_message": True, "caption": "🎵 <b>@someone</b>"})
+    await deps.queue.enqueue(job)
+    p = Pipeline(deps)
+    await p.run(await deps.queue.claim_next(p.ready_for("main")))
+    assert deps.api.captions[-1] == "🎵 <b>@someone</b>"
