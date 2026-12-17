@@ -11,18 +11,30 @@ from ..delivery.aiogram_api import keyboard
 from ..delivery.telegram import PermanentSendError, TransientSendError
 from ..text import messages as M
 from .access import is_admin
-from .prefs import DEFAULTS, boss_view, popup, settings_view
+from .prefs import DEFAULTS, PAGE_OF, boss_view, popup, settings_view
 from .state import AppState
 
 log = logging.getLogger(__name__)
 router = Router(name="settings")
 
 
-async def _view(app: AppState, uid: int, persona: str | None = None):
-    """The /settings menu for this person; the boss also gets the Instagram daily limit."""
+async def _view(app: AppState, uid: int, persona: str | None = None, page: str = "home"):
+    """One page of this person's /settings menu (🗂️ topics first; the boss also gets 👑 Boss)."""
     return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
                          is_boss=is_admin(uid, app.settings), spoiler=await app.prefs.spoiler_mode(uid),
-                         sub_lang=await app.prefs.sub_lang(uid), sub_style=await app.prefs.sub_style(uid))
+                         sub_lang=await app.prefs.sub_lang(uid), sub_style=await app.prefs.sub_style(uid),
+                         page=page)
+
+
+@router.callback_query(F.data.startswith("set:"))
+async def settings_page(cb: CallbackQuery, app: AppState) -> None:
+    """🗂️ A /settings topic opens in place; ‹ Back returns to the topics."""
+    if not app.access.is_allowed(cb.from_user.id):
+        await cb.answer()
+        return
+    text, rows = await _view(app, cb.from_user.id, page=cb.data.split(":", 1)[1])
+    await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    await cb.answer()
 
 
 async def _boss_view(app: AppState):
@@ -56,7 +68,7 @@ async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
 async def next_sub_lang(cb: CallbackQuery, app: AppState) -> None:
     """💬 Which language 💬 Find subtitles looks for: EN → ES → PT."""
     lang = await app.prefs.next_sub_lang(cb.from_user.id)
-    _, rows = await _view(app, cb.from_user.id)
+    _, rows = await _view(app, cb.from_user.id, page="subs")
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
     await cb.answer(popup("sub_lang", lang), show_alert=True)
 
@@ -65,7 +77,7 @@ async def next_sub_lang(cb: CallbackQuery, app: AppState) -> None:
 async def next_sub_style(cb: CallbackQuery, app: AppState) -> None:
     """💬 Subtitles 🔥 burned into the picture, or 📎 as a file next to the video."""
     style = await app.prefs.next_sub_style(cb.from_user.id)
-    _, rows = await _view(app, cb.from_user.id)
+    _, rows = await _view(app, cb.from_user.id, page="subs")
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
     await cb.answer(popup("sub_style", style), show_alert=True)
 
@@ -116,7 +128,7 @@ async def ai_model(cb: CallbackQuery, app: AppState) -> None:
 
 @router.callback_query(F.data.in_({"boss:open", "boss:back"}))
 async def boss_page(cb: CallbackQuery, app: AppState) -> None:
-    """👑 Boss settings opens in place; ‹ Back returns to the normal settings."""
+    """👑 Boss settings opens in place; ‹ Back (set:home, or an old boss:back) returns to the topics."""
     if not is_admin(cb.from_user.id, app.settings):
         await cb.answer()
         return
@@ -135,7 +147,7 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
         state = await app.prefs.next_spoiler(cb.from_user.id)
     else:
         state = await app.prefs.toggle(cb.from_user.id, key)
-    _, rows = await _view(app, cb.from_user.id)
+    _, rows = await _view(app, cb.from_user.id, page=PAGE_OF.get(key, "home"))
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
     await cb.answer(popup(key, state), show_alert=True)   # a pop-up: what changed and what it means
 
@@ -148,7 +160,7 @@ async def next_persona(cb: CallbackQuery, app: AppState) -> None:
         return
     persona = await app.prefs.next_persona(uid)
     with M.speaking(persona):   # redraw the menu in the new voice right away
-        text, rows = await _view(app, uid, persona)
+        text, rows = await _view(app, uid, persona, page="me")
         await cb.message.edit_text(text, reply_markup=keyboard(rows))
         await cb.answer(popup("concierge", persona == "normal"), show_alert=True)
 

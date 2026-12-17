@@ -74,9 +74,34 @@ def speaking(persona: str | None):
         persona_var.reset(token)
 
 
+# 🗂️ /help is a small menu: pick a topic, read only that one, ‹ Back.
+HELP_TOPICS = [[("🔗 Links", "links"), ("✂️ Edit videos", "edit")], [("💬 Subtitles", "subs"), ("🏴‍☠️ Torrents", "torrents")],
+               [("🎀 Your stuff", "you")]]
+BOSS_TOPICS = [[("👥 People", "people"), ("🔧 Upkeep", "upkeep"), ("🎨 Looks", "looks")]]
+BOSS_PAGES = ("boss", "people", "upkeep", "looks")
+
+
+def help_view(is_admin: bool, page: str = "home") -> tuple[str, list]:
+    """One page of /help in the person's voice, with its buttons (callback data: help:<page>)."""
+    pages = current().HELP_PAGES
+    if page not in pages or page in BOSS_PAGES and not is_admin:
+        page = "home"
+    if page == "home":
+        rows = [[(label, f"help:{key}") for label, key in row] for row in HELP_TOPICS]
+        if is_admin:
+            rows[-1].append(("👑 Boss", "help:boss"))
+    elif page == "boss":
+        rows = [[(label, f"help:{key}") for label, key in row] for row in BOSS_TOPICS] + [[("‹ Back", "help:home")]]
+    else:
+        rows = [[("‹ Back", "help:boss" if page in BOSS_PAGES else "help:home")]]
+    return pages[page], rows
+
+
 def help_text(is_admin: bool) -> str:
-    p = current()
-    return p.HELP + ("\n\n" + p.HELP_ADMIN if is_admin else "")
+    """Every page of /help in one piece (what the menu can show, for checks and the FAQ)."""
+    pages = current().HELP_PAGES
+    keys = [k for k in pages if k not in BOSS_PAGES or is_admin]
+    return "\n\n".join(pages[k] for k in keys)
 
 
 def queue_message(pos: int, ig_wait_s: float | None, now: float) -> str:

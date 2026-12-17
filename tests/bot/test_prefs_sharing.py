@@ -27,15 +27,11 @@ async def test_prefs_defaults_toggle_and_persist(db, tmp_path):
 
 
 async def test_settings_view():
-    text, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
-    assert text.startswith("⚙️ Your settings") and "Tap a switch" in text
-    assert rows == [[("🎵 TikTok music  ⚪", "pref:tiktok_music")],
-                    [("🧹 Delete my link  🟢", "pref:delete_link")],
-                    [("🌫️ Spoiler blur  ⚪", "pref:spoiler")],
-                    [("🎉 Milestones  🟢", "pref:milestones")],
-                    [("💬 Subtitles  🇪🇸 ES", "sublang:next")],
-                    [("💬 Style  📎 File", "substyle:next")],      # files by default: much lighter
-                    [("🎩 Concierge  ⚪", "persona:next")]]
+    """The switches live on their topic's page now (🗂️ see tests/bot/test_menus.py)."""
+    text, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, page="dl")
+    assert text.startswith("📥 Downloads")
+    assert rows[:3] == [[("🎵 TikTok music  ⚪", "pref:tiktok_music")], [("🧹 Delete my link  🟢", "pref:delete_link")],
+                        [("🌫️ Spoiler blur  ⚪", "pref:spoiler")]]
 
 
 class Api:
@@ -132,7 +128,7 @@ async def test_share_checks_permission_and_expiry(db):
 
 def test_boss_gets_a_button_to_their_own_page():
     _, rows = settings_view({}, is_boss=True)
-    assert rows[-1] == [("👑 Boss settings ›", "boss:open")]
+    assert ("👑 Boss", "boss:open") in rows[-1]
 
 
 def test_boss_page_has_the_instagram_limit_and_todays_use():
@@ -142,7 +138,7 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
     assert rows == [[("➖ 5", "igb:-5"), ("📸 40/day", "noop"), ("➕ 5", "igb:+5")],
                     [("🚀 Big files  ⚪", "big:ask")],
                     [("🧠 AI (experimental)  ⚪", "ai:toggle")],
-                    [("🏴‍☠️ Torrents  👑 Boss only", "tor:toggle")], [("‹ Back", "boss:back")]]
+                    [("🏴‍☠️ Torrents  👑 Boss only", "tor:toggle")], [("‹ Back", "set:home")]]
     _, rows = boss_view(budget=40, used=12, torrents_everyone=True)
     assert [("🏴‍☠️ Torrents  👥 Everyone", "tor:toggle")] in rows
 
@@ -198,8 +194,9 @@ def test_the_torrents_switch_has_a_popup():
 
 def test_subtitle_language_button_and_popups():
     from pochi.bot.prefs import popup, settings_view
-    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_lang="pt")
-    assert [("💬 Subtitles  🇧🇷 PT", "sublang:next")] in rows
+    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_lang="pt",
+                            page="subs")
+    assert [("💬 Language  🇧🇷 PT", "sublang:next")] in rows
     for lang in ("en", "es", "pt"):
         text = popup("sub_lang", lang)
         assert 20 < len(text) <= 200 and "Find subtitles" in text
@@ -207,7 +204,8 @@ def test_subtitle_language_button_and_popups():
 
 def test_subtitle_style_button_and_popups():
     from pochi.bot.prefs import popup, settings_view
-    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_style="attach")
+    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_style="attach",
+                            page="subs")
     assert [("💬 Style  📎 File", "substyle:next")] in rows
     assert "📎" in popup("sub_style", "attach") and "🔥" in popup("sub_style", "burn")
     assert all(20 < len(popup("sub_style", s)) <= 200 for s in ("burn", "attach"))

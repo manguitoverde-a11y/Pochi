@@ -115,42 +115,51 @@ WELCOME = ("👋 Welcome. I'm Pochi, and I'm at your service.\n\n"
 START = ("👋 Good to see you. I'm Pochi.\n"
          "Send me a link and I'll bring the video right back.\n"
          "/help lists everything I offer.")
-HELP = (
-    "🔗 Links\n"
-    "Send a link and I'll return the video or photos. Works with TikTok, Instagram (posts, reels, stories), "
-    "X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more sites.\n"
-    "/audio + a link — just the sound, as an MP3\n"
-    "/live + a stream link — record up to 3:30 of a live stream\n"
-    "   Want less? Add a time: /live link 1:00\n"
-    "   Done early? Tap ⏹ Stop and send (or send /livestop)\n\n"
-    "✂️ Editing videos (up to 20 MB)\n"
-    "Put the command in the video's caption, reply to the video with it, or forward the video with the command as your comment:\n"
-    "• /trim 0:10-0:45 — cut a part (fast)\n"
-    "• /trim exact 0:10-0:45 — frame-perfect cut (slower)\n"
-    "• /convert — turn it into a normal MP4\n"
-    "• /audio — just its sound, as an MP3\n"
-    "• /subs — burn subtitles in: reply to the video with the .srt file and /subs as its caption "
-    "(slow, about as long as the video)\n\n"
-    "📏 Big videos\n"
-    "Telegram's limit is 50 MB, so I choose a smaller quality or tailor the video to fit (this can take a few minutes).\n\n"
-    "⚙️ Your things\n"
-    "/settings — the 🎩 Concierge voice, spoiler blur, TikTok music, deleting your links, milestones\n"
-    "/info — your stats · /status — the queue\n\n"
-    "🧹 Commands and my replies disappear after a minute to keep the chat tidy. Your downloads stay."
-)
-HELP_ADMIN = (
-    "👑 Admin only\n"
-    "/users · /adduser · /removeuser — who can use the bot\n"
-    "/info name — someone's stats (send their old stats.json to add their v1 numbers)\n"
-    "/channel — where the Share button posts\n"
-    "/cookies — site logins · /update — get the newest version (waits for running downloads)\n"
-    "/seedr — torrents 🏴‍☠️ (send a magnet link; they run on Seedr, never from your home)\n"
-    "/opensubs — subtitles from OpenSubtitles 💬 (for the Find subtitles button)\n"
-    "/perf — how each site is doing · /report — the week in numbers\n"
-    "/label — give a site its own caption\n"
-    "/pfp — my profile picture from a video (a seamless loop) or photo\n"
-    "/backup — a copy of the data (send it back to restore it)"
-)
+HELP_PAGES = {
+    "home": "👋 Send me a link and I'll bring the video right back.\nPick a topic below.\n\n"
+            "🧹 Commands and my replies disappear after a minute. Your downloads stay.",
+    "links": "🔗 Links\n"
+             "Send a link: TikTok, Instagram, X, Reddit, YouTube, Facebook, Twitch and many more.\n"
+             "/audio + link — just the sound, as an MP3\n"
+             "/live + link — record a live stream (3:30 max)\n"
+             "   Shorter: /live link 1:00\n"
+             "   Done early: tap ⏹ Stop and send (or /livestop)",
+    "edit": "✂️ Edit a video (up to 20 MB)\n"
+            "Write the command in the video's caption, reply to the video with it, or forward the video "
+            "with the command as your comment.\n"
+            "/trim 0:10-0:45 — cut a part (fast)\n"
+            "/trim exact 0:10-0:45 — frame-perfect cut (slower)\n"
+            "/convert — turn it into a normal MP4\n"
+            "/audio — just its sound",
+    "subs": "💬 Subtitles\n"
+            "/subs — reply to a video with the .srt file, and /subs as its caption\n"
+            "💬 Find subtitles — a button under torrent movies that finds them for you\n"
+            "Language, and 📎 file or 🔥 burned in: /settings → 💬 Subtitles",
+    "torrents": "🏴‍☠️ Torrents\n"
+                "Send a magnet link. I fetch it through Seedr, never from your home connection.\n"
+                "More than one file? You choose which ones first.\n"
+                "The boss decides who may use torrents.",
+    "you": "🎀 Your things\n"
+           "/settings — your options\n"
+           "/info — your stats\n"
+           "/status — how long the queue is",
+    "boss": "👑 Boss\nPick a topic.",
+    "people": "👥 People\n"
+              "/users — who can use the bot\n"
+              "/adduser · /removeuser — let someone in or out\n"
+              "/info name — someone's stats (send their old stats.json to add v1 numbers)\n"
+              "/channel — where the 📢 Share button posts",
+    "upkeep": "🔧 Upkeep\n"
+              "/update — get the newest version (running downloads finish first)\n"
+              "/cookies — site logins\n"
+              "/seedr — connect torrents 🏴‍☠️\n"
+              "/opensubs — connect subtitles 💬\n"
+              "/backup — a copy of the data (send it back to restore)\n"
+              "/perf — how each site is doing · /report — the week",
+    "looks": "🎨 Looks\n"
+             "/label — give a site its own caption\n"
+             "/pfp — my profile picture from a video or photo",
+}
 
 # --- progress bar --------------------------------------------------------------------------------
 MILESTONE = (
@@ -179,7 +188,7 @@ NO_RECORDING = "You're not recording anything at the moment."
 STOPPED_EMPTY = "Stopped before anything was recorded. My apologies."
 
 # 🚀 big files
-TOO_BIG_EVEN_BIG = "This video is over 1.5 GB, too large to send. /trim will let me send just a part."
+TOO_BIG_EVEN_BIG = "This video is over 1.8 GB, too large to send. /trim will let me send just a part."
 WHATSAPP_BUTTON = "📱 WhatsApp?"
 WHATSAPP_INFO = ("Too large to play inside a WhatsApp chat.\n"
                  "In WhatsApp, tap Attach → Document and choose the video. "

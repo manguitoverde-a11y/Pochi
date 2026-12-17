@@ -80,10 +80,11 @@ async def test_persona_pref_defaults_cycles_and_persists(db):
 
 def test_settings_view_has_the_concierge_switch():
     with M.speaking("normal"):
-        _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": True}, persona="normal")
-    assert rows[-1] == [("🎩 Concierge  🟢", "persona:next")]
-    _, rows = settings_view({}, persona="pochi")
-    assert rows[-1] == [("🎩 Concierge  ⚪", "persona:next")]
+        _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": True}, persona="normal",
+                                page="me")
+    assert rows[0] == [("🎩 Concierge  🟢", "persona:next")]
+    _, rows = settings_view({}, persona="pochi", page="me")
+    assert rows[0] == [("🎩 Concierge  ⚪", "persona:next")]
 
 
 @pytest.mark.parametrize("persona", ["pochi", "normal"])
@@ -203,10 +204,10 @@ def test_settings_menu_is_plain_for_everyone():
     views = []
     for persona in M.ORDER:
         with M.speaking(persona):
-            views.append(settings_view(values, persona="pochi"))
+            views.append(settings_view(values, persona="pochi", page="dl"))
     assert all(v == views[0] for v in views)
     text, rows = views[0]
-    assert text.startswith("⚙️ Your settings") and "uwu" not in text and "~" not in text
+    assert text.startswith("📥 Downloads") and "uwu" not in text and "~" not in text
     assert rows[0] == [("🎵 TikTok music  ⚪", "pref:tiktok_music")]
     assert prefs.SAVED == "Saved."
     for mod in (pochi, normal):   # the menu's words live in prefs.py now, not per personality
@@ -234,9 +235,11 @@ def test_help_explains_stopping_a_live_early(persona):
     assert "/livestop" in text and "Stop and send" in text
 
 
-def test_livestop_is_in_the_command_menu():
+def test_livestop_works_but_stays_out_of_the_short_menu():
+    """🗂️ The ⏹ Stop and send button does it; /livestop still works and is in /help → 🔗 Links."""
     from pochi.bot import identity
-    assert "livestop" in [c for c, _ in identity.USER_COMMANDS]
+    assert "livestop" not in [c for c, _ in identity.USER_COMMANDS]
+    assert "/livestop" in M.help_view(is_admin=False, page="links")[0]
 
 
 def test_pochi_is_sweet_everywhere_not_bratty():

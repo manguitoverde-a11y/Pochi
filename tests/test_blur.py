@@ -36,9 +36,9 @@ async def test_an_old_on_still_means_always(db):
 
 def test_the_menu_shows_the_three_states():
     for mode, mark in (("off", "⚪"), ("always", "🟢"), ("ask", "🕵️‍♀️")):
-        text, rows = settings_view({}, spoiler=mode)
+        text, rows = settings_view({}, spoiler=mode, page="dl")
         assert (f"🌫️ Spoiler blur  {mark}", "pref:spoiler") in [b for r in rows for b in r]
-    assert "per video" in text.lower()
+    assert "🕵️‍♀️ you choose" in text
 
 
 # ---- the 🕵️‍♀️ button -------------------------------------------------------------------------------

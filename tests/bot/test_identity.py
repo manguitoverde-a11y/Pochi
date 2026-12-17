@@ -19,15 +19,24 @@ def test_boss_menu_is_the_user_menu_plus_boss_commands():
     users = [c for c, _ in USER_COMMANDS]
     boss = [c for c, _ in ADMIN_COMMANDS]
     assert boss[:len(users)] == users
-    assert set(boss) - set(users) == {"users", "adduser", "removeuser", "channel", "cookies", "update", "perf", "report", "backup", "label", "pfp", "seedr", "opensubs"}
-    assert set(users) == {"start", "help", "settings", "info", "status", "audio", "live", "livestop", "trim", "convert"}
+    assert set(boss) - set(users) == {"users", "update", "cookies", "seedr", "opensubs", "backup"}
+    assert set(users) == {"start", "help", "settings", "info", "status", "audio", "live", "trim", "convert", "subs"}
+
+
+def test_every_boss_command_is_in_the_boss_help():
+    """🗂️ Out of the short "/" menu doesn't mean lost: each one is on a 👑 Boss help page."""
+    from pochi.text import messages as M
+    every = M.help_text(is_admin=True)
+    for cmd in ("users", "adduser", "removeuser", "channel", "cookies", "update", "perf", "report", "backup",
+                "label", "pfp", "seedr", "opensubs", "livestop", "subs"):
+        assert f"/{cmd}" in every, cmd
 
 
 def test_every_menu_command_exists():
     for cmd, _ in ADMIN_COMMANDS:
         if cmd == "start":
             assert "CommandStart()" in ROUTES
-        elif cmd in ("trim", "convert", "audio"):
+        elif cmd in ("trim", "convert", "audio", "subs"):
             from pochi.bot.parsing import parse_media_command
             assert parse_media_command(f"/{cmd}")[0] == cmd
         else:

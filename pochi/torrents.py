@@ -101,7 +101,7 @@ def picker_view(entry: dict) -> tuple[str, list]:
 
 class Torrents:
     def __init__(self, seedr, db, api, start_job, clock=time.time, poll_s: float = POLL_S,
-                 cap=lambda: 1_500_000_000, cleaner=None):
+                 cap=lambda: 1_800_000_000, cleaner=None):
         self.seedr, self.db, self.api, self.start_job = seedr, db, api, start_job
         self.clock, self.poll_s, self.cap, self.cleaner = clock, poll_s, cap, cleaner
         self.lang_for = None   # async (user_id) -> "en"/"es"/"pt": their 💬 subtitle language

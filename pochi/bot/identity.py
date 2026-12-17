@@ -13,31 +13,24 @@ DESCRIPTION = ("kyaa~ i'm pochi! 💕\n"
                "works with tiktok, instagram, x, reddit, youtube, facebook and lots more.\n"
                "psst… i'm a private bot, only the boss's besties can use me 🎀")
 
-USER_COMMANDS = [
+USER_COMMANDS = [   # 🗂️ the "/" menu: just the everyday ones (everything else is in /help and still works)
     ("start", "say hi to pochi 💕"),
-    ("help", "everything i can do ✨"),
+    ("help", "what i can do, by topic ✨"),
     ("settings", "ur options 🎀"),
     ("info", "ur stats 📊"),
     ("status", "how long the line is ⏳"),
     ("audio", "just the sound, as mp3 🎧"),
     ("live", "record a live stream (3:30 max) 🔴"),
-    ("livestop", "stop recording and send it ⏹"),
     ("trim", "cut a video ✂️"),
     ("convert", "turn a video into mp4 🎬"),
+    ("subs", "put subtitles on a video 💬"),
 ]
 
-ADMIN_COMMANDS = USER_COMMANDS + [
+ADMIN_COMMANDS = USER_COMMANDS + [   # the rest of the boss's are in /help → 👑 Boss
     ("users", "who can use me 👥"),
-    ("adduser", "let someone in ➕"),
-    ("removeuser", "kick someone out ➖"),
-    ("channel", "the share channel 📢"),
+    ("update", "get the newest me 🔄"),
     ("cookies", "update site logins 🍪"),
     ("seedr", "torrents through Seedr 🏴‍☠️"),
     ("opensubs", "subtitles from OpenSubtitles 💬"),
-    ("update", "get the newest me 🔄"),
-    ("perf", "how each site is doing 📈"),
-    ("report", "my week in numbers 📊"),
     ("backup", "save a copy of my data 🗄️"),
-    ("label", "give a site its own caption 🏷️"),
-    ("pfp", "change my profile picture (video or photo) 🖼️"),
 ]

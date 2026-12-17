@@ -22,7 +22,7 @@ QUESTIONS = {
     "POCHI_ADMIN_ID": ("Your Telegram ID (you'll be the boss)",
                           "In Telegram, message @userinfobot and it replies with your ID (just numbers)."),
 }
-BIG_INTRO = ("\n🚀 Big files (optional): lets Pochi send videos up to 1.5 GB instead of 50 MB.\n"
+BIG_INTRO = ("\n🚀 Big files (optional): lets Pochi send videos up to 1.8 GB instead of 50 MB.\n"
              "  You turn it on later in Telegram (👑 Boss settings → 🚀). It needs two numbers from Telegram:\n"
              "  1. Open my.telegram.org on your phone or computer and log in with your phone number\n"
              "  2. Tap API development tools (any app name works) and copy api_id and api_hash\n"

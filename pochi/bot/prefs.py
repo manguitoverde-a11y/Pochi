@@ -12,14 +12,6 @@ DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False, "miles
 # The settings menu is plain for everyone: personalities are for downloads.
 LABELS = {"tiktok_music": "🎵 TikTok music", "delete_link": "🧹 Delete my link", "spoiler": "🌫️ Spoiler blur",
           "milestones": "🎉 Milestones"}
-TITLE = "⚙️ Your settings"
-HINT = "Tap a switch to turn it on 🟢 or off ⚪."
-GUIDE = ("🎵 Music on TikTok photo posts\n"
-         "🧹 Delete your link or command after delivery\n"
-         "🌫️ Blur photos and videos: ⚪ never, 🟢 always, or 🕵️‍♀️ per video (a button under each one)\n"
-         "🎉 A note at your 10th, 50th, 100th…\n"
-         "💬 Language for subtitles, and 🔥 burned in or 📎 as a file\n"
-         "🎩 Concierge: calm, formal messages instead of Pochi's cute ones")
 PERSONA_BUTTON = "🎩 Concierge  {mark}"
 SAVED = "Saved."
 
@@ -129,33 +121,51 @@ ON, OFF = "🟢", "⚪"
 SPOILER_MARK = {"off": OFF, "always": ON, "ask": "🕵️‍♀️"}
 
 
+BACK = [("‹ Back", "set:home")]
+# 🗂️ /settings is a small menu: pick a topic, see only its switches (what each does pops up when tapped).
+PAGES = {
+    "home": "⚙️ Your settings\nPick a topic.",
+    "dl": "📥 Downloads\n🎵 The song on TikTok photo posts\n🧹 Delete your link once it arrives\n"
+          "🌫️ Blur: ⚪ never · 🟢 always · 🕵️‍♀️ you choose",
+    "subs": "💬 Subtitles\nLanguage: the one I look for\nStyle: 📎 a file (instant) or 🔥 burned in (slow)",
+    "me": "🎀 Pochi\n🎩 Concierge: calm, formal messages\n🎉 Milestones: a party at your 10th, 50th, 100th…",
+}
+PAGE_OF = {"tiktok_music": "dl", "delete_link": "dl", "spoiler": "dl", "milestones": "me"}
+
+
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bool = False,
-                  spoiler: str | None = None, sub_lang: str = SUB_LANG_DEFAULT, sub_style: str = "attach"
-                  ) -> tuple[str, list[list[tuple[str, str]]]]:
-    """One switch per row (name + 🟢 on / ⚪ off; 🌫️ blur has a third state, 🕵️‍♀️ per video), what each one
-    does spelled out above, then the 🎩 Concierge switch. The boss also gets a button to their own page."""
-    def mark(k: str) -> str:
+                  spoiler: str | None = None, sub_lang: str = SUB_LANG_DEFAULT, sub_style: str = "attach",
+                  page: str = "home") -> tuple[str, list[list[tuple[str, str]]]]:
+    """One page of the /settings menu (plain words for everyone; the boss also gets 👑 Boss on the topics)."""
+    def switch(k: str) -> list:
         if k == "spoiler":
-            mode = spoiler or ("always" if values.get(k, DEFAULTS[k]) else "off")
-            return SPOILER_MARK[mode]
-        return ON if values.get(k, DEFAULTS[k]) else OFF
-    rows = [[(f"{LABELS[k]}  {mark(k)}", f"pref:{k}")] for k in DEFAULTS]
-    rows.append([(f"💬 Subtitles  {FLAGS.get(sub_lang, '')} {sub_lang.upper()}", "sublang:next")])
-    rows.append([("💬 Style  " + ("📎 File" if sub_style == "attach" else "🔥 Burned in"), "substyle:next")])
-    rows.append([(PERSONA_BUTTON.format(mark=ON if persona == "normal" else OFF), "persona:next")])
-    if is_boss:
-        rows.append([("👑 Boss settings ›", "boss:open")])
-    return f"{TITLE}\n{HINT}\n\n{GUIDE}", rows
+            mark = SPOILER_MARK[spoiler or ("always" if values.get(k, DEFAULTS[k]) else "off")]
+        else:
+            mark = ON if values.get(k, DEFAULTS[k]) else OFF
+        return [(f"{LABELS[k]}  {mark}", f"pref:{k}")]
+    if page == "dl":
+        rows = [switch("tiktok_music"), switch("delete_link"), switch("spoiler"), BACK]
+    elif page == "subs":
+        rows = [[(f"💬 Language  {FLAGS.get(sub_lang, '')} {sub_lang.upper()}", "sublang:next")],
+                [("💬 Style  " + ("📎 File" if sub_style == "attach" else "🔥 Burned in"), "substyle:next")], BACK]
+    elif page == "me":
+        rows = [[(PERSONA_BUTTON.format(mark=ON if persona == "normal" else OFF), "persona:next")],
+                switch("milestones"), BACK]
+    else:
+        page = "home"
+        rows = [[("📥 Downloads", "set:dl"), ("💬 Subtitles", "set:subs")],
+                [("🎀 Pochi", "set:me")] + ([("👑 Boss", "boss:open")] if is_boss else [])]
+    return PAGES[page], rows
 
 
 AI_MARK = {"on": ON, "downloading": "⏳"}
 
 
 BIG_MARK = {"on": ON, "building": "⏳", "starting": "⏳"}
-BIG_LINE = {"on": "🚀 Big files: on · up to 1.5 GB",
+BIG_LINE = {"on": "🚀 Big files: on · up to 1.8 GB",
             "building": "🚀 Big files: setting up…",
             "starting": "🚀 Big files: switching on…",
-            "off": "🚀 Big files: off · 50 MB limit\nTap 🚀 to send up to 1.5 GB."}
+            "off": "🚀 Big files: off · 50 MB limit\nTap 🚀 to send up to 1.8 GB."}
 
 
 def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
@@ -170,13 +180,13 @@ def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
                   [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")]
                   + ([(f"🔄 Model: {ai_model}", "ai:model")] if ai_model else []),
                   [("🏴‍☠️ Torrents  " + ("👥 Everyone" if torrents_everyone else "👑 Boss only"), "tor:toggle")],
-                  [("‹ Back", "boss:back")]]
+                  BACK]
 
 
 def big_confirm_on() -> tuple[str, list]:
     """🚀 Asked before turning big files on, so a stray tap does nothing."""
     return ("🚀 Turn on big files?\n\n"
-            "• Videos up to 1.5 GB\n"
+            "• Videos up to 1.8 GB\n"
             "• Short ones still squeezed\n"
             "  to 40 MB (WhatsApp-friendly)\n"
             "• First time: setup takes\n"

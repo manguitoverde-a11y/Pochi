@@ -1,5 +1,5 @@
 """TelegramApi implemented with aiogram: Telegram's regular cloud Bot API (50 MB up / 20 MB down), or
-🚀 Pochi's own local server (big files: 1.5 GB both ways; files go to it straight from the disk)."""
+🚀 Pochi's own local server (big files: 1.8 GB both ways; files go to it straight from the disk)."""
 from __future__ import annotations
 
 import logging

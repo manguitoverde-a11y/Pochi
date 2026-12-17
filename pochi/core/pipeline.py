@@ -553,7 +553,7 @@ class Pipeline:
                    files=len(result.items))
         t0 = time.monotonic()
         limit = send_timeout(self.d.settings, sum(i.path.stat().st_size for i in result.items if i.path.exists()))
-        self._extend(job, limit + 30)   # a 1.5 GB upload can take a while (🚀 big files)
+        self._extend(job, limit + 30)   # a 1.8 GB upload can take a while (🚀 big files)
         sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), limit)
         log.info("Uploaded in %.0f s", time.monotonic() - t0)
         return sent

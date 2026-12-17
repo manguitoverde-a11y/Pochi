@@ -66,7 +66,9 @@ pov: your cat hears the fridge open
 | `/settings` | Your switches (see below) | |
 | `/info` | Your stats: downloads, sizes, favorite sites | |
 | `/status` | What's in the queue | |
-| `/help` | Everything above, inside Telegram | |
+| `/help` | A small menu by topic: 🔗 Links · ✂️ Edit videos · 💬 Subtitles · 🏴‍☠️ Torrents · 🎀 Your stuff (and 👑 Boss for you). Tap one, read just that, ‹ Back | |
+
+The "/" menu in Telegram only lists the everyday ones. Everything else (like `/livestop`, or the boss's `/perf`, `/label`, `/pfp`, `/channel`) still works when typed, and is in `/help`.
 
 **Editing tip:** `/trim`, `/convert` and `/audio` work three ways. Put the command in the video's caption, reply to the video with it, or forward the video with the command as your comment.
 
@@ -81,7 +83,7 @@ You also get a copy in your own Pochi chat. Only Pochi's friends can do this; an
 
 ## ⚙️ Your settings
 
-Open `/settings`. Each switch is 🟢 on or ⚪ off, with a one-line note saying what it does. Every tap shows a small pop-up saying what changed and what it means:
+Open `/settings` and pick a topic: **📥 Downloads** (TikTok music, delete my link, spoiler blur), **💬 Subtitles** (language, file or burned in), **🎀 Pochi** (Concierge, milestones), and **👑 Boss** for you. Each page shows only its own switches, 🟢 on or ⚪ off, with ‹ Back. Every tap shows a small pop-up saying what changed and what it means:
 
 | Switch | What it does | Starts |
 |---|---|---|
@@ -114,7 +116,7 @@ Pochi works fine without any of these. The boss can turn them on when wanted:
 
 | Feature | What it adds | Default | How to turn it on | Worth knowing |
 |---|---|---|---|---|
-| 🚀 **Big files** | Sends and receives up to **1.5 GB** instead of 50 MB. Short videos are still squeezed so they play in WhatsApp; long ones go as they are, with a 📱 *WhatsApp?* button that explains how to share them | Off | 👑 Boss settings → 🚀 Big files. Needs two numbers from my.telegram.org (she shows the steps) | First setup takes 30–60 min. Turning it off can mean a 10-minute pause (Telegram's rule). Both switches ask first |
+| 🚀 **Big files** | Sends and receives up to **1.8 GB** instead of 50 MB. Short videos are still squeezed so they play in WhatsApp; long ones go as they are, with a 📱 *WhatsApp?* button that explains how to share them | Off | 👑 Boss settings → 🚀 Big files. Needs two numbers from my.telegram.org (she shows the steps) | First setup takes 30–60 min. Turning it off can mean a 10-minute pause (Telegram's rule). Both switches ask first |
 | 🧠 **AI (experimental)** | A small AI on the Pi (no cloud) writes a fresh batch of lines for Pochi once a day, the first time she's idle (it stops the moment a link arrives), and she mixes them in all day | Off | 👑 Boss settings → 🧠 AI | Uses about 1 GB of RAM and some CPU only while writing the daily batch, then the model sleeps Switching it off frees it at once |
 | 📲 **Use her in any chat** | The `@` + name + link trick above | Off | In @BotFather: `/setinline`, then `/setinlinefeedback` → 100% | One-time setup |
 | 📢 **Share to a channel** | A 📢 Share button under each download that posts it to your Telegram channel (it hides itself after 30 seconds) | Off | Add Pochi to your channel as an admin, then `/channel` | The boss decides if only they can share, or everyone |
