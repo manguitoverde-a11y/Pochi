@@ -89,6 +89,13 @@ class Deps:
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
 
 
+def subs_caption(lang: str | None, burned: bool = False) -> str:
+    """📜 says the video (or file) has subtitles, and which."""
+    from ..opensubs import LANG_NAMES
+    name = LANG_NAMES.get(lang or "", "")
+    return f"📜 {name + ' ' if name else ''}subtitles" + (" burned in" if burned else "")
+
+
 def lane_of(job: Job) -> str:
     if job.kind == "live":
         return "live"
@@ -309,7 +316,7 @@ class Pipeline:
         item = as_file(subs, job.payload.get("video_name") or "subtitles", lang,
                        float(job.payload.get("offset") or 0), outdir=ctx.workdir)
         log.info("Subtitles: sending them as a file")
-        sent = await self._send(job, FetchResult([item], "", "local"), report, ctx)
+        sent = await self._send(job, FetchResult([item], subs_caption(lang), "local"), report, ctx)
         await self._after_delivery(job, sent, "", [f.message_id for f in sent if f.message_id])
 
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
@@ -423,7 +430,8 @@ class Pipeline:
             else:
                 subs = await self.d.api.download_file(job.payload["subs_file_id"], subs)
             item = await burn(ctx, src, subs, float(job.payload.get("offset") or 0))
-            sent = await self._send(job, FetchResult([item], "", "local"), report, ctx)
+            lang = job.payload.get("lang") or language_of(subs)
+            sent = await self._send(job, FetchResult([item], subs_caption(lang, burned=True), "local"), report, ctx)
             await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
             await self._after_delivery(job, sent, "", [f.message_id for f in sent if f.message_id])
             return

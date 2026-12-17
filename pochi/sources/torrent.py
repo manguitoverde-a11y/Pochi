@@ -62,6 +62,8 @@ class Torrent:
         where = {name: path for path, name in got}
         used = set(pairs.values())
         attach = ctx.job is not None and (ctx.job.payload or {}).get("sub_style") == "attach"
+        if pairs and ctx.job is not None:   # 📜 for the caption: which languages came along
+            ctx.job.payload["subs_langs"] = sorted({language_of(s) for s in pairs.values()} - {None})
         items, finds = [], []   # finds: per video, its fingerprint for 💬 Find subtitles (None: already has some)
         for path, name in got:
             if kind_for_path(path) == "video" and name not in pairs:
@@ -141,7 +143,11 @@ class Torrent:
                 got.append((dest, Path(f["name"])))
                 log.info("Torrent: file %d of %d is here", i, len(picked))
             items = await self._with_subtitles(await self._unpacked(got, ctx), ctx)
-            return FetchResult(items, f"🏴‍☠️ <b>{html.escape(line(title or 'torrent'))}</b>", "torrent")
+            caption = f"🏴‍☠️ <b>{html.escape(line(title or 'torrent'))}</b>"
+            langs = (ctx.job.payload or {}).get("subs_langs") if ctx.job is not None else None
+            if langs is not None:   # 📜 this one comes with subtitles (burned in or as a file)
+                caption += " · 📜 " + ("/".join(x.upper() for x in langs) if langs else "subs")
+            return FetchResult(items, caption, "torrent")
         finally:
             with contextlib.suppress(Exception):
                 await self.seedr.delete("folder", folder_id)

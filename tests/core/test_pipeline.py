@@ -1013,3 +1013,4 @@ async def test_attached_subtitles_skip_the_video_and_send_just_the_file(env, mon
     p = Pipeline(deps)
     await p.run(await deps.queue.claim_next(p.ready_for("torrent")))
     assert deps.api.sent == ["John Wick 2014.es.srt"]
+    assert deps.api.captions[-1] == "📜 Spanish subtitles"

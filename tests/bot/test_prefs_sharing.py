@@ -34,7 +34,7 @@ async def test_settings_view():
                     [("🌫️ Spoiler blur  ⚪", "pref:spoiler")],
                     [("🎉 Milestones  🟢", "pref:milestones")],
                     [("💬 Subtitles  🇪🇸 ES", "sublang:next")],
-                    [("💬 Style  🔥 Burned in", "substyle:next")],
+                    [("💬 Style  📎 File", "substyle:next")],      # files by default: much lighter
                     [("🎩 Concierge  ⚪", "persona:next")]]
 
 
@@ -256,3 +256,17 @@ def test_subtitle_style_button_and_popups():
     assert [("💬 Style  📎 File", "substyle:next")] in rows
     assert "📎" in popup("sub_style", "attach") and "🔥" in popup("sub_style", "burn")
     assert all(20 < len(popup("sub_style", s)) <= 200 for s in ("burn", "attach"))
+
+
+@pytest.mark.anyio
+async def test_subtitles_come_as_a_file_unless_you_choose_burned(tmp_path):
+    from pochi.bot.prefs import Prefs
+    from pochi.storage.db import Database
+    db = await Database.open(tmp_path / "p.db")
+    try:
+        p = Prefs(db)
+        assert await p.sub_style(1) == "attach"
+        assert await p.next_sub_style(1) == "burn" and await p.sub_style(1) == "burn"
+        assert await p.next_sub_style(1) == "attach"
+    finally:
+        await db.close()

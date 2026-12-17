@@ -102,7 +102,8 @@ class Prefs:
         return value if value in LANGS else SUB_LANG_DEFAULT
 
     async def sub_style(self, user_id: int) -> str:
-        return "attach" if await self.db.pref_get(user_id, "sub_style") == "attach" else "burn"
+        """📎 a file next to the video unless they chose 🔥 burned in (files are instant and light)."""
+        return "burn" if await self.db.pref_get(user_id, "sub_style") == "burn" else "attach"
 
     async def next_sub_style(self, user_id: int) -> str:
         new = "burn" if await self.sub_style(user_id) == "attach" else "attach"
@@ -129,7 +130,7 @@ SPOILER_MARK = {"off": OFF, "always": ON, "ask": "🕵️‍♀️"}
 
 
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bool = False,
-                  spoiler: str | None = None, sub_lang: str = SUB_LANG_DEFAULT, sub_style: str = "burn"
+                  spoiler: str | None = None, sub_lang: str = SUB_LANG_DEFAULT, sub_style: str = "attach"
                   ) -> tuple[str, list[list[tuple[str, str]]]]:
     """One switch per row (name + 🟢 on / ⚪ off; 🌫️ blur has a third state, 🕵️‍♀️ per video), what each one
     does spelled out above, then the 🎩 Concierge switch. The boss also gets a button to their own page."""

@@ -195,3 +195,14 @@ async def test_attached_style_sends_the_subtitle_file_next_to_its_video(ctx, mon
     ctx.job.payload = {"url": folder_url(86), "files": [11, 22], "sub_style": "attach"}
     res = await Torrent(seedr).fetch(folder_url(86), ctx.workdir, ctx)
     assert [(i.kind, i.path.name) for i in res.items] == [("video", "part01.mkv"), ("document", "S01E01.es.srt")]
+
+
+async def test_the_caption_says_which_subtitles_came_along(ctx, monkeypatch):
+    seedr = FakeSeedr([{"name": "Show/S01E01.mkv", "size": 400, "folder_file_id": 11},
+                       {"name": "Show/S01E01.es.srt", "size": 50, "folder_file_id": 22}])
+    ctx.job.payload = {"url": folder_url(87), "files": [11, 22], "sub_style": "attach"}
+    res = await Torrent(seedr).fetch(folder_url(87), ctx.workdir, ctx)
+    assert res.caption.endswith(" · 📜 ES")
+    seedr2 = FakeSeedr([{"name": "Show/S01E01.mkv", "size": 400, "folder_file_id": 11}])
+    ctx.job.payload = {"url": folder_url(88), "files": [11]}
+    assert "📜" not in (await Torrent(seedr2).fetch(folder_url(88), ctx.workdir / "b", ctx)).caption
