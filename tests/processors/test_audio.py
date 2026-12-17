@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -138,3 +139,34 @@ async def test_fast_trim_also_fixes_one_sided_audio(ctx):
     out = await trim(ctx, src, TrimSpec(1, 3, False), duration=5.0)
     left, right = levels(out.path)
     assert left > -40 and abs(left - right) < 1
+
+
+def test_torrents_keep_hevc_and_h264_instead_of_rebuilding_every_frame():
+    """🏴‍☠️ Only repackaging (seconds): HEVC and H.264 in any bit depth. Old codecs still get re-made."""
+    for codec, pix in (("hevc", "yuv420p10le"), ("hevc", "yuv420p"), ("h264", "yuv420p10le"), ("h264", "yuv420p")):
+        assert video_plan(info(vcodec=codec, pix_fmt=pix), keep=True) == "copy", (codec, pix)
+    for codec in ("mpeg4", "msmpeg4v3", "mpeg2video", "vc1", "wmv3", "vp9", "av1"):
+        assert video_plan(info(vcodec=codec), keep=True) == "reencode", codec
+    assert video_plan(info(vcodec="hevc", pix_fmt="yuv420p10le")) == "reencode"   # other downloads: as before
+
+
+@pytest.mark.anyio
+async def test_kept_hevc_is_tagged_so_iphones_play_it(tmp_path):
+    from helpers import make_ctx
+    from pochi.core.models import MediaItem
+    from pochi.processors import telegram_ready as R
+
+    class Runner:
+        async def run(self, argv, **kw):
+            self.argv = argv
+            Path(argv[-1]).write_bytes(b"x")
+            from pochi.engines.runner import RunResult
+            return RunResult(0, "", "")
+    ctx = make_ctx(tmp_path, None, Runner())
+    ctx.keep_codecs = True
+    src = tmp_path / "ep.mkv"
+    src.write_bytes(b"v")
+    await R.remux_for_telegram(ctx, src, tmp_path / "out.mp4", info(vcodec="hevc", pix_fmt="yuv420p10le", acodec="aac"))
+    argv = ctx.runner.argv
+    assert argv[argv.index("-c:v") + 1] == "copy" and argv[argv.index("-tag:v") + 1] == "hvc1"
+    assert "+faststart" in argv

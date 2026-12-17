@@ -22,8 +22,14 @@ AAC = ["-c:a", "aac", "-b:a", "128k", "-ac", "2"]
 PLAYABLE_PIX_FMTS = (None, "yuv420p", "yuvj420p")
 
 
-def video_plan(info: ProbeInfo) -> Literal["copy", "reencode"]:
-    """H.264 in 8-bit 4:2:0 plays everywhere (Telegram, WhatsApp); everything else is re-encoded."""
+KEEP_CODECS = ("h264", "hevc")   # 🏴‍☠️ torrents: only repackaged (seconds), never rebuilt frame by frame
+
+
+def video_plan(info: ProbeInfo, keep: bool = False) -> Literal["copy", "reencode"]:
+    """H.264 in 8-bit 4:2:0 plays everywhere (Telegram, WhatsApp); everything else is re-encoded.
+    keep (torrents): H.264 and HEVC in any bit depth are kept as they are; only old codecs get re-made."""
+    if keep and info.vcodec in KEEP_CODECS:
+        return "copy"
     return "copy" if info.vcodec == "h264" and info.pix_fmt in PLAYABLE_PIX_FMTS else "reencode"
 
 
@@ -52,11 +58,13 @@ async def run_ffmpeg(ctx: JobContext, args: list[str], out: Path, timeout: float
 
 async def remux_for_telegram(ctx: JobContext, src: Path, out: Path, info: ProbeInfo) -> Path:
     """The v1 'ultimate remux': MP4 + faststart, H.264 video, AAC stereo ≤128 kbps audio."""
-    vp = video_plan(info)
+    vp = video_plan(info, keep=getattr(ctx, "keep_codecs", False))
     ap = await plan_audio(ctx, src, info)
     vdesc = f"video {info.vcodec} {info.pix_fmt or ''}".rstrip() + (" -> copy" if vp == "copy" else " -> H.264")
     log.info("Remux check %s: %s, %s", src.name, vdesc, ap.describe(info))
     vargs = ["-c:v", "copy"] if vp == "copy" else X264
+    if vp == "copy" and info.vcodec == "hevc":
+        vargs = vargs + ["-tag:v", "hvc1"]   # how iPhones and Macs recognise HEVC in an MP4
     args = ["-i", str(src), "-map", "0:v:0", "-map", "0:a:0?", *vargs, *ap.args(), "-movflags", "+faststart"]
     timeout = ctx.settings.timeout_remux_s if vp == "copy" else reencode_timeout(ctx, info.duration)
     return await run_ffmpeg(ctx, args, out, timeout, "remux" if vp == "copy" else "reencode",
