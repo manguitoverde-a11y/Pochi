@@ -61,6 +61,7 @@ pov: your cat hears the fridge open
 | `/trim` | Cut a video you send or reply to (fast) | `/trim 0:10-0:45` |
 | `/trim exact` | Frame-perfect cut (slower) | `/trim exact 0:10-0:45` |
 | `/convert` | Turn a video into a normal MP4 that plays everywhere | `/convert` |
+| `/subs` | Burn subtitles into a video so they show everywhere (Telegram's player ignores subtitle tracks). Send the `.srt` file as a reply to the video with `/subs` as its caption. Slow: about as long as the video | `/subs`, `/subs +2` (later), `/subs -1` (earlier) |
 | `/settings` | Your switches (see below) | |
 | `/info` | Your stats: downloads, sizes, favorite sites | |
 | `/status` | What's in the queue | |
