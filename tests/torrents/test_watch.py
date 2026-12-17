@@ -468,3 +468,95 @@ async def test_no_subtitles_in_your_language_ticks_none(setup):
     t.lang_for = portuguese
     await finished(t, seedr, files=LANG_SEASON)
     assert not any(label.startswith("☑️") and label.endswith("KB") for label in labels(api))
+
+
+# --- 📋 picking files BEFORE Seedr downloads (file list from the caches, then so= in the magnet) ----------
+
+PRE = [{"index": 0, "path": "S01E01.mkv", "size": 700_000_000},
+       {"index": 1, "path": "S01E02.mkv", "size": 700_000_000},
+       {"index": 2, "path": "S01E03.mkv", "size": 700_000_000},
+       {"index": 3, "path": "Subs/S01E02.es.srt", "size": 50_000}]
+
+
+def with_list(t, files):
+    async def lister(magnet):
+        return files
+    t.list_files = lister
+
+
+async def test_the_list_comes_first_and_only_the_chosen_files_go_to_seedr(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, PRE)
+
+    async def spanish(user_id):
+        return "es"
+    t.lang_for = spanish
+    await t.add(MAGNET, 1, 1, 10)
+    assert seedr.added == [] and t.pending[0]["state"] == "choosing"
+    text = api.edits[-1][1]
+    assert "before" in text.lower() and "3 videos" not in text
+    shown = labels(api)
+    assert shown[0].startswith("☑️ S01E01.mkv") and any(label.startswith("📥 Get selected (4") for label in shown)
+    await t.tap(data_of(api, "☑️ S01E01.mkv"), 1, False)                  # untick episode 1
+    await t.tap(data_of(api, "☑️ S01E03.mkv"), 1, False)                  # untick episode 3
+    await t.tap(data_of(api, "📥"), 1, False)
+    assert seedr.added == [MAGNET + "&so=1,3"]                              # episode 2 + its subtitles
+
+
+async def test_after_seedr_the_chosen_files_go_out_without_asking_again(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, PRE)
+    await t.add(MAGNET, 1, 1, 10)
+    await t.tap(data_of(api, "☑️ S01E01.mkv"), 1, False)
+    await t.tap(data_of(api, "☑️ S01E03.mkv"), 1, False)
+    await t.tap(data_of(api, "📥"), 1, False)
+    seedr.files[77] = [{"name": "S01E02.mkv", "size": 700_000_000, "folder_file_id": 51}]
+    seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
+    await t.check_once()
+    assert jobs == [("Bunny", 77, 501, [51])]
+
+
+async def test_if_seedr_ignores_the_choice_only_the_chosen_ones_are_sent(setup, caplog):
+    import logging
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, PRE)
+    await t.add(MAGNET, 1, 1, 10)
+    await t.tap(data_of(api, "☑️ S01E01.mkv"), 1, False)
+    await t.tap(data_of(api, "☑️ S01E03.mkv"), 1, False)
+    await t.tap(data_of(api, "📥"), 1, False)
+    seedr.files[77] = [{"name": f"S01E0{i}.mkv", "size": 700_000_000, "folder_file_id": 50 + i} for i in (1, 2, 3)]
+    seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
+    with caplog.at_level(logging.INFO, logger="pochi.torrents"):
+        await t.check_once()
+    assert jobs == [("Bunny", 77, 501, [52])]
+    assert "Seedr ignored the file choice" in caplog.text
+
+
+async def test_too_much_for_seedr_is_said_before_downloading(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, PRE)
+    await t.add(MAGNET, 1, 1, 10)
+    note = await t.tap(data_of(api, "📥"), 1, False)                       # 2.1 GB ticked, Seedr has 2 GB
+    assert "too big" in note.lower() and seedr.added == []
+
+
+async def test_no_answer_in_30_minutes_gets_whats_ticked(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, PRE[:2])
+    await t.add(MAGNET, 1, 1, 10)
+    clock.advance(31 * 60)
+    await t.check_once()
+    assert seedr.added == [MAGNET + "&so=0-1"]
+
+
+async def test_one_file_or_no_list_goes_straight_to_seedr(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, PRE[:1])
+    await t.add(MAGNET, 1, 1, 10)
+    assert seedr.added == [MAGNET]
+    t2 = Torrents(seedr, t.db, api, t.start_job, clock=clock)
+    with_list(t2, None)
+    seedr.root = {"torrents": [], "folders": [], "files": []}
+    t.pending.clear()
+    await t2.add(M2, 1, 1, 11)
+    assert seedr.added[-1] == M2

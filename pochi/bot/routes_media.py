@@ -4,8 +4,8 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from aiogram import Router
-from aiogram.types import Message
+from aiogram import F, Router
+from aiogram.types import CallbackQuery, Message
 
 from ..text import messages as M
 from ..core.models import Job, new_job_id
@@ -150,3 +150,12 @@ async def queue_edit(message: Message, app: AppState, cmd: str, args: str, vid: 
     await app.queue.enqueue(job)
     keep()   # the status message and the video stay until the job is done
     await app.db.user_seen(job.user_id, time.time(), request=True)
+
+
+@router.callback_query(F.data.startswith("au:"))
+async def just_the_audio(cb: CallbackQuery, app: AppState) -> None:
+    """🎧 Just the audio under a YouTube video: the MP3 of that same video."""
+    if app.audio is None:
+        await cb.answer()
+        return
+    await cb.answer(await app.audio.tap(cb.data, cb.from_user.id))

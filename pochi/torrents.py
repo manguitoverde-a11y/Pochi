@@ -17,6 +17,7 @@ from .processors.archives import is_archive
 from .opensubs import LANG_NAMES
 from .processors.subtitles import is_subtitle, language_of, match
 from .seedr import NotConnected, magnet_hash, magnet_name, pick_files, refusal
+from .torrentinfo import select
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +69,11 @@ def options_for(files: list[dict], cap: int) -> tuple[list[dict], list[int]]:
 
 def picker_view(entry: dict) -> tuple[str, list]:
     key, opts, ticked = entry["key"], entry["options"], set(entry["ticked"])
-    text = f"🏴‍☠️ {entry['name']}\nReady at Seedr ✅ What should I send?\nTap files to tick them."
+    if entry.get("pre"):
+        text = (f"🏴‍☠️ {entry['name']}\nWhat should I get? You're choosing before downloading, so only the "
+                "ticked files use Seedr space.\nTap files to tick them.")
+    else:
+        text = f"🏴‍☠️ {entry['name']}\nReady at Seedr ✅ What should I send?\nTap files to tick them."
     if any(is_archive(Path(o["name"])) for o in opts):
         text += "\n📦 Zips (and rar/7z) get unpacked: I send the videos inside."
     if entry.get("auto_subs"):
@@ -85,7 +90,12 @@ def picker_view(entry: dict) -> tuple[str, list]:
         rows.append([(f"{mark} {short_name(o['name'])} · {size_text(o['size'])}", f"tp:t:{key}:{i}")])
     if any(o["ok"] and kind_for_path(Path(o["name"])) == "video" for o in opts):
         rows.append([("🎬 Just the videos", f"tp:v:{key}")])
-    rows.append([(f"📥 Send selected ({len(ticked)})", f"tp:s:{key}"), ("🗑 Cancel", f"tp:x:{key}")])
+    if entry.get("pre"):
+        total = sum(o["size"] for o in opts if o["id"] in ticked)
+        send = f"📥 Get selected ({len(ticked)} · {size_text(total)})"
+    else:
+        send = f"📥 Send selected ({len(ticked)})"
+    rows.append([(send, f"tp:s:{key}"), ("🗑 Cancel", f"tp:x:{key}")])
     return text, rows
 
 
@@ -95,6 +105,7 @@ class Torrents:
         self.seedr, self.db, self.api, self.start_job = seedr, db, api, start_job
         self.clock, self.poll_s, self.cap, self.cleaner = clock, poll_s, cap, cleaner
         self.lang_for = None   # async (user_id) -> "en"/"es"/"pt": their 💬 subtitle language
+        self.list_files = None  # async (magnet) -> file list from the caches (torrentinfo.file_list), or None
         self.pending: list[dict] = []
         self._wake = asyncio.Event()
         self._last_sent = float("-inf")   # when the last torrent's files started coming down from Seedr
@@ -152,12 +163,14 @@ class Torrents:
             return
         entry["folder"] = folder_id
         log.info("Torrent: done at Seedr")
-        opts, ticked = options_for(files, self.cap())
-        auto = await self._subs_for(entry, files, ticked)
-        if auto:
-            ticked += auto
-            rank = {fid: i for i, fid in enumerate(ticked)}
-            opts.sort(key=lambda o: (0, rank[o["id"]]) if o["id"] in rank else (1, 0))
+        if entry.get("select"):   # 📋 chosen before downloading: those go out, no second question
+            chosen = self._chosen(entry["select"], files)
+            if chosen:
+                if len(files) > len(chosen):
+                    log.info("Torrent: Seedr ignored the file choice (downloaded everything), sending only the chosen")
+                await self._send(entry, chosen)
+                return
+        opts, ticked, auto = await self._options(entry, files)
         if not any(o["ok"] for o in opts):
             log.info("Torrent: nothing in it fits on Telegram, deleted from Seedr")
             with contextlib.suppress(Exception):
@@ -172,6 +185,52 @@ class Torrents:
                      key=secrets.token_hex(3), auto_subs=len(auto))
         log.info("Torrent: %d files in it, asking the boss what to send", len(opts))
         await self._show_picker(entry)
+
+    async def _options(self, entry: dict, files: list[dict]):
+        opts, ticked = options_for(files, self.cap())
+        auto = await self._subs_for(entry, files, ticked)
+        if auto:
+            ticked += auto
+            rank = {fid: i for i, fid in enumerate(ticked)}
+            opts.sort(key=lambda o: (0, rank[o["id"]]) if o["id"] in rank else (1, 0))
+        return opts, ticked, auto
+
+    @staticmethod
+    def _chosen(paths: list[str], files: list[dict]) -> list[int]:
+        by_path = {f["name"]: int(f["folder_file_id"]) for f in files}
+        by_base = {Path(f["name"]).name: int(f["folder_file_id"]) for f in files}
+        out = []
+        for p in paths:
+            fid = by_path.get(p) or by_base.get(Path(p).name)
+            if fid is not None and fid not in out:
+                out.append(fid)
+        return out
+
+    async def _pre_pick(self, entry: dict, listed: list[dict]) -> None:
+        """📋 The file list came from the caches: choose now, so Seedr only gets what's wanted."""
+        files = [{"folder_file_id": f["index"], "name": f["path"], "size": f["size"]} for f in listed]
+        opts, ticked, auto = await self._options(entry, files)
+        limit = None
+        with contextlib.suppress(Exception):
+            limit = (await self.seedr.space())[1] or None
+        entry.update(state="choosing", pre=True, options=opts, ticked=ticked, ready_at=self.clock(),
+                     key=secrets.token_hex(3), auto_subs=len(auto), limit=limit)
+        log.info("Torrent: %d files in it, asking what to get before downloading", len(opts))
+        await self._show_picker(entry)
+
+    async def _choose(self, entry: dict, ids: list[int]) -> None:
+        """Chosen: into the line, with a magnet that asks for only those files."""
+        by_id = {o["id"]: o for o in entry["options"]}
+        entry.update(state="waiting", select=[by_id[i]["name"] for i in ids if i in by_id],
+                     magnet=select(entry["magnet"], ids))
+        for k in ("options", "ticked", "key", "pre"):
+            entry.pop(k, None)
+        log.info("Torrent: %d file(s) chosen before downloading", len(ids))
+        await self._say(entry, "Got it! Sending it to Seedr…")
+        await self._save()
+        await self._start_next()
+        await self._show_line()
+        self._wake.set()
 
     async def _subs_for(self, entry: dict, files: list[dict], ticked: list[int]) -> list[int]:
         """💬 Subtitles in the person's language, each paired with its ticked video (ticked for them)."""
@@ -194,7 +253,8 @@ class Torrents:
         parts = (data or "").split(":")
         if len(parts) < 3 or parts[0] != "tp":
             return "That button is old."
-        entry = next((e for e in self.pending if e.get("state") == "picking" and e.get("key") == parts[2]), None)
+        entry = next((e for e in self.pending if e.get("state") in ("picking", "choosing")
+                      and e.get("key") == parts[2]), None)
         if entry is None:
             return "That torrent isn't waiting anymore."
         if not is_boss and entry["user"] != user_id:
@@ -214,16 +274,29 @@ class Torrents:
             await self._save()
             await self._show_picker(entry)
             return note
-        if action == "v":
-            ids = [o["id"] for o in opts if o["ok"] and kind_for_path(Path(o["name"])) == "video"]
-            await self._send(entry, sorted(ids, key=lambda i: next(o["name"] for o in opts if o["id"] == i)))
-            return "Sending the videos"
-        if action == "s":
-            if not entry["ticked"]:
+        if action in ("v", "s"):
+            if action == "v":
+                order = sorted((o["id"] for o in opts if o["ok"] and kind_for_path(Path(o["name"])) == "video"),
+                               key=lambda i: next(o["name"] for o in opts if o["id"] == i))
+            else:
+                order = [o["id"] for o in opts if o["id"] in set(entry["ticked"])]
+            if not order:
                 return "Tick at least one file first."
-            order = [o["id"] for o in opts if o["id"] in set(entry["ticked"])]
+            if entry.get("pre"):
+                total = sum(o["size"] for o in opts if o["id"] in set(order))
+                if entry.get("limit") and total > entry["limit"]:
+                    return (f"That's {size_text(total)}, too big for your Seedr ({size_text(entry['limit'])}). "
+                            "Untick some.")
+                await self._choose(entry, order)
+                return "Getting them!"
             await self._send(entry, order)
-            return "Sending!"
+            return "Sending the videos" if action == "v" else "Sending!"
+        if action == "x" and entry.get("pre"):
+            log.info("Torrent: cancelled before downloading")
+            self.pending.remove(entry)
+            await self._save()
+            await self._end(entry, "Cancelled.")
+            return "Cancelled"
         if action == "x":
             with contextlib.suppress(Exception):
                 await self.seedr.delete("folder", entry["folder"])
@@ -270,10 +343,23 @@ class Torrents:
         idx = (self.pending.index(after) + 1) if after else (self.pending.index(waiting[0]) if waiting else
                                                              len(self.pending))
         self.pending.insert(idx, entry)
+        if self.list_files is not None:   # 📋 what's inside, before Seedr downloads anything
+            entry["status"] = await self.api.send_text(chat_id, f"🏴‍☠️ {entry['name']}\nLooking inside the torrent…",
+                                                       reply_to=message_id)
+            listed = None
+            with contextlib.suppress(Exception):
+                listed = await self.list_files(magnet)
+            if listed and len(listed) > 1:
+                await self._pre_pick(entry, listed)
+                await self._save()
+                return
         busy = self._busy()
         pos = self._waiting().index(entry) + (1 if busy else 0)
         text = "Sending it to Seedr…" if pos == 0 else f"#{pos} in the torrent line (I'll update this)"
-        entry["status"] = await self.api.send_text(chat_id, f"🏴‍☠️ {entry['name']}\n{text}", reply_to=message_id)
+        if entry.get("status"):
+            await self._say(entry, text)
+        else:
+            entry["status"] = await self.api.send_text(chat_id, f"🏴‍☠️ {entry['name']}\n{text}", reply_to=message_id)
         log.info("Torrent: in line (%d waiting)", len(self._waiting()))
         await self._save()
         await self._start_next()
@@ -375,6 +461,16 @@ class Torrents:
                     with contextlib.suppress(Exception):
                         await self.seedr.delete("folder", entry["folder"])
                     self.pending.remove(entry)
+                continue
+            if entry.get("state") == "choosing":
+                if now - entry["ready_at"] > PICK_S:
+                    log.info("Torrent: no answer in 30 minutes, getting the ticked files")
+                    order = [o["id"] for o in entry["options"] if o["id"] in set(entry["ticked"])]
+                    if order:
+                        await self._choose(entry, order)
+                    else:
+                        self.pending.remove(entry)
+                        await self._end(entry, "Nothing was ticked, so I let it go.")
                 continue
             if entry.get("state") == "picking":
                 if now - entry["ready_at"] > PICK_S:

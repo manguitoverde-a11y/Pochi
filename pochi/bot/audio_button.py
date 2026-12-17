@@ -1,0 +1,54 @@
+"""🎧 "Just the audio" under YouTube videos: one tap and the MP3 of that same video arrives (an /audio
+job on the file already in the chat, so the link isn't needed or kept)."""
+from __future__ import annotations
+
+import contextlib
+import json
+import secrets
+import time
+
+from ..core.models import Job, new_job_id
+from .status import queued_text
+
+KV = "audio_buttons"
+KEEP = 300
+SITES = ("youtube",)
+
+
+class AudioButton:
+    def __init__(self, db, api, queue, clock=time.time):
+        self.db, self.api, self.queue, self.clock = db, api, queue, clock
+
+    async def _all(self) -> dict:
+        with contextlib.suppress(Exception):
+            data = json.loads(await self.db.kv_get(KV) or "{}")
+            return data if isinstance(data, dict) else {}
+        return {}
+
+    async def offer(self, job, files) -> list:
+        videos = [f for f in files if f.kind == "video"]
+        if job.site not in SITES or len(files) != 1 or len(videos) != 1 or not videos[0].message_id:
+            return []
+        data = await self._all()
+        tok = secrets.token_hex(4)
+        data[tok] = {"file_id": videos[0].file_id, "chat": job.chat_id, "user": job.user_id,
+                     "message": videos[0].message_id, "at": self.clock()}
+        if len(data) > KEEP:
+            for old in sorted(data, key=lambda k: data[k].get("at", 0))[:len(data) - KEEP]:
+                data.pop(old)
+        await self.db.kv_set(KV, json.dumps(data))
+        return [[("🎧 Just the audio", f"au:{tok}")]]
+
+    async def tap(self, data: str, user_id: int) -> str:
+        entry = (await self._all()).get((data or "").partition(":")[2])
+        if entry is None:
+            return "That button is too old, sorry."
+        if entry["user"] != user_id:
+            return "That video is not yours."
+        job = Job(id=new_job_id(), user_id=user_id, chat_id=entry["chat"], message_id=entry["message"],
+                  kind="audio", payload={"file_id": entry["file_id"], "keep_message": True}, site="local")
+        queued, running = await self.queue.counts()
+        job.status_message_id = await self.api.send_text(entry["chat"], queued_text(queued + running + 1, None),
+                                                         reply_to=entry["message"])
+        await self.queue.enqueue(job)
+        return "🎧 Getting the audio…"

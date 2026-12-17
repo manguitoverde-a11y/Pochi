@@ -84,6 +84,7 @@ class Deps:
     sharing: Any = None   # bot.sharing.Sharing (Share to channel button); None = off
     blur: Any = None      # bot.blur.BlurOffers (🕵️‍♀️ per-video blur button); None = off
     findsubs: Any = None  # findsubs.FindSubs (💬 Find subtitles under torrent videos); None = off
+    audio: Any = None     # bot.audio_button.AudioButton (🎧 Just the audio under YouTube videos); None = off
 
 
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
@@ -280,7 +281,8 @@ class Pipeline:
         single = len(message_ids) == 1
         blur_rows = self.d.blur.rows(blur_tok) if blur_tok and single else []
         subs_rows = (await self._safe(self.d.findsubs.offer(job, files)) or []) if self.d.findsubs else []
-        wa = (wa or []) + subs_rows   # 💬 Find subtitles stays, like 📱 WhatsApp?
+        audio_rows = (await self._safe(self.d.audio.offer(job, files)) or []) if self.d.audio else []
+        wa = (wa or []) + audio_rows + subs_rows   # 🎧 / 💬 stay, like 📱 WhatsApp?
         extra = wa + blur_rows
         added = False
         if self.d.sharing is not None:

@@ -23,7 +23,9 @@ from .bot.prefs import Prefs
 from .bot.sharing import Sharing
 from .ai.ollama import Ollama
 from .core.models import Job, new_job_id
+from .bot.audio_button import AudioButton
 from .findsubs import FindSubs
+from .torrentinfo import file_list
 from .opensubs import OpenSubs
 from .seedr import Seedr
 from .sources.torrent import folder_url
@@ -273,6 +275,8 @@ async def amain() -> None:
         await queue.enqueue(job)
     app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes, cleaner=cleaner)
     app.torrents.lang_for = deps.prefs.sub_lang   # 💬 subtitles in their language come ticked
+    app.torrents.list_files = file_list          # 📋 pick files before Seedr downloads anything
+    deps.audio = app.audio = AudioButton(db, api, queue)   # 🎧 Just the audio under YouTube videos
 
     async def burn_found(*, chat_id, user_id, video_message_id, file_id, subs_text, status_message_id,
                          video_name="", lang=None):

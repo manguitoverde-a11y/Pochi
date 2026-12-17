@@ -1,0 +1,66 @@
+"""🎧 YouTube videos come with a "Just the audio" button: one tap, the MP3 of that video."""
+import pytest
+
+from pochi.bot.audio_button import AudioButton
+from pochi.delivery.telegram import SentFile
+from pochi.storage.db import Database
+
+pytestmark = pytest.mark.anyio
+
+
+class Job:
+    def __init__(self, site, user=7):
+        self.id, self.user_id, self.chat_id, self.message_id, self.site, self.payload = "J", user, user, 3, site, {}
+
+
+class Api:
+    def __init__(self):
+        self.sent = []
+
+    async def send_text(self, chat_id, text, reply_to=None, buttons=None):
+        self.sent.append((chat_id, text, reply_to))
+        return 800 + len(self.sent)
+
+
+class Queue:
+    def __init__(self):
+        self.jobs = []
+
+    async def enqueue(self, job):
+        self.jobs.append(job)
+
+    async def counts(self):
+        return 0, 0
+
+
+@pytest.fixture
+async def setup(tmp_path):
+    db = await Database.open(tmp_path / "a.db")
+    api, queue = Api(), Queue()
+    yield AudioButton(db, api, queue), api, queue
+    await db.close()
+
+
+async def test_only_youtube_videos_get_it(setup):
+    b, api, queue = setup
+    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)])
+    assert rows == [[("🎧 Just the audio", rows[0][0][1])]] and rows[0][0][1].startswith("au:")
+    assert await b.offer(Job("tiktok"), [SentFile("video", "F", 40)]) == []
+    assert await b.offer(Job("youtube"), [SentFile("video", "F", 40), SentFile("video", "G", 41)]) == []
+
+
+async def test_tapping_makes_the_mp3_of_that_video(setup):
+    b, api, queue = setup
+    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)])
+    note = await b.tap(rows[0][0][1], user_id=7)
+    assert "audio" in note.lower()
+    job = queue.jobs[0]
+    assert (job.kind, job.payload["file_id"], job.payload["keep_message"], job.message_id) == ("audio", "FILE1", True, 40)
+    assert job.status_message_id == 801 and api.sent[0][2] == 40           # the status replies to the video
+
+
+async def test_old_or_other_peoples_buttons(setup):
+    b, api, queue = setup
+    assert "old" in (await b.tap("au:nope", user_id=7)).lower()
+    rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)])
+    assert "yours" in (await b.tap(rows[0][0][1], user_id=8)).lower() and queue.jobs == []
