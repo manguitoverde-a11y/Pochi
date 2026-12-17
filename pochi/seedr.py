@@ -125,6 +125,7 @@ def download_file(url: str, dest: Path, counter: list, timeout: float = 60) -> N
 class Seedr:
     def __init__(self, token_path: Path, http=http_json, fetch=download_file):
         self.path, self.http, self.fetch = Path(token_path), http, fetch
+        self._last_shape = None
 
     # ---- the account --------------------------------------------------------------------------------
     def connected(self) -> bool:
@@ -171,8 +172,11 @@ class Seedr:
         if error in FATAL:
             raise SeedrError(refusal(answer))
         if error not in ("authorization_pending", "slow_down"):   # a new kind of answer: keep waiting
-            log.info("Seedr: unexpected answer while connecting (fields: %s), still waiting",
-                     ", ".join(sorted(str(k) for k in answer))[:200] or "none")
+            shape = ", ".join(f"{k} (empty)" if answer[k] in (None, "", 0, [], {}) else str(k)
+                              for k in sorted(answer, key=str))[:200] or "none"
+            if shape != self._last_shape:   # once per kind of answer, not every few seconds
+                self._last_shape = shape
+                log.info("Seedr: unexpected answer while connecting (fields: %s), still waiting", shape)
         return False
 
     # ---- calls --------------------------------------------------------------------------------------

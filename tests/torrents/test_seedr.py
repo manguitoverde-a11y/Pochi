@@ -137,3 +137,17 @@ async def test_a_refused_code_stops_waiting(tmp_path):
     for err in ("access_denied", "expired_token", "invalid_grant"):
         with pytest.raises(S.SeedrError):
             await S.Seedr(tmp_path / "seedr.json", http=Http({"error": err})).finish_connect("DEV")
+
+
+async def test_an_empty_token_is_still_waiting_said_once_with_empty_fields_marked(tmp_path, caplog):
+    pending = {"access_token": None, "expires_in": 600, "token_type": "Bearer"}
+    http = Http(dict(pending), dict(pending), {"access_token": "REAL", "expires_in": 600, "token_type": "Bearer"})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    with caplog.at_level(logging.INFO, logger="pochi.seedr"):
+        assert await s.finish_connect("DEV") is False
+        assert await s.finish_connect("DEV") is False
+        assert await s.finish_connect("DEV") is True
+    said = [m for m in caplog.messages if "unexpected" in m]
+    assert said == ["Seedr: unexpected answer while connecting (fields: access_token (empty), expires_in, "
+                    "token_type), still waiting"]                               # once, not every 5 seconds
+    assert s.token() == "REAL"
