@@ -134,8 +134,8 @@ async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) ->
     clean.write_text(shift(read_subs(subs), offset, subs.suffix), encoding="utf-8")
     info = await probe(ctx.runner, video, timeout=ctx.settings.timeout_probe_s)
     duration = info.duration or 0
-    if ctx.more_time is not None:
-        ctx.more_time(300 + duration * 3)   # a movie on a Pi takes a while
+    if ctx.more_time is not None:   # a movie on a Pi takes a while (and if its length is unknown: 3 hours)
+        ctx.more_time(max(1800, 900 + duration * 5) if duration else 3 * 3600)
     out = work / f"{video.stem}.burned.mp4"   # one per video: a season burns several in one folder
     log.info("Subtitles: burning them in (%d min of video, this takes a while)", round(duration / 60))
     state = {"step": 0}
@@ -157,7 +157,8 @@ async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) ->
            "-i", str(video), "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf,
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
            "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart", str(out)]
-    res = await ctx.runner.run(cmd, timeout=600 + duration * 4, stage="subtitles", cwd=work, on_output=on_line)
+    res = await ctx.runner.run(cmd, timeout=max(1800, 900 + duration * 5) if duration else 3 * 3600,
+                               stage="subtitles", cwd=work, on_output=on_line)
     if res.returncode != 0 or not out.exists():
         log.warning("Subtitles: ffmpeg failed: %s", (res.stderr or "")[-300:])
         raise UserFacingError("💬 I couldn't put those subtitles on the video. Is the subtitle file okay?",

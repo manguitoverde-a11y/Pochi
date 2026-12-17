@@ -132,7 +132,9 @@ class Pipeline:
         cancelled = requeued = False
         try:
             try:
-                async with asyncio.timeout(self.d.settings.timeout_job_s) as deadline:
+                limit = (self.d.settings.timeout_slow_job_s if lane_of(job) == "torrent"
+                         else self.d.settings.timeout_job_s)   # 🏴‍☠️💬 the slow line gets hours, not minutes
+                async with asyncio.timeout(limit) as deadline:
                     facts["deadline"] = deadline   # slow work (squishing, /live) pushes it back
                     try:
                         await self._attempt(job, stage, force_overflow=False)
