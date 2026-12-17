@@ -95,11 +95,10 @@ class FindSubs:
         log.info("Subtitles: found %s ones%s, %s left today", name, " (exact match)" if best["exact"] else "",
                  left if left is not None else "?")
         await self.queue_burn(chat_id=chat, user_id=user_id, video_message_id=video, file_id=entry["file_id"],
-                              subs_text=text, status_message_id=status)
+                              subs_text=text, status_message_id=status, video_name=entry["name"], lang=lang)
         exact = " (made for this exact video)" if best["exact"] else ""
         today = f" · {left} left today" if left is not None else ""
-        await self.api.edit_text(chat, status, f"💬 Found {name} subtitles{exact}{today}! "
-                                               "Burning them in, this takes a while…")
+        await self.api.edit_text(chat, status, f"💬 Found {name} subtitles{exact}{today}! Getting them ready…")
         return f"Found {name} subtitles!"
 
     async def _end(self, chat: int, status: int, text: str) -> None:

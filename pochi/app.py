@@ -267,15 +267,19 @@ async def amain() -> None:
 
     async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🏴‍☠️ done at Seedr: its own line
         job = Job(id=new_job_id(), user_id=entry["user"], chat_id=entry["chat"], message_id=entry["message"],
-                  kind="link", payload={"url": folder_url(folder_id), "files": files}, site="torrent")
+                  kind="link", payload={"url": folder_url(folder_id), "files": files,
+                                        "sub_style": await deps.prefs.sub_style(entry["user"])}, site="torrent")
         job.status_message_id = entry["status"]
         await queue.enqueue(job)
     app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes, cleaner=cleaner)
+    app.torrents.lang_for = deps.prefs.sub_lang   # 💬 subtitles in their language come ticked
 
-    async def burn_found(*, chat_id, user_id, video_message_id, file_id, subs_text, status_message_id):
+    async def burn_found(*, chat_id, user_id, video_message_id, file_id, subs_text, status_message_id,
+                         video_name="", lang=None):
         job = Job(id=new_job_id(), user_id=user_id, chat_id=chat_id, message_id=video_message_id, kind="subs",
                   site="local", payload={"file_id": file_id, "subs_text": subs_text, "subs_ext": ".srt",
-                                         "offset": 0, "keep_message": True})
+                                         "offset": 0, "keep_message": True, "video_name": video_name, "lang": lang,
+                                         "sub_style": await deps.prefs.sub_style(user_id)})
         job.status_message_id = status_message_id
         await queue.enqueue(job)
     app.opensubs = opensubs

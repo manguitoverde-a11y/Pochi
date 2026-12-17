@@ -22,6 +22,31 @@ def is_subtitle(path: Path) -> bool:
     return path.suffix.lower() in EXTS
 
 
+_LANG_WORDS = {
+    "en": {"en", "eng", "english", "ingles"},
+    "es": {"es", "spa", "spanish", "espanol", "español", "esp", "lat", "latino", "latin", "castellano"},
+    "pt": {"pt", "por", "portuguese", "portugues", "português", "ptbr", "brazilian", "brazil", "br"},
+}
+
+
+def language_of(path: Path) -> str | None:
+    """'Show.S01E01.es.srt' -> 'es'; 'Portuguese (Brazil).srt' -> 'pt'; no clue -> None."""
+    words = set(re.split(r"[^\w]+", path.stem.lower().replace("pt-br", "ptbr")))
+    for lang, names in _LANG_WORDS.items():
+        if words & names:
+            return lang
+    return None
+
+
+def as_file(subs: Path, video_name: str, lang: str | None, offset: float = 0.0,
+            outdir: Path | None = None) -> MediaItem:
+    """📎 The subtitle as a file to go next to the video: named like it, UTF-8, moved if asked."""
+    name = re.sub(r'[\\/:*?"<>|]', "_", video_name).strip()[:80] or "subtitles"
+    out = (outdir or subs.parent) / f"{name}{'.' + lang if lang else ''}{subs.suffix.lower()}"
+    out.write_text(shift(read_subs(subs), offset, subs.suffix), encoding="utf-8")
+    return MediaItem(out, "document")
+
+
 def parse_offset(text: str | None) -> float:
     """'+2.5' / '-1' / '3s' / '-0,5' -> seconds to move the subtitles (later is +)."""
     t = (text or "").strip().lower().replace(",", ".")

@@ -34,6 +34,7 @@ async def test_settings_view():
                     [("🌫️ Spoiler blur  ⚪", "pref:spoiler")],
                     [("🎉 Milestones  🟢", "pref:milestones")],
                     [("💬 Subtitles  🇪🇸 ES", "sublang:next")],
+                    [("💬 Style  🔥 Burned in", "substyle:next")],
                     [("🎩 Concierge  ⚪", "persona:next")]]
 
 
@@ -247,3 +248,11 @@ def test_subtitle_language_button_and_popups():
     for lang in ("en", "es", "pt"):
         text = popup("sub_lang", lang)
         assert 20 < len(text) <= 200 and "Find subtitles" in text
+
+
+def test_subtitle_style_button_and_popups():
+    from pochi.bot.prefs import popup, settings_view
+    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_style="attach")
+    assert [("💬 Style  📎 File", "substyle:next")] in rows
+    assert "📎" in popup("sub_style", "attach") and "🔥" in popup("sub_style", "burn")
+    assert all(20 < len(popup("sub_style", s)) <= 200 for s in ("burn", "attach"))

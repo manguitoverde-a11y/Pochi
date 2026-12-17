@@ -20,7 +20,7 @@ from ..text.captions import host_of
 from ..processors.convert import convert
 from ..processors.probe import probe
 from ..processors.details import add_details
-from ..processors.subtitles import burn
+from ..processors.subtitles import as_file, burn, is_subtitle, language_of
 from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
 from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, UserFacingError,
@@ -298,6 +298,20 @@ class Pipeline:
             if job.payload.get("source_message_id"):   # /trim as a reply to a video they uploaded themselves
                 await self._safe(self.d.api.delete(job.chat_id, job.payload["source_message_id"]))
 
+    async def _subs_file(self, job: Job, ctx: JobContext, report) -> None:
+        await report("processing")
+        subs = ctx.workdir / ("subs_in" + job.payload.get("subs_ext", ".srt"))
+        if job.payload.get("subs_text"):
+            subs.write_text(job.payload["subs_text"], encoding="utf-8")
+        else:
+            subs = await self.d.api.download_file(job.payload["subs_file_id"], subs)
+        lang = job.payload.get("lang") or language_of(subs)
+        item = as_file(subs, job.payload.get("video_name") or "subtitles", lang,
+                       float(job.payload.get("offset") or 0), outdir=ctx.workdir)
+        log.info("Subtitles: sending them as a file")
+        sent = await self._send(job, FetchResult([item], "", "local"), report, ctx)
+        await self._after_delivery(job, sent, "", [f.message_id for f in sent if f.message_id])
+
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
         url = job.payload["url"]
         await report("checking")
@@ -395,6 +409,9 @@ class Pipeline:
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
 
     async def _media(self, job: Job, ctx: JobContext, report) -> None:
+        if job.kind == "subs" and job.payload.get("sub_style") == "attach":
+            await self._subs_file(job, ctx, report)   # 📎 just the file: no video to download or re-make
+            return
         await report("downloading")
         src = await self.d.api.download_file(job.payload["file_id"], ctx.workdir / "input")
         log.info("Downloaded input video from Telegram (%s)", _mb([src]))
@@ -511,6 +528,8 @@ class Pipeline:
         log.info("Uploading %s (%s) to Telegram...", _plural(len(result.items), "file"),
                  _mb(i.path for i in result.items))
         for item, new in zip(result.items, pochi_names(job.id, [i.path for i in result.items])):
+            if is_subtitle(item.path):   # 📎 a subtitle keeps its name ("Movie.es.srt"): players match by it
+                continue
             if item.path != new:          # POCHI<JOBID>: nothing in the file name points back to the post
                 item.path = item.path.rename(new)
         if ctx is not None:   # 🎬 length, shape and a preview go with every video (never 0:00 / black)

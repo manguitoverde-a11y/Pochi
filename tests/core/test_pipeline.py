@@ -997,3 +997,19 @@ async def test_found_subtitles_come_in_the_job_itself(env, monkeypatch):
     claimed = await deps.queue.claim_next(p.ready_for("torrent"))
     await p.run(claimed)
     assert "Hola" in seen["text"]
+
+
+async def test_attached_subtitles_skip_the_video_and_send_just_the_file(env, monkeypatch):
+    """📎 As a file: instant, nothing to re-make, the video isn't even downloaded."""
+    deps, src, tmp = env
+
+    async def no_download(file_id, dest):
+        raise AssertionError("the video isn't needed")
+    deps.api.download_file = no_download
+    job = Job(id="SUB003", user_id=5, chat_id=5, message_id=1, kind="subs", site="local",
+              payload={"file_id": "V", "subs_text": "1\n00:00:01,000 --> 00:00:02,000\nHola\n", "subs_ext": ".srt",
+                       "sub_style": "attach", "video_name": "John Wick 2014", "lang": "es"})
+    await deps.queue.enqueue(job)
+    p = Pipeline(deps)
+    await p.run(await deps.queue.claim_next(p.ready_for("torrent")))
+    assert deps.api.sent == ["John Wick 2014.es.srt"]

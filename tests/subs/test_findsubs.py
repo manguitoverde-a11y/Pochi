@@ -81,7 +81,8 @@ async def test_tapping_finds_them_in_your_language_and_burns_them(setup):
     note = await f.tap(rows[0][0][1], user_id=7, lang="es")
     assert subs.searched == [("abc", "John Wick 2014", "es")]
     assert queued == [{"chat_id": 7, "user_id": 7, "video_message_id": 40, "file_id": "FILE1",
-                       "subs_text": subs.text, "status_message_id": 901}]
+                       "subs_text": subs.text, "status_message_id": 901, "video_name": "John Wick 2014",
+                       "lang": "es"}]
     assert "Spanish" in api.edits[-1][1] and "4 left today" in api.edits[-1][1]
     assert "Spanish" in note
 

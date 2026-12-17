@@ -119,3 +119,22 @@ async def test_big_videos_come_out_at_720p(ctx):
     h = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height",
                         "-of", "csv=p=0", str(item.path)], capture_output=True, text=True).stdout.strip()
     assert h == "720"
+
+
+def test_the_language_is_read_from_the_file_name():
+    cases = {"Show.S01E01.en.srt": "en", "Show.S01E01.eng.srt": "en", "English.srt": "en",
+             "movie.es.srt": "es", "Movie.Spanish.srt": "es", "movie.spa.srt": "es", "Latino.srt": "es",
+             "pelicula.español.srt": "es", "movie.pt-BR.srt": "pt", "movie.por.srt": "pt",
+             "Portuguese (Brazil).srt": "pt", "movie.srt": None, "Show.S01E01.srt": None,
+             "French.srt": None}
+    for name, lang in cases.items():
+        assert S.language_of(Path(name)) == lang, name
+
+
+def test_a_subtitle_as_a_file_next_to_the_video(tmp_path):
+    src = tmp_path / "in.srt"
+    src.write_bytes(SRT.encode("cp1252"))
+    item = S.as_file(src, "John Wick 2014", "es", offset=1.0, outdir=tmp_path)
+    assert item.kind == "document" and item.path.name == "John Wick 2014.es.srt"
+    text = item.path.read_text(encoding="utf-8")
+    assert "¿qué tal?" in text and "00:00:02,000 --> 00:00:04,500" in text   # moved 1 s later, UTF-8 now

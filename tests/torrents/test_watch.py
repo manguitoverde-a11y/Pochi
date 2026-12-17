@@ -434,3 +434,37 @@ async def test_cancel_and_not_connected_clean_up_too(setup):
     seedr.linked = False
     await t.add(MAGNET, chat_id=1, user_id=1, message_id=20)
     assert (1, (502, 20)) in t.cleaner.later_calls
+
+
+# --- 💬 subtitles in your language are ticked for you, each with its episode -------------------------
+
+LANG_SEASON = [{"name": "Show/S01E01.mkv", "size": 400_000_000, "folder_file_id": 11},
+               {"name": "Show/S01E02.mkv", "size": 400_000_000, "folder_file_id": 12},
+               {"name": "Show/Subs/S01E01.en.srt", "size": 50_000, "folder_file_id": 21},
+               {"name": "Show/Subs/S01E01.es.srt", "size": 50_000, "folder_file_id": 22},
+               {"name": "Show/Subs/S01E02.es.srt", "size": 50_000, "folder_file_id": 23}]
+
+
+async def test_subtitles_in_your_language_come_ticked(setup):
+    t, seedr, api, clock, jobs, _ = setup
+
+    async def spanish(user_id):
+        return "es"
+    t.lang_for = spanish
+    await finished(t, seedr, files=LANG_SEASON)
+    shown = labels(api)
+    assert "☑️ S01E01.es.srt · 50 KB" in shown and "☑️ S01E02.es.srt · 50 KB" in shown
+    assert "☐ S01E01.en.srt · 50 KB" in shown
+    assert "Spanish subtitles" in api.edits[-1][1]
+    await t.tap(data_of(api, "📥"), 1, False)
+    assert jobs[-1][3] == [11, 22, 12, 23] or sorted(jobs[-1][3]) == [11, 12, 22, 23]
+
+
+async def test_no_subtitles_in_your_language_ticks_none(setup):
+    t, seedr, api, clock, jobs, _ = setup
+
+    async def portuguese(user_id):
+        return "pt"
+    t.lang_for = portuguese
+    await finished(t, seedr, files=LANG_SEASON)
+    assert not any(label.startswith("☑️") and label.endswith("KB") for label in labels(api))

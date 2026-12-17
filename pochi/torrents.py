@@ -14,7 +14,8 @@ from pathlib import Path
 
 from .core.models import kind_for_path
 from .processors.archives import is_archive
-from .processors.subtitles import is_subtitle
+from .opensubs import LANG_NAMES
+from .processors.subtitles import is_subtitle, language_of, match
 from .seedr import NotConnected, magnet_hash, magnet_name, pick_files, refusal
 
 log = logging.getLogger(__name__)
@@ -70,9 +71,12 @@ def picker_view(entry: dict) -> tuple[str, list]:
     text = f"🏴‍☠️ {entry['name']}\nReady at Seedr ✅ What should I send?\nTap files to tick them."
     if any(is_archive(Path(o["name"])) for o in opts):
         text += "\n📦 Zips (and rar/7z) get unpacked: I send the videos inside."
+    if entry.get("auto_subs"):
+        name = LANG_NAMES.get(entry.get("lang"), "your")
+        text += f"\n💬 I ticked {name} subtitles for {entry['auto_subs']} video(s)."
     if any(is_subtitle(Path(o["name"])) for o in opts):
-        text += ("\n💬 Tick a subtitle file to burn it into its video (it shows everywhere, "
-                 "but takes a while: roughly as long as the video).")
+        text += ("\n💬 Ticked subtitles go with their video: burned in, or as a file "
+                 "(/settings → 💬 Style).")
     if len(opts) > SHOWN:
         text += f"\n(showing {SHOWN} of {len(opts)} files)"
     rows = []
@@ -90,6 +94,7 @@ class Torrents:
                  cap=lambda: 1_500_000_000, cleaner=None):
         self.seedr, self.db, self.api, self.start_job = seedr, db, api, start_job
         self.clock, self.poll_s, self.cap, self.cleaner = clock, poll_s, cap, cleaner
+        self.lang_for = None   # async (user_id) -> "en"/"es"/"pt": their 💬 subtitle language
         self.pending: list[dict] = []
         self._wake = asyncio.Event()
         self._last_sent = float("-inf")   # when the last torrent's files started coming down from Seedr
@@ -148,6 +153,11 @@ class Torrents:
         entry["folder"] = folder_id
         log.info("Torrent: done at Seedr")
         opts, ticked = options_for(files, self.cap())
+        auto = await self._subs_for(entry, files, ticked)
+        if auto:
+            ticked += auto
+            rank = {fid: i for i, fid in enumerate(ticked)}
+            opts.sort(key=lambda o: (0, rank[o["id"]]) if o["id"] in rank else (1, 0))
         if not any(o["ok"] for o in opts):
             log.info("Torrent: nothing in it fits on Telegram, deleted from Seedr")
             with contextlib.suppress(Exception):
@@ -159,9 +169,25 @@ class Torrents:
             await self._send(entry, [opts[0]["id"]])
             return
         entry.update(state="picking", options=opts, ticked=ticked, ready_at=self.clock(),
-                     key=secrets.token_hex(3))
+                     key=secrets.token_hex(3), auto_subs=len(auto))
         log.info("Torrent: %d files in it, asking the boss what to send", len(opts))
         await self._show_picker(entry)
+
+    async def _subs_for(self, entry: dict, files: list[dict], ticked: list[int]) -> list[int]:
+        """💬 Subtitles in the person's language, each paired with its ticked video (ticked for them)."""
+        if self.lang_for is None:
+            return []
+        with contextlib.suppress(Exception):
+            entry["lang"] = await self.lang_for(entry["user"])
+        lang = entry.get("lang")
+        by_id = {int(f["folder_file_id"]): f for f in files}
+        videos = [Path(by_id[i]["name"]) for i in ticked if i in by_id and kind_for_path(Path(by_id[i]["name"])) == "video"]
+        subs = sorted((Path(f["name"]) for f in files
+                       if is_subtitle(Path(f["name"])) and language_of(Path(f["name"])) == lang
+                       and 0 < int(f.get("size") or 0) <= self.cap()), key=lambda p: str(p).lower())
+        pairs = match(videos, subs) if lang else {}
+        ids = {str(Path(f["name"])): int(f["folder_file_id"]) for f in files}
+        return [ids[str(pairs[v])] for v in videos if v in pairs]
 
     async def tap(self, data: str, user_id: int, is_boss: bool) -> str:
         """A picker button. Returns the little note Telegram shows at the top."""

@@ -22,7 +22,7 @@ async def _view(app: AppState, uid: int, persona: str | None = None):
     """The /settings menu for this person; the boss also gets the Instagram daily limit."""
     return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
                          is_boss=is_admin(uid, app.settings), spoiler=await app.prefs.spoiler_mode(uid),
-                         sub_lang=await app.prefs.sub_lang(uid))
+                         sub_lang=await app.prefs.sub_lang(uid), sub_style=await app.prefs.sub_style(uid))
 
 
 async def _boss_view(app: AppState):
@@ -59,6 +59,15 @@ async def next_sub_lang(cb: CallbackQuery, app: AppState) -> None:
     _, rows = await _view(app, cb.from_user.id)
     await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
     await cb.answer(popup("sub_lang", lang), show_alert=True)
+
+
+@router.callback_query(F.data == "substyle:next")
+async def next_sub_style(cb: CallbackQuery, app: AppState) -> None:
+    """💬 Subtitles 🔥 burned into the picture, or 📎 as a file next to the video."""
+    style = await app.prefs.next_sub_style(cb.from_user.id)
+    _, rows = await _view(app, cb.from_user.id)
+    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
+    await cb.answer(popup("sub_style", style), show_alert=True)
 
 
 @router.callback_query(F.data == "tor:toggle")

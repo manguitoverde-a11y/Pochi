@@ -182,3 +182,16 @@ async def test_videos_remember_their_fingerprint_for_find_subtitles(ctx):
     from pochi.opensubs import movie_hash
     info = ctx.job.payload["find_subs"]
     assert info == [{"hash": movie_hash(ctx.workdir / "part01.mkv"), "name": "John Wick 2014 720p"}]
+
+
+async def test_attached_style_sends_the_subtitle_file_next_to_its_video(ctx, monkeypatch):
+    import pochi.sources.torrent as T
+
+    async def no_burn(*a, **k):
+        raise AssertionError("this person wants the file, not burned in")
+    monkeypatch.setattr(T, "burn", no_burn)
+    seedr = FakeSeedr([{"name": "Show/S01E01.mkv", "size": 400, "folder_file_id": 11},
+                       {"name": "Show/S01E01.es.srt", "size": 50, "folder_file_id": 22}])
+    ctx.job.payload = {"url": folder_url(86), "files": [11, 22], "sub_style": "attach"}
+    res = await Torrent(seedr).fetch(folder_url(86), ctx.workdir, ctx)
+    assert [(i.kind, i.path.name) for i in res.items] == [("video", "part01.mkv"), ("document", "S01E01.es.srt")]

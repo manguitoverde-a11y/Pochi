@@ -13,7 +13,7 @@ from ..core.errors import NotFound, TooLarge, human_size
 from ..core.models import FetchResult, MediaItem, kind_for_path
 from ..opensubs import movie_hash
 from ..processors.archives import is_archive, unpack
-from ..processors.subtitles import burn, is_subtitle, match
+from ..processors.subtitles import as_file, burn, is_subtitle, language_of, match
 from ..seedr import pick_files
 from ..text.captions import line
 from .base import host_in, path_parts
@@ -61,6 +61,7 @@ class Torrent:
         pairs = match(videos, subs)
         where = {name: path for path, name in got}
         used = set(pairs.values())
+        attach = ctx.job is not None and (ctx.job.payload or {}).get("sub_style") == "attach"
         items, finds = [], []   # finds: per video, its fingerprint for 💬 Find subtitles (None: already has some)
         for path, name in got:
             if kind_for_path(path) == "video" and name not in pairs:
@@ -68,6 +69,12 @@ class Torrent:
                 finds.append({"hash": fp, "name": pretty(Path(name.name).stem)})
             elif kind_for_path(path) == "video":
                 finds.append(None)
+            if name in pairs and attach:   # 📎 the subtitle file goes right after its video
+                items.append(MediaItem(path, "video"))
+                sub = pairs[name]
+                items.append(as_file(where[sub], Path(sub.name).stem.rsplit(".", 1)[0] if language_of(sub)
+                                     else Path(name.name).stem, language_of(sub), outdir=path.parent))
+                continue
             if name in pairs:
                 log.info("Torrent: burning subtitles into file %d", [n for _, n in got].index(name) + 1)
                 if ctx.report is not None:

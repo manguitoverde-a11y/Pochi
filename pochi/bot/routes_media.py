@@ -114,8 +114,10 @@ async def _subs(message: Message, app: AppState, args: str, reply: Message | Non
         tidy()
         await message.reply(f"💬 {e}")
         return
+    style = await app.prefs.sub_style(message.from_user.id) if app.prefs is not None else "burn"
     await queue_edit(message, app, "subs", args, vid, extra={
-        "subs_file_id": doc.file_id, "subs_ext": Path(doc.file_name).suffix.lower(), "offset": offset})
+        "subs_file_id": doc.file_id, "subs_ext": Path(doc.file_name).suffix.lower(), "offset": offset,
+        "sub_style": style, "video_name": Path(doc.file_name).stem})
 
 
 async def queue_edit(message: Message, app: AppState, cmd: str, args: str, vid: tuple[str, int | None],
