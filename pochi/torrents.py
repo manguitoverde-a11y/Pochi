@@ -21,6 +21,8 @@ POLL_S = 20
 STALL_S = 3 * 3600      # no progress for 3 hours: give up and free the space
 MISSING_POLLS = 3       # not on Seedr at all for this many checks: it was dropped
 KV = "torrents"
+EVERYONE_KV = "torrents_everyone"
+PER_FRIEND = 1          # torrents a friend can have waiting at once (the free Seedr does one at a time)
 PICK_S = 30 * 60        # no answer to "what should I send?": the ticked files (the videos) go out
 SHOWN = 20              # files listed in the picker at most
 
@@ -132,7 +134,7 @@ class Torrents:
         log.info("Torrent: %d files in it, asking the boss what to send", len(opts))
         await self._show_picker(entry)
 
-    async def tap(self, data: str) -> str:
+    async def tap(self, data: str, user_id: int, is_boss: bool) -> str:
         """A picker button. Returns the little note Telegram shows at the top."""
         parts = (data or "").split(":")
         if len(parts) < 3 or parts[0] != "tp":
@@ -140,6 +142,8 @@ class Torrents:
         entry = next((e for e in self.pending if e.get("state") == "picking" and e.get("key") == parts[2]), None)
         if entry is None:
             return "That torrent isn't waiting anymore."
+        if not is_boss and entry["user"] != user_id:
+            return "That torrent is not yours."
         action, opts = parts[1], entry["options"]
         if action == "t" and len(parts) == 4 and parts[3].isdigit() and int(parts[3]) < len(opts):
             o = opts[int(parts[3])]
@@ -175,7 +179,21 @@ class Torrents:
             return "Cancelled"
         return "That button is old."
 
-    async def add(self, magnet: str, chat_id: int, user_id: int, message_id: int) -> None:
+    async def everyone(self) -> bool:
+        return await self.db.kv_get(EVERYONE_KV) == "1"
+
+    async def set_everyone(self, value: bool) -> None:
+        await self.db.kv_set(EVERYONE_KV, "1" if value else "0")
+        log.info("Torrents: %s", "everyone can use them" if value else "boss only")
+
+    async def allowed(self, user_id: int, is_boss: bool) -> bool:
+        return is_boss or await self.everyone()
+
+    async def add(self, magnet: str, chat_id: int, user_id: int, message_id: int, is_boss: bool = False) -> None:
+        if not is_boss and sum(e["user"] == user_id for e in self.pending) >= PER_FRIEND:
+            await self.api.send_text(chat_id, "🧲 Only one torrent at a time, please, yours is still going. "
+                                              "Send this one when it's done.", reply_to=message_id)
+            return
         if not self.seedr.connected():
             await self.api.send_text(chat_id, NOT_CONNECTED, reply_to=message_id)
             return

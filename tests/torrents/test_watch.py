@@ -204,32 +204,32 @@ async def test_several_files_ask_what_to_send_with_videos_ticked(setup):
 async def test_ticking_and_sending_the_chosen_files(setup):
     t, seedr, api, clock, jobs, _ = setup
     await finished(t, seedr)
-    assert "subs" in await t.tap(data_of(api, "☐ subs"))                     # tick the subtitles
-    await t.tap(data_of(api, "☑️ S01E02"))                                    # untick episode 2
+    assert "subs" in await t.tap(data_of(api, "☐ subs"), 1, False)                     # tick the subtitles
+    await t.tap(data_of(api, "☑️ S01E02"), 1, False)                                    # untick episode 2
     assert "📥 Send selected (2)" in labels(api)
-    await t.tap(data_of(api, "📥"))
+    await t.tap(data_of(api, "📥"), 1, False)
     assert jobs == [("Bunny", 77, 501, [11, 13])] and t.pending == []
 
 
 async def test_too_big_files_cant_be_ticked(setup):
     t, seedr, api, clock, jobs, _ = setup
     await finished(t, seedr)
-    note = await t.tap(data_of(api, "🚫"))
+    note = await t.tap(data_of(api, "🚫"), 1, False)
     assert "too big" in note.lower() and "📥 Send selected (2)" in labels(api)
 
 
 async def test_just_the_videos(setup):
     t, seedr, api, clock, jobs, _ = setup
     await finished(t, seedr)
-    await t.tap(data_of(api, "☑️ S01E01"))
-    await t.tap(data_of(api, "🎬"))
+    await t.tap(data_of(api, "☑️ S01E01"), 1, False)
+    await t.tap(data_of(api, "🎬"), 1, False)
     assert jobs == [("Bunny", 77, 501, [11, 12])]
 
 
 async def test_cancel_deletes_it_from_seedr(setup):
     t, seedr, api, clock, jobs, _ = setup
     await finished(t, seedr)
-    await t.tap(data_of(api, "🗑"))
+    await t.tap(data_of(api, "🗑"), 1, False)
     assert seedr.deleted == [("folder", 77)] and jobs == [] and t.pending == []
     assert "deleted" in api.edits[-1][1].lower() and api.buttons[-1] is None
 
@@ -248,15 +248,15 @@ async def test_no_answer_in_30_minutes_sends_the_videos(setup):
 async def test_nothing_ticked_means_nothing_to_send(setup):
     t, seedr, api, clock, jobs, _ = setup
     await finished(t, seedr)
-    await t.tap(data_of(api, "☑️ S01E01"))
-    await t.tap(data_of(api, "☑️ S01E02"))
-    note = await t.tap(data_of(api, "📥"))
+    await t.tap(data_of(api, "☑️ S01E01"), 1, False)
+    await t.tap(data_of(api, "☑️ S01E02"), 1, False)
+    note = await t.tap(data_of(api, "📥"), 1, False)
     assert "tick" in note.lower() and jobs == []
 
 
 async def test_old_buttons_do_nothing(setup):
     t, *_ = setup
-    assert await t.tap("tp:s:nope") is not None and await t.tap("garbage") is not None
+    assert await t.tap("tp:s:nope", 1, True) is not None and await t.tap("garbage", 1, True) is not None
 
 
 async def test_a_torrent_with_nothing_sendable_is_cleaned_up(setup):
@@ -271,7 +271,7 @@ async def test_the_choice_survives_a_restart(setup):
     await finished(t, seedr)
     again = Torrents(seedr, db, api, t.start_job, clock=clock)
     await again.load()
-    await again.tap(data_of(api, "📥"))
+    await again.tap(data_of(api, "📥"), 1, False)
     assert jobs == [("Bunny", 77, 501, [11, 12])]
 
 
@@ -287,3 +287,37 @@ async def test_seedrs_own_finished_and_error_states(setup):
     seedr.root["torrents"] = [{"id": 9, "name": "Bunny", "state": "error", "error_detail": "no peers"}]
     await t.check_once()
     assert t.pending == [] and seedr.deleted == [("torrent", 9)] and "no peers" in api.edits[-1][1]
+
+
+
+# --- 👥 torrents for everyone (the boss's switch) ---------------------------------------------------
+
+async def test_the_switch_starts_on_boss_only_and_remembers(setup):
+    t, seedr, api, clock, jobs, db = setup
+    assert await t.everyone() is False
+    assert await t.allowed(7, is_boss=True) and not await t.allowed(7, is_boss=False)
+    await t.set_everyone(True)
+    assert await Torrents(seedr, db, api, t.start_job, clock=clock).everyone() is True
+    assert await t.allowed(7, is_boss=False)
+
+
+async def test_a_friend_has_one_torrent_at_a_time(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.set_everyone(True)
+    await t.add(MAGNET, chat_id=7, user_id=7, message_id=10)
+    await t.add(MAGNET, chat_id=7, user_id=7, message_id=11)
+    assert len(seedr.added) == 1 and "one torrent at a time" in api.sent[-1]
+    await t.add(MAGNET, chat_id=1, user_id=1, message_id=12, is_boss=True)   # the boss isn't limited
+    assert len(seedr.added) == 2
+
+
+async def test_only_the_owner_or_the_boss_can_pick_files(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.add(MAGNET, chat_id=7, user_id=7, message_id=10)
+    seedr.files[77] = SEASON
+    seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
+    await t.check_once()
+    send = data_of(api, "📥")
+    assert "not yours" in (await t.tap(send, 8, False)).lower() and jobs == []
+    await t.tap(send, 7, False)
+    assert jobs

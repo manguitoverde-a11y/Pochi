@@ -456,7 +456,7 @@ async def seedr_off(cb: CallbackQuery, app: AppState) -> None:
 @router.callback_query(F.data.startswith("tp:"))
 async def torrent_pick(cb: CallbackQuery, app: AppState) -> None:
     """📋 What to send from a finished torrent: tick files, send, just the videos, or cancel."""
-    if not is_admin(cb.from_user.id, app.settings) or app.torrents is None:
+    if app.torrents is None:
         await cb.answer()
         return
-    await cb.answer(await app.torrents.tap(cb.data))
+    await cb.answer(await app.torrents.tap(cb.data, cb.from_user.id, is_admin(cb.from_user.id, app.settings)))

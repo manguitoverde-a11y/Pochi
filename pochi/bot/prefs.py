@@ -39,6 +39,9 @@ POPUPS = {
     ("ai", False): "⚪ AI: off\nBack to her saved lines. Its memory is freed right away.",
     ("everyone", True): "📢 Sharing: everyone\nEach friend sees a Share button under their own downloads.",
     ("everyone", False): "📢 Sharing: only you\nOnly you see the Share button.",
+    ("torrents", True): "🧲 Torrents: Everyone\nAnyone can send a magnet link (one torrent each at a time). "
+                        "They all go through your Seedr space.",
+    ("torrents", False): "🧲 Torrents: Boss only\nOnly you can send magnet links.",
 }
 
 
@@ -123,7 +126,8 @@ BIG_LINE = {"on": "🚀 Big files: on · up to 1.5 GB",
 
 
 def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
-              ai_model: str = "", big: str = "off") -> tuple[str, list[list[tuple[str, str]]]]:
+              ai_model: str = "", big: str = "off", torrents_everyone: bool = False
+              ) -> tuple[str, list[list[tuple[str, str]]]]:
     """The boss's page (plain words, no persona)."""
     text = (f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕.\n\n"
             + BIG_LINE.get(big, BIG_LINE["off"])
@@ -132,6 +136,7 @@ def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
                   [(f"🚀 Big files  {BIG_MARK.get(big, OFF)}", "big:ask")],
                   [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")]
                   + ([(f"🔄 Model: {ai_model}", "ai:model")] if ai_model else []),
+                  [("🧲 Torrents  " + ("👥 Everyone" if torrents_everyone else "👑 Boss only"), "tor:toggle")],
                   [("‹ Back", "boss:back")]]
 
 

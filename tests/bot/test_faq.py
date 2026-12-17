@@ -33,6 +33,7 @@ SAMPLES = {
     "privacy": ["do you save my links?", "guardas mis datos?"],
     "vanish": ["why do messages disappear?", "por que se borran los mensajes"],
     "about": ["what can you do?", "quien eres?"],
+    "torrents": ["can you download torrents?", "como mando un magnet"],
 }
 
 

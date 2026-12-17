@@ -76,13 +76,14 @@ async def links(message: Message, app: AppState) -> None:
     entities = (message.entities if message.text is not None else message.caption_entities) or []
     magnets = find_magnets(text)
     if magnets:   # 🧲 torrents go to Seedr (boss only), never through the home connection
-        if not is_admin(message.from_user.id, app.settings) or app.torrents is None:
+        boss = is_admin(message.from_user.id, app.settings)
+        if app.torrents is None or not await app.torrents.allowed(message.from_user.id, boss):
             tidy()
             await message.reply(M.NO_LINK)
             return
         keep()
         for magnet in magnets:
-            await app.torrents.add(magnet, message.chat.id, message.from_user.id, message.message_id)
+            await app.torrents.add(magnet, message.chat.id, message.from_user.id, message.message_id, is_boss=boss)
         return
     urls = extract_urls(text, [e.url for e in entities if e.type == "text_link" and e.url])
     if not urls:   # a stray command or chat: nudge, then both are tidied away

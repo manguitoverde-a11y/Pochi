@@ -29,7 +29,8 @@ async def _boss_view(app: AppState):
                      ai=app.ai.state if app.ai else "off",
                      big=app.big.state if app.big else "off",
                      ai_summary=await app.ai.dashboard() if app.ai else "",
-                     ai_model=app.ai.engine.model if app.ai else "")
+                     ai_model=app.ai.engine.model if app.ai else "",
+                     torrents_everyone=await app.torrents.everyone() if app.torrents else False)
 
 
 @router.message(Command("settings"))
@@ -48,6 +49,19 @@ async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
     text, rows = await _boss_view(app)
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer(f"Instagram: {n} downloads a day")
+
+
+@router.callback_query(F.data == "tor:toggle")
+async def torrents_toggle(cb: CallbackQuery, app: AppState) -> None:
+    """🧲 Torrents for the boss only, or for everyone (boss only)."""
+    if not is_admin(cb.from_user.id, app.settings) or app.torrents is None:
+        await cb.answer()
+        return
+    now = not await app.torrents.everyone()
+    await app.torrents.set_everyone(now)
+    text, rows = await _boss_view(app)
+    await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    await cb.answer(popup("torrents", now), show_alert=True)
 
 
 @router.callback_query(F.data == "ai:toggle")
