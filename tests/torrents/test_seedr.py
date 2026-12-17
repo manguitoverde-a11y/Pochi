@@ -122,3 +122,18 @@ def test_refusals_in_plain_words():
     assert "space" in S.refusal({"result": "not_enough_space_added_to_wishlist"})
     assert "queue" in S.refusal({"result": "queue_full_added_to_wishlist"})
     assert S.refusal({"result": "something_new"}) == "Seedr said: something new"
+
+
+async def test_an_unexpected_answer_keeps_waiting_and_logs_only_its_field_names(tmp_path, caplog):
+    http = Http({"status": "waiting", "secret_thing": "VALUE123"}, {"token": "TOKEN2"})
+    s = S.Seedr(tmp_path / "seedr.json", http=http)
+    with caplog.at_level(logging.INFO, logger="pochi.seedr"):
+        assert await s.finish_connect("DEV") is False
+    assert "secret_thing, status" in caplog.text and "VALUE123" not in caplog.text
+    assert await s.finish_connect("DEV") is True and s.token() == "TOKEN2"   # another name for the token
+
+
+async def test_a_refused_code_stops_waiting(tmp_path):
+    for err in ("access_denied", "expired_token", "invalid_grant"):
+        with pytest.raises(S.SeedrError):
+            await S.Seedr(tmp_path / "seedr.json", http=Http({"error": err})).finish_connect("DEV")

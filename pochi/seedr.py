@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -15,6 +16,9 @@ import urllib.request
 from pathlib import Path
 
 from .core.models import kind_for_path
+
+log = logging.getLogger(__name__)
+FATAL = ("access_denied", "expired_token", "invalid_grant", "invalid_client")   # the code can't work anymore
 
 BASE = "https://www.seedr.cc"
 RESOURCE = BASE + "/oauth_test/resource.php"
@@ -95,7 +99,12 @@ def http_json(method: str, url: str, params: dict | None = None, data: dict | No
     req = urllib.request.Request(url, data=body, method=method, headers={"User-Agent": "Pochi"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode() or "{}")
+            raw = r.read().decode(errors="replace")
+        try:
+            answer = json.loads(raw or "{}")
+        except ValueError:
+            return {"not_json": True}   # e.g. a web page instead of an answer
+        return answer if isinstance(answer, dict) else {"not_a_dict": True}
     except urllib.error.HTTPError as e:
         try:
             answer = json.loads(e.read().decode() or "{}")
@@ -154,12 +163,17 @@ class Seedr:
     async def finish_connect(self, device_code: str) -> bool:
         """True once the code was typed in (the token is saved); False while still waiting."""
         answer = await self._http("GET", DEVICE_AUTH, params={"client_id": CLIENT, "device_code": device_code})
-        if answer.get("access_token"):
-            self._save(answer["access_token"], device_code)
+        token = answer.get("access_token") or answer.get("token")
+        if token:
+            self._save(str(token), device_code)
             return True
-        if answer.get("error") in ("authorization_pending", "slow_down"):
-            return False
-        raise SeedrError(refusal(answer))
+        error = answer.get("error")
+        if error in FATAL:
+            raise SeedrError(refusal(answer))
+        if error not in ("authorization_pending", "slow_down"):   # a new kind of answer: keep waiting
+            log.info("Seedr: unexpected answer while connecting (fields: %s), still waiting",
+                     ", ".join(sorted(str(k) for k in answer))[:200] or "none")
+        return False
 
     # ---- calls --------------------------------------------------------------------------------------
     async def call(self, func: str, data: dict | None = None, method: str = "POST") -> dict:
