@@ -64,7 +64,9 @@ class Torrent:
             workdir.mkdir(parents=True, exist_ok=True)
             for i, f in enumerate(picked, 1):
                 suffix = Path(f["name"]).suffix.lower()
-                dest = workdir / f"part{i:02d}{suffix if re.fullmatch(r'\.[a-z0-9]{1,5}', suffix) else ''}"
+                if not re.fullmatch(r"\.[a-z0-9]{1,5}", suffix):
+                    suffix = ""
+                dest = workdir / f"part{i:02d}{suffix}"
                 link = await self.seedr.file_url(f["folder_file_id"])
 
                 async def on_progress(pct, size=int(f["size"]), before=done):
