@@ -14,7 +14,7 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from .. import browsers
-from ..seedr import NotConnected, SeedrError, parse_login
+from ..seedr import TOKENS_PAGE, NotConnected, SeedrError, parse_token
 from ..core.errors import human_size
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
@@ -399,35 +399,32 @@ async def info_button(cb: CallbackQuery, app: AppState) -> None:
 
 @router.message(Command("seedr"))
 async def seedr_cmd(message: Message, app: AppState) -> None:
-    """🧲 Seedr: sign in once (/seedr login email password; the password is never kept), or see its space."""
+    """🧲 Seedr: connect once with a personal token from Seedr's site (/seedr token ...), or see its space."""
     if not is_admin(message.from_user.id, app.settings) or app.seedr is None:
         await message.answer(M.NO_LINK)
         return
     text = message.text or ""
-    if " login" in text.lower():
-        with contextlib.suppress(Exception):   # the password leaves the chat first, whatever happens next
+    if " token" in text.lower():
+        with contextlib.suppress(Exception):   # the token leaves the chat first, whatever happens next
             await app.api.delete(message.chat.id, message.message_id)
-        creds = parse_login(text)
-        if creds is None:
-            await message.answer("🧲 Send it all in one message:\n/seedr login your@email.com yourpassword")
+        token = parse_token(text)
+        if token is None:
+            await message.answer("🧲 Send it all in one message:\n/seedr token PASTE-YOUR-TOKEN")
             return
         if app.redactor is not None:
-            app.redactor.add(list(creds))
+            app.redactor.add([token])
         try:
-            await app.seedr.login(*creds)
+            await app.seedr.connect(token)
         except SeedrError as e:
-            log.info("Seedr: sign-in refused")
+            log.info("Seedr: the token was refused")
             await message.answer(f"🧲 {e}")
             return
         except Exception:
-            log.warning("Seedr: couldn't reach Seedr to sign in")
+            log.warning("Seedr: couldn't reach Seedr to check the token")
             await message.answer("🧲 Couldn't reach Seedr right now, try again in a bit.")
             return
-        if app.redactor is not None:
-            app.redactor.add([app.seedr.token()])
-        log.info("Seedr: connected (email and password used once, not kept)")
-        await message.answer("✅ Seedr connected! I deleted your message and didn't keep the password. "
-                             "Send me a magnet link any time 🧲")
+        log.info("Seedr: connected")
+        await message.answer("✅ Seedr connected! I deleted your message. Send me a magnet link any time 🧲")
         return
     if app.seedr.connected():
         try:
@@ -435,14 +432,14 @@ async def seedr_cmd(message: Message, app: AppState) -> None:
             text = (f"🧲 Seedr is connected.\nSpace: {human_size(used)} of {human_size(most)} used.\n\n"
                     "Send me a magnet link and I'll do the rest.")
         except NotConnected:
-            text = "🧲 Seedr's sign-in ran out. Disconnect, then sign in again."
+            text = "🧲 Seedr no longer accepts the token. Disconnect, then send /seedr to connect a new one."
         except Exception:
             text = "🧲 Seedr is connected, but didn't answer just now."
         await message.answer(text, reply_markup=keyboard([[("🔌 Disconnect", "seedr:off")]]))
         return
-    await message.answer("🧲 To connect Seedr (once), send:\n/seedr login your@email.com yourpassword\n\n"
-                         "I delete that message right away and only keep Seedr's sign-in token, "
-                         "never your password.")
+    await message.answer(f"🧲 To connect Seedr (once):\n1. Open {TOKENS_PAGE} and log in\n"
+                         "2. Make a new token and copy it\n3. Send me: /seedr token PASTE-IT-HERE\n\n"
+                         "I delete that message right away. No password needed.")
 
 
 @router.callback_query(F.data == "seedr:off")

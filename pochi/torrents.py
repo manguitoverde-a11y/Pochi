@@ -24,7 +24,7 @@ KV = "torrents"
 PICK_S = 30 * 60        # no answer to "what should I send?": the ticked files (the videos) go out
 SHOWN = 20              # files listed in the picker at most
 
-NOT_CONNECTED = "🧲 Seedr isn't connected yet. Send /seedr to connect it (once, with a code)."
+NOT_CONNECTED = "🧲 Seedr isn't connected yet. Send /seedr to see how (once, with a token from Seedr's site)."
 
 
 def _ascii(text: str) -> str:
@@ -189,15 +189,17 @@ class Torrents:
             await self.api.send_text(chat_id, "🧲 Couldn't reach Seedr right now, try again in a bit.",
                                      reply_to=message_id)
             return
-        if answer.get("result") is not True:
-            log.info("Torrent: Seedr refused it (%s)", _ascii(str(answer.get("result") or answer.get("error"))))
+        if answer.get("status_code") or answer.get("result") not in (None, True):
+            log.info("Torrent: Seedr refused it (%s)", _ascii(refusal(answer))[:160])
             await self.api.send_text(chat_id, "🧲 " + refusal(answer), reply_to=message_id)
             return
-        name = str(answer.get("title") or magnet_name(magnet))[:120]
+        name = str(answer.get("title") or answer.get("name") or magnet_name(magnet))[:120]
+        task = answer.get("user_torrent_id") or answer.get("id") or (answer.get("task") or {}).get("id")
         status = await self.api.send_text(chat_id, f"🧲 {name}\nAt Seedr: starting… (I'll update this)",
                                           reply_to=message_id)
         now = self.clock()
-        self.pending.append({"name": name, "hash": (answer.get("torrent_hash") or magnet_hash(magnet)).lower(),
+        self.pending.append({"name": name, "task": task,
+                             "hash": (answer.get("torrent_hash") or magnet_hash(magnet)).lower(),
                              "chat": chat_id, "user": user_id, "message": message_id, "status": status,
                              "logged": -1, "pct": -1, "moved_at": now, "missing": 0})
         await self._save()
@@ -205,6 +207,9 @@ class Torrents:
         self._wake.set()
 
     def _find(self, items: list, entry: dict):
+        for it in items or []:
+            if entry.get("task") is not None and str(it.get("id")) == str(entry["task"]):
+                return it
         for it in items or []:
             if (entry["hash"] and str(it.get("hash", "")).lower() == entry["hash"]) or it.get("name") == entry["name"]:
                 return it
@@ -214,7 +219,8 @@ class Torrents:
         if not self.pending:
             return
         try:
-            root = await self.seedr.contents(0)
+            tasks = await self.seedr.tasks()
+            folders = None
         except Exception as e:
             log.info("Torrent: couldn't check Seedr (%s), trying again soon", _ascii(str(e))[:120])
             return
@@ -232,7 +238,24 @@ class Torrents:
                         self.pending.remove(entry)
                         await self._say(entry, "Nothing was ticked, so I deleted it from Seedr.")
                 continue
-            running = self._find(root.get("torrents"), entry)
+            running = self._find(tasks, entry)
+            state = str((running or {}).get("state") or "").lower()
+            if running is not None and state in ("error", "failed"):
+                log.warning("Torrent: Seedr couldn't download it")
+                with contextlib.suppress(Exception):
+                    await self.seedr.delete("torrent", running["id"])
+                await self._say(entry, "Seedr couldn't download it (" +
+                                str(running.get("error_detail") or running.get("error") or "no reason given")[:80] + ").")
+                self.pending.remove(entry)
+                continue
+            finished_in = (running or {}).get("folder_created_id") or (
+                (running or {}).get("folder_id") if state in ("finished", "completed", "done") else None)
+            if running is not None and finished_in and state in ("finished", "completed", "done", ""):
+                if entry["logged"] < 100:
+                    entry["logged"] = 100
+                    log.info("Torrent: at Seedr 100%%")
+                await self._ready(entry, finished_in)
+                continue
             if running is not None:
                 entry["missing"] = 0
                 try:
@@ -254,8 +277,14 @@ class Torrents:
                                            "so I removed it from Seedr.")
                     self.pending.remove(entry)
                 continue
-            done = self._find(root.get("folders"), entry)
+            if folders is None:
+                try:
+                    folders = await self.seedr.root_folders()
+                except Exception:
+                    folders = []
+            done = self._find([{k: v for k, v in f.items() if k != "id"} | {"fid": f["id"]} for f in folders], entry)
             if done is not None:
+                done = {"id": done["fid"]}
                 await self._ready(entry, done["id"])
                 continue
             entry["missing"] += 1

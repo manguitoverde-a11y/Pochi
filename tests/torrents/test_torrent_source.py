@@ -14,11 +14,11 @@ pytestmark = pytest.mark.anyio
 
 class FakeSeedr:
     def __init__(self, files, folder_name="Bunny"):
-        self.files, self.folder_name = files, folder_name
+        self.files, self.name = files, folder_name
         self.deleted, self.fetched = [], []
 
-    async def contents(self, folder_id=0):
-        return {"name": self.folder_name, "folders": [], "files": self.files}
+    async def folder_name(self, folder_id):
+        return self.name
 
     async def all_files(self, folder_id, depth=2):
         return self.files

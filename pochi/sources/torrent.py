@@ -44,7 +44,9 @@ class Torrent:
     async def fetch(self, url: str, workdir: Path, ctx) -> FetchResult:
         folder_id = int(path_parts(url)[1])
         try:
-            listing = await self.seedr.contents(folder_id)
+            title = ""
+            with contextlib.suppress(Exception):
+                title = pretty(await self.seedr.folder_name(folder_id))
             files = await self.seedr.all_files(folder_id)
             cap = ctx.settings.max_fetch_bytes
             chosen = (ctx.job.payload or {}).get("files") if ctx.job is not None else None
@@ -81,8 +83,7 @@ class Torrent:
                 done += int(f["size"])
                 items.append(MediaItem(dest, kind_for_path(dest) or "document"))
                 log.info("Torrent: file %d of %d is here", i, len(picked))
-            title = pretty(listing.get("name") or "")
-            return FetchResult(items, f"🧲 <b>{html.escape(line(title))}</b>", "torrent")
+            return FetchResult(items, f"🧲 <b>{html.escape(line(title or 'torrent'))}</b>", "torrent")
         finally:
             with contextlib.suppress(Exception):
                 await self.seedr.delete("folder", folder_id)

@@ -15,7 +15,7 @@ MAGNET = "magnet:?xt=urn:btih:" + "a" * 40 + "&dn=Bunny"
 
 class FakeSeedr:
     def __init__(self, add_answer=None):
-        self.add_answer = add_answer or {"result": True, "title": "Bunny", "torrent_hash": "A" * 40}
+        self.add_answer = add_answer or {"user_torrent_id": 9, "title": "Bunny", "torrent_hash": "A" * 40}
         self.root = {"torrents": [], "folders": [], "files": []}
         self.deleted, self.added = [], []
         self.linked = True
@@ -28,8 +28,11 @@ class FakeSeedr:
         self.added.append(magnet)
         return self.add_answer
 
-    async def contents(self, folder_id=0):
-        return self.root
+    async def tasks(self):
+        return self.root["torrents"]
+
+    async def root_folders(self):
+        return self.root["folders"]
 
     async def delete(self, kind, item_id):
         self.deleted.append((kind, item_id))
@@ -93,7 +96,7 @@ async def test_progress_then_the_finished_torrent_joins_the_line(setup, caplog):
 
 async def test_seedr_refusing_is_said_plainly(setup):
     t, seedr, api, *_ = setup
-    seedr.add_answer = {"result": "not_enough_space_wishlist_full"}
+    seedr.add_answer = {"status_code": 400, "reason_phrase": "not_enough_space_wishlist_full"}
     await t.add(MAGNET, 1, 1, 10)
     assert "space" in api.sent[-1] and t.pending == []
 
@@ -137,9 +140,9 @@ async def test_seedr_hiccups_dont_lose_anything(setup):
     t, seedr, api, *_ = setup
     await t.add(MAGNET, 1, 1, 10)
 
-    async def broken(folder_id=0):
+    async def broken():
         raise OSError("timed out")
-    seedr.contents = broken
+    seedr.tasks = broken
     await t.check_once()
     assert len(t.pending) == 1
 
@@ -270,3 +273,17 @@ async def test_the_choice_survives_a_restart(setup):
     await again.load()
     await again.tap(data_of(api, "📥"))
     assert jobs == [("Bunny", 77, 501, [11, 12])]
+
+
+
+async def test_seedrs_own_finished_and_error_states(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await t.add(MAGNET, 1, 1, 10)
+    seedr.root["torrents"] = [{"id": 9, "name": "whatever", "state": "finished", "progress": 100,
+                               "folder_created_id": 88}]
+    await t.check_once()
+    assert jobs == [("Bunny", 88, 501, [3])]
+    await t.add(MAGNET, 1, 1, 10)
+    seedr.root["torrents"] = [{"id": 9, "name": "Bunny", "state": "error", "error_detail": "no peers"}]
+    await t.check_once()
+    assert t.pending == [] and seedr.deleted == [("torrent", 9)] and "no peers" in api.edits[-1][1]

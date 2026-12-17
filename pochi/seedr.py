@@ -1,8 +1,9 @@
 """🧲 Torrents through Seedr (seedr.cc): the torrent runs on Seedr's servers, Pochi only downloads the
-finished file over a normal HTTPS link, so the home IP is never in the torrent swarm.
+finished files over a normal HTTPS link, so the home IP is never in the torrent swarm.
 
-Connected once with a code typed on seedr.cc (like a TV app): no password is ever kept, only a token,
-in a private file next to the cookies. Free accounts have 2 GB; Pochi deletes each torrent after sending."""
+Connected once with a personal access token made on Seedr's site (v2.seedr.cc/api/v0.1/console/tokens):
+no password is ever sent or kept. The token lives in a private file next to the cookies. Free accounts
+have 2 GB and one torrent at a time; Pochi deletes each torrent after sending."""
 from __future__ import annotations
 
 import asyncio
@@ -18,15 +19,9 @@ from pathlib import Path
 from .core.models import kind_for_path
 
 log = logging.getLogger(__name__)
-FATAL = ("access_denied", "expired_token", "invalid_grant", "invalid_client")   # the code can't work anymore
 
-BASE = "https://www.seedr.cc"
-RESOURCE = BASE + "/oauth_test/resource.php"
-DEVICE_CODE = BASE + "/api/device/code"
-DEVICE_AUTH = BASE + "/api/device/authorize"
-CLIENT = "seedr_xbmc"           # Seedr's "TV app" sign-in: a code instead of a password
-TOKEN = BASE + "/oauth_test/token.php"
-LOGIN_CLIENT = "seedr_chrome"   # email + password sign-in (used once; only the tokens are kept)
+API = "https://v2.seedr.cc/api/v0.1/p"
+TOKENS_PAGE = "https://v2.seedr.cc/api/v0.1/console/tokens"
 MAX_FILES = 10                  # a whole season at most per torrent (one album of 10)
 SKIP = re.compile(r"(^|[\W_])sample([\W_]|$)", re.I)
 
@@ -88,17 +83,20 @@ _REFUSALS = {
 
 
 def refusal(answer: dict) -> str:
-    why = str(answer.get("result") or answer.get("error") or "unknown")
+    why = answer.get("reason_phrase") or answer.get("result") or answer.get("error_detail") or answer.get("error")
+    if not why or str(why).startswith("http "):
+        why = f"error {answer.get('status_code')}" if answer.get("status_code") else (why or "unknown")
+    why = str(why)
     return _REFUSALS.get(why, "Seedr said: " + why.replace("_", " "))
 
 
 def http_json(method: str, url: str, params: dict | None = None, data: dict | None = None,
-              timeout: float = 30) -> dict:
-    """One call to Seedr (Python's own web client). HTTP errors come back as {"error", "status_code"}."""
+              timeout: float = 30, headers: dict | None = None) -> dict:
+    """One call to Seedr (Python's own web client). HTTP errors come back as {"error", "status_code", ...}."""
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    body = urllib.parse.urlencode(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=body, method=method, headers={"User-Agent": "Pochi"})
+    body = urllib.parse.urlencode(data).encode() if data else None
+    req = urllib.request.Request(url, data=body, method=method, headers={"User-Agent": "Pochi", **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read().decode(errors="replace")
@@ -115,9 +113,9 @@ def http_json(method: str, url: str, params: dict | None = None, data: dict | No
         return {"error": answer.get("error", f"http {e.code}"), "status_code": e.code, **answer}
 
 
-def download_file(url: str, dest: Path, counter: list, timeout: float = 60) -> None:
+def download_file(url: str, dest: Path, counter: list, timeout: float = 60, headers: dict | None = None) -> None:
     """A finished file from Seedr to the Pi; counter[0] grows as bytes arrive (for the progress bar)."""
-    req = urllib.request.Request(url, headers={"User-Agent": "Pochi"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Pochi", **(headers or {})})
     with urllib.request.urlopen(req, timeout=timeout) as r, open(dest, "wb") as out:
         while chunk := r.read(1 << 20):
             out.write(chunk)
@@ -127,135 +125,96 @@ def download_file(url: str, dest: Path, counter: list, timeout: float = 60) -> N
 class Seedr:
     def __init__(self, token_path: Path, http=http_json, fetch=download_file):
         self.path, self.http, self.fetch = Path(token_path), http, fetch
-        self._last_shape = None
 
     # ---- the account --------------------------------------------------------------------------------
     def connected(self) -> bool:
-        return bool(self._saved().get("access_token"))
-
-    def _saved(self) -> dict:
-        try:
-            data = json.loads(self.path.read_text())
-            return data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
-            return {}
-
-    def _save(self, token: str, device_code: str | None = None, refresh: str | None = None) -> None:
-        data = {"access_token": token}
-        if device_code:
-            data["device_code"] = device_code
-        if refresh:
-            data["refresh_token"] = refresh
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data))
-        os.chmod(tmp, 0o600)
-        tmp.replace(self.path)
+        return bool(self.token())
 
     def token(self) -> str | None:
-        return self._saved().get("access_token")
+        try:
+            data = json.loads(self.path.read_text())
+            return data.get("access_token") if isinstance(data, dict) else None
+        except (OSError, ValueError):
+            return None
+
+    def _save(self, token: str) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"access_token": token}))
+        os.chmod(tmp, 0o600)
+        tmp.replace(self.path)
 
     def disconnect(self) -> None:
         self.path.unlink(missing_ok=True)
 
-    async def _http(self, *args, **kw) -> dict:
-        return await asyncio.to_thread(self.http, *args, **kw)
+    async def _request(self, method: str, path: str, token: str, data: dict | None = None) -> dict:
+        return await asyncio.to_thread(self.http, method, API + path, None, data, 30,
+                                       {"Authorization": f"Bearer {token}"})
 
-    async def start_connect(self) -> dict:
-        """A code to type on seedr.cc/devices (device_code, user_code, verification_url, expires_in, interval)."""
-        answer = await self._http("GET", DEVICE_CODE, params={"client_id": CLIENT})
-        if not answer.get("device_code"):
-            raise SeedrError(refusal(answer))
-        return answer
-
-    async def finish_connect(self, device_code: str) -> bool:
-        """True once the code was typed in (the token is saved); False while still waiting."""
-        answer = await self._http("GET", DEVICE_AUTH, params={"client_id": CLIENT, "device_code": device_code})
-        token = answer.get("access_token") or answer.get("token")
-        if token:
-            self._save(str(token), device_code)
-            return True
-        error = answer.get("error")
-        if error in FATAL:
-            raise SeedrError(refusal(answer))
-        if error not in ("authorization_pending", "slow_down"):   # a new kind of answer: keep waiting
-            shape = ", ".join(f"{k} (empty)" if answer[k] in (None, "", 0, [], {}) else str(k)
-                              for k in sorted(answer, key=str))[:200] or "none"
-            if shape != self._last_shape:   # once per kind of answer, not every few seconds
-                self._last_shape = shape
-                log.info("Seedr: unexpected answer while connecting (fields: %s), still waiting", shape)
-        return False
-
-    async def login(self, email: str, password: str) -> None:
-        """Email + password, once: only the tokens Seedr gives back are kept, never the password."""
-        answer = await self._http("POST", TOKEN, data={"grant_type": "password", "client_id": LOGIN_CLIENT,
-                                                       "type": "login", "username": email, "password": password})
-        if not answer.get("access_token"):
-            if answer.get("error") in ("invalid_grant", "invalid_request") or answer.get("status_code") in (400, 401):
-                raise SeedrError("Seedr didn't accept that email or password.")
-            raise SeedrError(refusal(answer))
-        self._save(str(answer["access_token"]), refresh=answer.get("refresh_token"))
-
-    async def _renew(self, saved: dict) -> bool:
-        if saved.get("refresh_token"):
-            answer = await self._http("POST", TOKEN, data={"grant_type": "refresh_token",
-                                                           "refresh_token": saved["refresh_token"],
-                                                           "client_id": LOGIN_CLIENT})
-            if answer.get("access_token"):
-                self._save(str(answer["access_token"]), refresh=answer.get("refresh_token") or saved["refresh_token"])
-                return True
-            return False
-        if saved.get("device_code"):
-            return await self.finish_connect(saved["device_code"])
-        return False
+    async def connect(self, token: str) -> None:
+        """Check a personal access token works, then keep it (privately)."""
+        answer = await self._request("GET", "/user", token)
+        if _expired(answer) or answer.get("status_code"):
+            raise SeedrError("Seedr didn't accept that token. Make a new one and send it again.")
+        self._save(token)
 
     # ---- calls --------------------------------------------------------------------------------------
-    async def call(self, func: str, data: dict | None = None, method: str = "POST") -> dict:
-        saved = self._saved()
-        if not saved.get("access_token"):
+    async def call(self, method: str, path: str, data: dict | None = None) -> dict:
+        token = self.token()
+        if not token:
             raise NotConnected("Seedr isn't connected")
-        answer = await self._http(method, RESOURCE, params={"access_token": saved["access_token"], "func": func},
-                                  data=data)
-        if _expired(answer):   # renew once with the same sign-in, nothing to type
-            if not await self._renew(saved):
-                raise NotConnected("Seedr sign-in expired")
-            answer = await self._http(method, RESOURCE, params={"access_token": self.token(), "func": func},
-                                      data=data)
+        answer = await self._request(method, path, token, data)
         if _expired(answer):
-            raise NotConnected("Seedr sign-in expired")
+            raise NotConnected("Seedr no longer accepts the token")
         return answer
 
     async def add_magnet(self, magnet: str) -> dict:
-        return await self.call("add_torrent", {"torrent_magnet": magnet, "folder_id": "-1"})
+        return await self.call("POST", "/tasks", {"magnet": magnet})
 
-    async def contents(self, folder_id: int | str = 0) -> dict:
-        return await self.call("list_contents", {"content_type": "folder", "content_id": str(folder_id)})
+    async def tasks(self) -> list[dict]:
+        answer = await self.call("GET", "/tasks")
+        return list(answer.get("tasks") or [])
 
-    async def file_url(self, folder_file_id: int | str) -> str:
-        answer = await self.call("fetch_file", {"folder_file_id": str(folder_file_id)})
+    async def root_folders(self) -> list[dict]:
+        answer = await self.call("GET", "/fs/root/contents")
+        return [{**f, "name": f.get("name") or Path(str(f.get("path", ""))).name} for f in answer.get("folders") or []]
+
+    async def folder_name(self, folder_id: int | str) -> str:
+        answer = await self.call("GET", f"/fs/folder/{int(folder_id)}")
+        info = answer.get("folder") if isinstance(answer.get("folder"), dict) else answer
+        return Path(str(info.get("name") or info.get("path") or "")).name
+
+    async def file_url(self, file_id: int | str) -> str:
+        answer = await self.call("GET", f"/download/file/{int(file_id)}/url")
         if not answer.get("url"):
             raise SeedrError(refusal(answer))
         return answer["url"]
 
     async def delete(self, kind: str, item_id: int | str) -> None:
-        await self.call("delete", {"delete_arr": f'[{{"type":"{kind}","id":{int(item_id)}}}]'})
+        path = f"/tasks/{int(item_id)}" if kind == "torrent" else f"/fs/{kind}/{int(item_id)}"
+        await self.call("DELETE", path)
 
     async def space(self) -> tuple[int, int]:
-        answer = await self.call("get_memory_bandwidth", method="GET")
-        return int(answer.get("space_used") or 0), int(answer.get("space_max") or 0)
+        storage = ((await self.call("GET", "/user")).get("account") or {}).get("storage") or {}
+        return int(storage.get("used") or 0), int(storage.get("limit") or 0)
 
-    async def all_files(self, folder_id: int | str, depth: int = 2) -> list[dict]:
-        """Every file in a finished torrent's folder (and its subfolders)."""
-        listing = await self.contents(folder_id)
-        files = list(listing.get("files") or [])
+    async def all_files(self, folder_id: int | str, depth: int = 2, prefix: str = "") -> list[dict]:
+        """Every file in a finished torrent's folder (and its subfolders), as {folder_file_id, name, size}."""
+        listing = await self.call("GET", f"/fs/folder/{int(folder_id)}/contents")
+        files = [{"folder_file_id": int(f["id"]), "name": prefix + str(f.get("name", "")),
+                  "size": int(f.get("size") or 0)} for f in listing.get("files") or []]
         if depth > 0:
             for sub in listing.get("folders") or []:
-                files += await self.all_files(sub["id"], depth - 1)
+                name = Path(str(sub.get("name") or sub.get("path") or "")).name
+                files += await self.all_files(sub["id"], depth - 1, f"{prefix}{name}/" if name else prefix)
         return files
 
     async def download(self, url: str, dest: Path, on_progress=None, total: int = 0) -> None:
         counter = [0]
-        task = asyncio.create_task(asyncio.to_thread(self.fetch, url, dest, counter))
+        host = (urllib.parse.urlsplit(url).hostname or "").lower()
+        own = host == "seedr.cc" or host.endswith(".seedr.cc")   # the token only ever goes to Seedr itself
+        auth = {"Authorization": f"Bearer {self.token()}"} if own else None
+        task = asyncio.create_task(asyncio.to_thread(self.fetch, url, dest, counter, 60, auth))
         while not task.done():
             await asyncio.wait({task}, timeout=2)
             if on_progress is not None and total:
@@ -264,13 +223,13 @@ class Seedr:
 
 
 def _expired(answer: dict) -> bool:
-    return answer.get("error") in ("expired_token", "invalid_token") or answer.get("status_code") == 401
+    return answer.get("error") in ("expired_token", "invalid_token") or answer.get("status_code") in (401, 403)
 
 
-_LOGIN = re.compile(r"^/seedr(?:@\w+)?\s+login\s+(\S+@\S+\.\S+)\s+(.+)$", re.S)
+_TOKEN = re.compile(r"^/seedr(?:@\w+)?\s+token\s+(\S+)\s*$")
 
 
-def parse_login(text: str | None) -> tuple[str, str] | None:
-    """'/seedr login me@mail.com my password' -> ('me@mail.com', 'my password')."""
-    m = _LOGIN.match((text or "").strip())
-    return (m.group(1), m.group(2).strip()) if m else None
+def parse_token(text: str | None) -> str | None:
+    """'/seedr token abc123' -> 'abc123'."""
+    m = _TOKEN.match((text or "").strip())
+    return m.group(1) if m else None
