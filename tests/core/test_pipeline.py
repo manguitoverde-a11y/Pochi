@@ -713,6 +713,19 @@ async def test_lanes_split_live_from_everything_else(env):
     assert await deps.queue.claim_next(p.ready_for("main")) is None
 
 
+async def test_torrents_have_their_own_line(env):
+    """🧲 A finished torrent's download never holds up friends' links (and the other way round)."""
+    deps, src, tmp = env
+    p = Pipeline(deps)
+    t = Job(id="TOR001", user_id=5, chat_id=5, message_id=1, kind="link",
+            payload={"url": "https://www.seedr.cc/folder/7"}, site="torrent")
+    await deps.queue.enqueue(t)
+    await deps.queue.enqueue(link())
+    assert (await deps.queue.claim_next(p.ready_for("main"))).site != "torrent"
+    assert (await deps.queue.claim_next(p.ready_for("torrent"))).id == "TOR001"
+    assert await deps.queue.claim_next(p.ready_for("live")) is None
+
+
 async def test_heavy_ffmpeg_work_never_runs_twice_at_once(env):
     deps, src, tmp = env
     p = Pipeline(deps)

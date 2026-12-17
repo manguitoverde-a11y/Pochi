@@ -87,11 +87,17 @@ class Deps:
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
 
 
+def lane_of(job: Job) -> str:
+    if job.kind == "live":
+        return "live"
+    return "torrent" if job.site == "torrent" else "main"
+
+
 class Pipeline:
     def __init__(self, deps: Deps):
         self.d = deps
         self.live_stops = LiveStops()   # recordings that ⏹ Stop and send / /livestop can end early
-        # Two lanes (a live recording doesn't hold up normal links), but the heavy ffmpeg step
+        # Three lanes (a live recording or a torrent doesn't hold up normal links), but the heavy ffmpeg step
         # (re-packing, squishing, MP3) only ever runs once at a time so the Pi isn't overloaded.
         self.heavy = asyncio.Lock()
         self.active = 0                 # jobs running right now (the AI writer waits for 0)
@@ -537,9 +543,9 @@ class Pipeline:
                 await self._safe(self.refresh_ig_waits())
 
     def ready_for(self, lane: str):
-        """'live' takes only /live jobs; 'main' takes everything else."""
+        """'live' takes /live jobs, 'torrent' finished torrents (🧲), 'main' everything else."""
         async def ready(job: Job) -> bool:
-            return ((job.kind == "live") == (lane == "live")) and await self._is_ready(job)
+            return lane_of(job) == lane and await self._is_ready(job)
         return ready
 
     async def worker_loop(self, stop: asyncio.Event, lane: str = "main") -> None:

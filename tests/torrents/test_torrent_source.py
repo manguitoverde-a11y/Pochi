@@ -79,3 +79,14 @@ async def test_a_failed_download_still_frees_seedr(ctx):
     with pytest.raises(OSError):
         await Torrent(seedr).fetch(folder_url(79), ctx.workdir, ctx)
     assert seedr.deleted == [("folder", 79)]
+
+
+async def test_only_the_chosen_files_come_in_the_chosen_order(ctx):
+    seedr = FakeSeedr([{"name": "Show/E1.mkv", "size": 400, "folder_file_id": 11},
+                       {"name": "Show/E2.mkv", "size": 400, "folder_file_id": 12},
+                       {"name": "Show/subs.srt", "size": 50, "folder_file_id": 13}])
+    ctx.job.payload = {"url": folder_url(80), "files": [11, 13]}
+    res = await Torrent(seedr).fetch(folder_url(80), ctx.workdir, ctx)
+    assert seedr.fetched == ["https://dl.seedr.cc/11", "https://dl.seedr.cc/13"]
+    assert [i.kind for i in res.items] == ["video", "document"]                # subtitles as a file
+    assert seedr.deleted == [("folder", 80)]

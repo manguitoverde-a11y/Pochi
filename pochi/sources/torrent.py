@@ -47,7 +47,12 @@ class Torrent:
             listing = await self.seedr.contents(folder_id)
             files = await self.seedr.all_files(folder_id)
             cap = ctx.settings.max_fetch_bytes
-            picked = pick_files(files, cap)
+            chosen = (ctx.job.payload or {}).get("files") if ctx.job is not None else None
+            if chosen:   # 📋 the boss picked these (in this order)
+                by_id = {int(f["folder_file_id"]): f for f in files}
+                picked = [by_id[i] for i in chosen if i in by_id and 0 < int(by_id[i].get("size") or 0) <= cap]
+            else:
+                picked = pick_files(files, cap)
             if not picked:
                 biggest = max((int(f.get("size") or 0) for f in files), default=0)
                 log.info("Torrent: nothing in it fits (biggest file %s)", human_size(biggest))

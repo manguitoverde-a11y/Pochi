@@ -469,3 +469,12 @@ async def seedr_off(cb: CallbackQuery, app: AppState) -> None:
     log.info("Seedr: disconnected by the boss")
     await cb.message.edit_text("🔌 Seedr disconnected. Send /seedr to connect it again.")
     await cb.answer()
+
+
+@router.callback_query(F.data.startswith("tp:"))
+async def torrent_pick(cb: CallbackQuery, app: AppState) -> None:
+    """📋 What to send from a finished torrent: tick files, send, just the videos, or cancel."""
+    if not is_admin(cb.from_user.id, app.settings) or app.torrents is None:
+        await cb.answer()
+        return
+    await cb.answer(await app.torrents.tap(cb.data))

@@ -261,12 +261,12 @@ async def amain() -> None:
                    pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,
                    inline=InlinePicks(), blur=deps.blur, seedr=seedr)
 
-    async def torrent_job(entry: dict, folder_id: int) -> None:   # 🧲 done at Seedr: into the normal line
+    async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🧲 done at Seedr: its own line
         job = Job(id=new_job_id(), user_id=entry["user"], chat_id=entry["chat"], message_id=entry["message"],
-                  kind="link", payload={"url": folder_url(folder_id)}, site="torrent")
+                  kind="link", payload={"url": folder_url(folder_id), "files": files}, site="torrent")
         job.status_message_id = entry["status"]
         await queue.enqueue(job)
-    app.torrents = Torrents(seedr, db, api, torrent_job)
+    app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes)
     await app.torrents.load()
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
@@ -328,6 +328,7 @@ async def amain() -> None:
     stop = asyncio.Event()
     worker = asyncio.create_task(pipeline.worker_loop(stop), name="worker")
     live_worker = asyncio.create_task(pipeline.worker_loop(stop, lane="live"), name="live-worker")
+    torrent_worker = asyncio.create_task(pipeline.worker_loop(stop, lane="torrent"), name="torrent-worker")
     etas = asyncio.create_task(pipeline.eta_loop(stop), name="instagram-eta")
     maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
     report = asyncio.create_task(weekly(settings, db, notifier, api, stop), name="weekly")
@@ -345,10 +346,10 @@ async def amain() -> None:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        for t in (worker, live_worker, etas, maint, report, tools, tidier, ai_writer, torrent_watch):
+        tasks = (worker, live_worker, torrent_worker, etas, maint, report, tools, tidier, ai_writer, torrent_watch)
+        for t in tasks:
             t.cancel()
-        await asyncio.gather(worker, live_worker, etas, maint, report, tools, tidier, ai_writer, torrent_watch,
-                             return_exceptions=True)
+        await asyncio.gather(*tasks, return_exceptions=True)
         await db.close()
         await bot.session.close()
 

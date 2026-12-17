@@ -19,6 +19,7 @@ class FakeSeedr:
         self.root = {"torrents": [], "folders": [], "files": []}
         self.deleted, self.added = [], []
         self.linked = True
+        self.files = {}
 
     def connected(self):
         return self.linked
@@ -33,13 +34,16 @@ class FakeSeedr:
     async def delete(self, kind, item_id):
         self.deleted.append((kind, item_id))
 
+    async def all_files(self, folder_id, depth=2):
+        return self.files.get(folder_id, [{"name": "Bunny.mkv", "size": 900_000_000, "folder_file_id": 3}])
+
     async def space(self):
         return 100_000_000, 2_000_000_000
 
 
 class FakeApi:
     def __init__(self):
-        self.sent, self.edits = [], []
+        self.sent, self.edits, self.buttons = [], [], []
 
     async def send_text(self, chat_id, text, reply_to=None, buttons=None):
         self.sent.append(text)
@@ -47,6 +51,7 @@ class FakeApi:
 
     async def edit_text(self, chat_id, message_id, text, buttons=None):
         self.edits.append((message_id, text))
+        self.buttons.append(buttons)
 
 
 @pytest.fixture
@@ -54,8 +59,8 @@ async def setup(tmp_path):
     db = await Database.open(tmp_path / "t.db")
     seedr, api, clock, jobs = FakeSeedr(), FakeApi(), Clock(), []
 
-    async def start_job(entry, folder_id):
-        jobs.append((entry["name"], folder_id, entry["status"]))
+    async def start_job(entry, folder_id, files):
+        jobs.append((entry["name"], folder_id, entry["status"], files))
     t = Torrents(seedr, db, api, start_job, clock=clock)
     yield t, seedr, api, clock, jobs, db
     await db.close()
@@ -75,14 +80,14 @@ async def test_progress_then_the_finished_torrent_joins_the_line(setup, caplog):
             await t.check_once()
         seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
         await t.check_once()
-    assert jobs == [("Bunny", 77, 501)] and t.pending == []
+    assert jobs == [("Bunny", 77, 501, [3])] and t.pending == []           # one file: no need to ask
     shown = [text for _, text in api.edits]
     assert any("40%" in s for s in shown) and any("100%" in s or "done" in s.lower() for s in shown)
     logs = caplog.messages
     assert "Torrent: added to Seedr (Bunny)" in logs
     assert [m for m in logs if m.startswith("Torrent: at Seedr")] == [
         "Torrent: at Seedr 0%", "Torrent: at Seedr 10%", "Torrent: at Seedr 40%", "Torrent: at Seedr 100%"]
-    assert "Torrent: done at Seedr, joining the line to download it" in logs
+    assert "Torrent: done at Seedr" in logs and "Torrent: sending 1 file(s), joining the torrent line" in logs
     assert all(m.isascii() for m in logs)
 
 
@@ -154,4 +159,114 @@ async def test_the_loop_wakes_up_when_a_magnet_arrives(setup):
             break
     stop.set()
     await asyncio.wait_for(task, 2)
-    assert jobs == [("Bunny", 5, 501)]
+    assert jobs == [("Bunny", 5, 501, [3])]
+
+
+# --- 📋 choosing what to send ------------------------------------------------------------------------
+
+SEASON = [{"name": "Show/S01E02.mkv", "size": 400_000_000, "folder_file_id": 12},
+          {"name": "Show/S01E01.mkv", "size": 400_000_000, "folder_file_id": 11},
+          {"name": "Show/subs.srt", "size": 50_000, "folder_file_id": 13},
+          {"name": "Show/Extras.zip", "size": 3_000_000_000, "folder_file_id": 14}]
+
+
+async def finished(t, seedr, files=SEASON):
+    await t.add(MAGNET, 1, 1, 10)
+    seedr.files[77] = files
+    seedr.root = {"torrents": [], "folders": [{"id": 77, "name": "Bunny"}], "files": []}
+    await t.check_once()
+    return t.pending[0] if t.pending else None
+
+
+def labels(api):
+    return [text for row in api.buttons[-1] for text, _ in row]
+
+
+def data_of(api, start):
+    return next(d for row in api.buttons[-1] for text, d in row if text.startswith(start))
+
+
+async def test_several_files_ask_what_to_send_with_videos_ticked(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    entry = await finished(t, seedr)
+    assert jobs == [] and entry["state"] == "picking"
+    assert "What should I send" in api.edits[-1][1]
+    shown = labels(api)
+    assert shown[:4] == ["☑️ S01E01.mkv · 400 MB", "☑️ S01E02.mkv · 400 MB", "☐ subs.srt · 50 KB",
+                         "🚫 Extras.zip · 3 GB"]
+    assert "📥 Send selected (2)" in shown and "🎬 Just the videos" in shown and "🗑 Cancel" in shown
+    assert all(len(d.encode()) <= 64 for row in api.buttons[-1] for _, d in row)
+
+
+async def test_ticking_and_sending_the_chosen_files(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await finished(t, seedr)
+    assert "subs" in await t.tap(data_of(api, "☐ subs"))                     # tick the subtitles
+    await t.tap(data_of(api, "☑️ S01E02"))                                    # untick episode 2
+    assert "📥 Send selected (2)" in labels(api)
+    await t.tap(data_of(api, "📥"))
+    assert jobs == [("Bunny", 77, 501, [11, 13])] and t.pending == []
+
+
+async def test_too_big_files_cant_be_ticked(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await finished(t, seedr)
+    note = await t.tap(data_of(api, "🚫"))
+    assert "too big" in note.lower() and "📥 Send selected (2)" in labels(api)
+
+
+async def test_just_the_videos(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await finished(t, seedr)
+    await t.tap(data_of(api, "☑️ S01E01"))
+    await t.tap(data_of(api, "🎬"))
+    assert jobs == [("Bunny", 77, 501, [11, 12])]
+
+
+async def test_cancel_deletes_it_from_seedr(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await finished(t, seedr)
+    await t.tap(data_of(api, "🗑"))
+    assert seedr.deleted == [("folder", 77)] and jobs == [] and t.pending == []
+    assert "deleted" in api.edits[-1][1].lower() and api.buttons[-1] is None
+
+
+async def test_no_answer_in_30_minutes_sends_the_videos(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await finished(t, seedr)
+    clock.advance(29 * 60)
+    await t.check_once()
+    assert jobs == []
+    clock.advance(2 * 60)
+    await t.check_once()
+    assert jobs == [("Bunny", 77, 501, [11, 12])]
+
+
+async def test_nothing_ticked_means_nothing_to_send(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await finished(t, seedr)
+    await t.tap(data_of(api, "☑️ S01E01"))
+    await t.tap(data_of(api, "☑️ S01E02"))
+    note = await t.tap(data_of(api, "📥"))
+    assert "tick" in note.lower() and jobs == []
+
+
+async def test_old_buttons_do_nothing(setup):
+    t, *_ = setup
+    assert await t.tap("tp:s:nope") is not None and await t.tap("garbage") is not None
+
+
+async def test_a_torrent_with_nothing_sendable_is_cleaned_up(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    await finished(t, seedr, files=[{"name": "Huge.mkv", "size": 9_000_000_000, "folder_file_id": 1}])
+    assert jobs == [] and t.pending == [] and seedr.deleted == [("folder", 77)]
+    assert "too big" in api.edits[-1][1].lower()
+
+
+async def test_the_choice_survives_a_restart(setup):
+    t, seedr, api, clock, jobs, db = setup
+    await finished(t, seedr)
+    again = Torrents(seedr, db, api, t.start_job, clock=clock)
+    await again.load()
+    await again.tap(data_of(api, "📥"))
+    assert jobs == [("Bunny", 77, 501, [11, 12])]
