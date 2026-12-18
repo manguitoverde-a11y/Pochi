@@ -308,6 +308,20 @@ async def test_startup_falls_back_to_normal_if_the_server_died(db, tmp_path):
     assert await db.kv_get("big") == "0"
 
 
+
+@pytest.mark.anyio
+async def test_a_new_pi_without_the_server_skips_it_right_away(db, tmp_path):
+    """A backup from a Pi with big files on, restored on a fresh Pi: no server there yet. Don't try to
+    start it (systemd would fail over and over); go normal at once and tell the boss how to switch back."""
+    from pochi.bigfiles import NEWS
+    await db.kv_set("big", "1")
+    srv = FakeServer(installed=False)
+    start = await big_startup(db, srv, Clock())
+    assert not start.local and start.news == "missing" and start.wait_s == 0
+    assert "start" not in srv.log and await db.kv_get("big") == "0"
+    assert "/settings" in NEWS["missing"] and "🚀" in NEWS["missing"]
+
+
 # ---- the Boss page -------------------------------------------------------------------------------------
 from pochi.bot.prefs import big_confirm_off, big_confirm_on, boss_view  # noqa: E402
 

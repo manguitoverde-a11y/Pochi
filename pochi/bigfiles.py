@@ -70,7 +70,13 @@ NEWS = {"on": "✓ big files are on!!\nvideos up to 1.8 GB now owo",
         "failed": ("⚠️ big files couldn't start,\n"
                    "so i'm back to normal.\n"
                    "if it keeps happening, paste\n"
-                   "the api_id and api_hash again")}
+                   "the api_id and api_hash again"),
+        "missing": ("🚀 big files was on in ur backup,\n"
+                    "but this Pi doesn't have\n"
+                    "its server yet, so i'm on\n"
+                    "normal for now 💕\n"
+                    "to turn it back on:\n"
+                    "/settings → 👑 Boss → 🚀")}
 BUILD_FAILED = ("⚠️ couldn't build the big files\n"
                 "server 😭 still on normal,\n"
                 "try again later\n({why})")
@@ -235,7 +241,7 @@ class LocalServer:
 class Startup:
     local: bool              # talk to Pochi's own server
     wait_s: float = 0.0      # Telegram's 10 minutes before the cloud takes her back
-    news: str | None = None  # "on" | "off" | "failed": what to tell the boss once she's up
+    news: str | None = None  # "on" | "off" | "failed" | "missing": what to tell the boss once she's up
 
 
 def _wait(out_at: str | None, now: float) -> float:
@@ -247,6 +253,10 @@ async def big_startup(db, server, clock=time.time) -> Startup:
     news = await db.kv_get("big_news")
     if news:
         await db.kv_set("big_news", None)
+    if await db.kv_get("big") == "1" and not server.installed():
+        log.warning("Big files: on in the data, but this Pi has no local server yet (fresh install?); using normal")
+        await db.kv_set("big", "0")
+        return Startup(False, 0.0, "missing")
     if await db.kv_get("big") == "1":
         ok = False
         with contextlib.suppress(Exception):

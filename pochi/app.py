@@ -333,8 +333,8 @@ async def amain() -> None:
                                     "Then send your cookies.txt files (Instagram, X, Reddit) as documents.")
         if start.news:   # 🚀 big files just switched (or couldn't)
             with contextlib.suppress(Exception):
-                if start.news == "failed":
-                    await notifier.admin(BF.NEWS["failed"])
+                if start.news in ("failed", "missing"):
+                    await notifier.admin(BF.NEWS[start.news])
                 else:
                     await notifier.passing(BF.NEWS[start.news])
         if old_setup and await db.kv_get("rename_told") != "1":   # once: finish the move to the new name
