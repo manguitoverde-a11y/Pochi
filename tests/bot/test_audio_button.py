@@ -76,3 +76,12 @@ async def test_old_or_other_peoples_buttons(setup):
     assert "old" in (await b.tap("au:nope", user_id=7)).lower()
     rows = await b.offer(Job("youtube"), [SentFile("video", "FILE1", 40)], "")
     assert "yours" in (await b.tap(rows[0][0][1], user_id=8)).lower() and queue.jobs == []
+
+
+async def test_the_audio_status_stays_until_the_mp3_arrives(setup):
+    from pochi.bot.autodelete import tidying
+    b, api, queue = setup
+    rows = await b.offer(Job("youtube"), [SentFile("video", "VID", 40)], "cap")
+    with tidying(5, None, tidy=True) as t:
+        await b.tap(rows[0][0][1], user_id=7)
+    assert queue.jobs and t.keep

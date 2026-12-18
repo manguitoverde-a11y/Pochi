@@ -4,6 +4,7 @@ other downloads keep moving."""
 from __future__ import annotations
 
 import logging
+import time
 import re
 from pathlib import Path
 
@@ -124,6 +125,16 @@ def fonts_missing() -> bool:
     return not out.strip()
 
 
+def burn_line(pct: float, elapsed_s: float) -> str:
+    """One pochi-logs line while burning: a bar, the percent, and roughly how long is left (plain ASCII)."""
+    filled = min(10, int(pct / 10 + 0.5))
+    line = f"Subtitles: burning in [{'#' * filled}{'-' * (10 - filled)}] {int(pct)}%"
+    if pct >= 2 and elapsed_s > 0:
+        left = elapsed_s / pct * (100 - pct)
+        line += f", about {max(1, round(left / 60))} min left"
+    return line
+
+
 async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) -> MediaItem:
     work = video.parent
     if fonts_missing():
@@ -138,7 +149,7 @@ async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) ->
         ctx.more_time(max(1800, 900 + duration * 5) if duration else 3 * 3600)
     out = work / f"{video.stem}.burned.mp4"   # one per video: a season burns several in one folder
     log.info("Subtitles: burning them in (%d min of video, this takes a while)", round(duration / 60))
-    state = {"step": 0}
+    state = {"step": 0, "t0": time.monotonic()}
 
     async def on_line(line: str) -> None:
         if line.startswith("out_time_us=") and duration:
@@ -146,9 +157,9 @@ async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) ->
                 pct = min(99.0, int(line.split("=", 1)[1]) / 1e6 * 100 / duration)
             except ValueError:
                 return
-            if int(pct) // 10 * 10 > state["step"]:
-                state["step"] = int(pct) // 10 * 10
-                log.info("Subtitles: burning in %d%%", state["step"])
+            if int(pct) // 5 * 5 > state["step"]:   # a line every 5%
+                state["step"] = int(pct) // 5 * 5
+                log.info("%s", burn_line(pct, time.monotonic() - state["t0"]))
             if ctx.progress is not None:
                 await ctx.progress(pct)
     vf = (f"scale=-2:'min({HEIGHT},ih)',"

@@ -8,6 +8,7 @@ import secrets
 import time
 
 from ..core.models import Job, new_job_id
+from .autodelete import keep
 from .status import queued_text
 
 NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
@@ -50,6 +51,7 @@ class AudioButton:
                   kind="audio", payload={"file_id": entry["file_id"], "keep_message": True,
                                          "caption": entry.get("caption", "")}, site="local")
         queued, running = await self.queue.counts()
+        keep()   # sent from a button tap: the status stays until the MP3 arrives
         job.status_message_id = await self.api.send_text(entry["chat"], queued_text(queued + running + 1, None),
                                                          reply_to=entry["message"])
         await self.queue.enqueue(job)

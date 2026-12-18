@@ -128,3 +128,13 @@ async def test_why_there_is_no_button_goes_in_the_log(setup, caplog):
     assert "Find subtitles: no button, subtitles already came with it" in text
     assert "Find subtitles: no button, OpenSubtitles not connected (/opensubs)" in text
     assert all(ord(c) < 128 for c in text)
+
+
+async def test_the_status_message_stays_while_it_burns(setup):
+    """It's sent from a button tap, and those replies vanish after a minute: a 76-min burn needs it to stay."""
+    from pochi.bot.autodelete import tidying
+    f, api, subs, queued = setup
+    rows = await f.offer(Job({"find_subs": [{"hash": "abc", "name": "Film"}]}), [SentFile("video", "F", 40)])
+    with tidying(7, None, tidy=True) as t:
+        await f.tap(rows[0][0][1], user_id=7, lang="es")
+    assert queued and t.keep

@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 
 from ..core.models import Job
+from ..delivery.telegram import PermanentSendError
 from ..guards.instagram import IgStatus
 from ..text import messages as M
 
@@ -184,21 +185,30 @@ class ChatStatusReporter:
         """While recording a live: the ⏹ Stop and send button (every edit has to carry it, or it disappears)."""
         return {"buttons": [[(STOP_BUTTON, f"livestop:{job.id}")]]} if stage == "recording" else {}
 
+    async def _edit_status(self, job: Job, text: str, **kw) -> None:
+        """Edit the job's status message; if it's gone (deleted or tidied), stop trying and let the job go on."""
+        try:
+            await self.api.edit_text(job.chat_id, job.status_message_id, text, **kw)
+        except PermanentSendError as e:
+            if "not found" not in str(e).lower():
+                raise
+            log.info("Status message for %s is gone; the job goes on without it", job.id)
+            job.status_message_id = None
+
     async def stage(self, job: Job, stage: str) -> None:
         self._set_action(job, stage)
         if self._inline(job):
             await self.api.edit_inline_text(self._inline(job), stage_text(stage, seed=job.id))
         elif job.status_message_id:
-            await self.api.edit_text(job.chat_id, job.status_message_id, stage_text(stage, seed=job.id),
-                                     **self._buttons(job, stage))
+            await self._edit_status(job, stage_text(stage, seed=job.id), **self._buttons(job, stage))
 
     async def progress(self, job: Job, stage: str, pct: float) -> None:
         self._set_action(job, stage)
         if self._inline(job):
             await self.api.edit_inline_text(self._inline(job), f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}")
         elif job.status_message_id:
-            await self.api.edit_text(job.chat_id, job.status_message_id,
-                                     f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}", **self._buttons(job, stage))
+            await self._edit_status(job, f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}",
+                                    **self._buttons(job, stage))
 
     async def waiting(self, job: Job, text: str) -> None:
         """Back in line (Instagram is resting): show when it should come."""

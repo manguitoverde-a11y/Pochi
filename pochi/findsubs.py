@@ -8,6 +8,7 @@ import logging
 import secrets
 import time
 
+from .bot.autodelete import keep
 from .opensubs import LANG_NAMES, SubsError
 
 NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
@@ -104,6 +105,7 @@ class FindSubs:
             return "Couldn't get subtitles"
         log.info("Subtitles: found %s ones%s, %s left today", name, " (exact match)" if best["exact"] else "",
                  left if left is not None else "?")
+        keep()   # sent from a button tap: without this, the status would vanish mid-burn
         await self.queue_burn(chat_id=chat, user_id=user_id, video_message_id=video, file_id=entry["file_id"],
                               subs_text=text, status_message_id=status, video_name=entry["name"], lang=lang)
         exact = " (made for this exact video)" if best["exact"] else ""

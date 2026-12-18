@@ -298,3 +298,26 @@ def test_label_command_errors(args):
     with pytest.raises(ValueError) as e:
         parse_label(args)
     assert str(e.value) == LABEL_USAGE
+
+
+@pytest.mark.anyio
+async def test_a_status_message_that_is_gone_stops_being_edited():
+    """Someone deleted it (or it got tidied): log once, stop editing, keep the job going."""
+    from pochi.delivery.telegram import PermanentSendError
+
+    class GoneApi(ActionApi):
+        def __init__(self):
+            super().__init__()
+            self.edits = 0
+
+        async def edit_text(self, *a, **k):
+            self.edits += 1
+            raise PermanentSendError("Telegram server says - Bad Request: message to edit not found")
+    api = GoneApi()
+    r = ChatStatusReporter(api, action_interval=10, busy=False)
+    j = Job(id="G", user_id=1, chat_id=1, message_id=9, kind="subs", payload={}, site="local", status_message_id=5)
+    await r.progress(j, "processing", 10)       # no error out of here
+    await r.progress(j, "processing", 20)
+    await r.stage(j, "sending")
+    assert api.edits == 1 and j.status_message_id is None
+    await r.done(j)

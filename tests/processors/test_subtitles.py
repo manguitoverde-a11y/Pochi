@@ -138,3 +138,12 @@ def test_a_subtitle_as_a_file_next_to_the_video(tmp_path):
     assert item.kind == "document" and item.path.name == "John Wick 2014.es.srt"
     text = item.path.read_text(encoding="utf-8")
     assert "¿qué tal?" in text and "00:00:02,000 --> 00:00:04,500" in text   # moved 1 s later, UTF-8 now
+
+
+def test_the_log_shows_a_bar_and_time_left():
+    """pochi-logs while burning: a bar, the percent and roughly how long is left."""
+    assert S.burn_line(30, elapsed_s=600) == "Subtitles: burning in [###-------] 30%, about 23 min left"
+    assert S.burn_line(5, elapsed_s=30) == "Subtitles: burning in [#---------] 5%, about 10 min left"
+    assert S.burn_line(95, elapsed_s=3800) == "Subtitles: burning in [##########] 95%, about 3 min left"
+    assert S.burn_line(1, elapsed_s=0) == "Subtitles: burning in [----------] 1%"
+    assert all(ord(c) < 128 for c in S.burn_line(50, 100))
