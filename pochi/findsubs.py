@@ -12,6 +12,7 @@ from .bot.autodelete import keep
 from .opensubs import LANG_NAMES, SubsError
 
 NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
+ALREADY = "💬 Already on it."   # a second tap on the same button (one search per button)
 NOT_CONNECTED = "OpenSubtitles isn't connected yet. Boss: send /opensubs to connect it."
 
 log = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ class FindSubs:
     def __init__(self, db, api, opensubs, queue_burn, cleaner=None, clock=time.time, boss_id=None):
         self.db, self.api, self.subs, self.queue_burn = db, api, opensubs, queue_burn
         self.cleaner, self.clock, self.boss_id = cleaner, clock, boss_id
+        self.claimed: set[str] = set()   # buttons already tapped (a double tap searches once)
 
     async def _all(self) -> dict:
         with contextlib.suppress(Exception):
@@ -79,6 +81,8 @@ class FindSubs:
             return "That button is too old, sorry."
         if entry["user"] != user_id:
             return NOT_YOURS
+        if entry.get("used") or (data or "").partition(":")[2] in self.claimed:
+            return ALREADY
         if self.subs is None or not self.subs.connected():
             return NOT_CONNECTED
         return None
@@ -87,7 +91,14 @@ class FindSubs:
         problem = await self.check(data, user_id)
         if problem:
             return problem
-        entry = (await self._all())[(data or "").partition(":")[2]]
+        tok = (data or "").partition(":")[2]
+        if tok in self.claimed:   # no await since check(): two fast taps can't both get past here
+            return ALREADY
+        self.claimed.add(tok)
+        entries = await self._all()
+        entry = entries[tok]
+        entry["used"] = True   # remembered, so it stays one search even after a restart
+        await self.db.kv_set(KV, json.dumps(entries))
         name = LANG_NAMES.get(lang, lang)
         chat, video = entry["chat"], entry["message"]
         status = await self.api.send_text(chat, f"💬 Looking for {name} subtitles…", reply_to=video)

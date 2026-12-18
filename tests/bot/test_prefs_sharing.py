@@ -223,3 +223,15 @@ async def test_subtitles_come_as_a_file_unless_you_choose_burned(tmp_path):
         assert await p.next_sub_style(1) == "attach"
     finally:
         await db.close()
+
+
+async def test_tapping_share_twice_fast_posts_once(db):
+    """📢 A double tap must not post the same video twice to the channel."""
+    import asyncio
+    api = Api()
+    s = await linked(db, api)
+    rows = await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
+    token = rows[0][0][1].split(":", 1)[1]
+    results = await asyncio.gather(s.share(token, ADMIN), s.share(token, ADMIN))
+    assert sorted(ok for _, ok in results) == [False, True]
+    assert len([c for c in api.calls if c[0] != "buttons"]) == 1

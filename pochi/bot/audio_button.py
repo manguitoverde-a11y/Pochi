@@ -11,6 +11,7 @@ from ..core.models import Job, new_job_id
 from .autodelete import keep
 from .status import queued_text
 
+ALREADY = "🎧 Already on it."   # a second tap on the same button (one MP3 per button)
 NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
 
 KV = "audio_buttons"
@@ -20,6 +21,7 @@ KEEP = 300
 class AudioButton:
     def __init__(self, db, api, queue, clock=time.time):
         self.db, self.api, self.queue, self.clock = db, api, queue, clock
+        self.claimed: set[str] = set()   # buttons already tapped (a double tap makes one MP3)
 
     async def _all(self) -> dict:
         with contextlib.suppress(Exception):
@@ -42,11 +44,18 @@ class AudioButton:
         return [[("🎧 Just the audio", f"au:{tok}")]]
 
     async def tap(self, data: str, user_id: int) -> str:
-        entry = (await self._all()).get((data or "").partition(":")[2])
+        tok = (data or "").partition(":")[2]
+        entries = await self._all()
+        entry = entries.get(tok)
         if entry is None:
             return "That button is too old, sorry."
         if entry["user"] != user_id:
             return NOT_YOURS
+        if entry.get("used") or tok in self.claimed:
+            return ALREADY
+        self.claimed.add(tok)   # no await since the check: two fast taps can't both get here
+        entry["used"] = True
+        await self.db.kv_set(KV, json.dumps(entries))
         job = Job(id=new_job_id(), user_id=user_id, chat_id=entry["chat"], message_id=entry["message"],
                   kind="audio", payload={"file_id": entry["file_id"], "keep_message": True,
                                          "caption": entry.get("caption", "")}, site="local")

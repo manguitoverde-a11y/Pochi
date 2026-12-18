@@ -22,6 +22,7 @@ SHOW_S = 30   # the Share button (or an album's "Share this?" message) goes away
 class Sharing:
     def __init__(self, db, api, admin_id: int, clock=time.time, cleaner=None):
         self.db, self.api, self.admin_id, self.clock, self.cleaner = db, api, admin_id, clock, cleaner
+        self.posting: set[str] = set()   # a double tap on 📢 posts once
 
     async def channel(self) -> tuple[int, str] | None:
         raw = await self.db.kv_get("share_channel")
@@ -77,10 +78,14 @@ class Sharing:
         offer = await self.db.share_get(token)
         if offer is None or self.clock() - offer["created_at"] > OFFER_TTL_S:
             return M.SHARE_EXPIRED, False
-        if offer["shared"]:
+        if offer["shared"] or token in self.posting:
             return M.SHARE_ALREADY, False
-        await deliver_cached(self.api, ch[0], [SentFile(**f) for f in offer["files"]], offer["caption"])
-        await self.db.share_mark(token)
+        self.posting.add(token)   # no await since the check: a second fast tap stops above
+        try:
+            await deliver_cached(self.api, ch[0], [SentFile(**f) for f in offer["files"]], offer["caption"])
+            await self.db.share_mark(token)
+        finally:
+            self.posting.discard(token)
         log.info("Shared a download to the channel")
         return M.SHARED.format(channel=ch[1]), True
 

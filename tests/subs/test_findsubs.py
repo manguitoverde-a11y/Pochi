@@ -138,3 +138,14 @@ async def test_the_status_message_stays_while_it_burns(setup):
     with tidying(7, None, tidy=True) as t:
         await f.tap(rows[0][0][1], user_id=7, lang="es")
     assert queued and t.keep
+
+
+async def test_tapping_twice_fast_searches_once(setup):
+    """A double tap must not spend two of the 5 daily downloads, or burn the movie twice."""
+    import asyncio
+    from pochi.findsubs import ALREADY
+    f, api, subs, queued = setup
+    rows = await f.offer(Job({"find_subs": [{"hash": "abc", "name": "Film"}]}), [SentFile("video", "F", 40)])
+    first, second = await asyncio.gather(f.tap(rows[0][0][1], 7, "es"), f.tap(rows[0][0][1], 7, "es"))
+    assert len(queued) == 1 and len(subs.searched) == 1 and ALREADY in (first, second)
+    assert await f.check(rows[0][0][1], 7) == ALREADY       # and later taps too
