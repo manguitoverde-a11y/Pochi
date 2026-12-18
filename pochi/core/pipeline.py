@@ -96,11 +96,10 @@ class Deps:
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
 
 
-def subs_caption(lang: str | None, burned: bool = False) -> str:
-    """📜 says the video (or file) has subtitles, and which."""
-    from ..opensubs import LANG_NAMES
-    name = LANG_NAMES.get(lang or "", "")
-    return f"📜 {name + ' ' if name else ''}subtitles" + (" burned in" if burned else "")
+def subs_caption(lang: str | None, base: str = "") -> str:
+    """The video's own caption + 📜 EN (which subtitles it has; burned in or not, you can tell by looking)."""
+    tag = f"📜 {lang.upper()}" if lang else "📜"
+    return f"{base} · {tag}" if base else tag
 
 
 def lane_of(job: Job) -> str:
@@ -289,7 +288,8 @@ class Pipeline:
             blur_tok = self.d.blur.offer(job.chat_id, files, caption)
         single = len(message_ids) == 1
         blur_rows = self.d.blur.rows(blur_tok) if blur_tok and single else []
-        subs_rows = (await self._safe(self.d.findsubs.offer(job, files)) or []) if self.d.findsubs else []
+        subs_rows = ((await self._safe(self.d.findsubs.offer(job, files, caption)) or [])
+                     if self.d.findsubs else [])
         audio_rows = ((await self._safe(self.d.audio.offer(job, files, caption)) or [])
                       if self.d.audio and single else [])
         share_rows = ((await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption,
@@ -322,7 +322,8 @@ class Pipeline:
         item = as_file(subs, job.payload.get("video_name") or "subtitles", lang,
                        float(job.payload.get("offset") or 0), outdir=ctx.workdir)
         log.info("Subtitles: sending them as a file")
-        sent = await self._send(job, FetchResult([item], subs_caption(lang), "local"), report, ctx)
+        sent = await self._send(job, FetchResult([item], subs_caption(lang, job.payload.get("base_caption", "")),
+                                                 "local"), report, ctx)
         await self._after_delivery(job, sent, "", [f.message_id for f in sent if f.message_id])
 
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
@@ -439,7 +440,8 @@ class Pipeline:
                 subs = await self.d.api.download_file(job.payload["subs_file_id"], subs)
             item = await burn(ctx, src, subs, float(job.payload.get("offset") or 0))
             lang = job.payload.get("lang") or language_of(subs)
-            sent = await self._send(job, FetchResult([item], subs_caption(lang, burned=True), "local"), report, ctx)
+            sent = await self._send(job, FetchResult([item], subs_caption(lang, job.payload.get("base_caption", "")),
+                                                     "local"), report, ctx)
             await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
             await self._after_delivery(job, sent, "", [f.message_id for f in sent if f.message_id])
             return

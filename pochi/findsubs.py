@@ -47,7 +47,7 @@ class FindSubs:
         await self.db.kv_set(KV, json.dumps(data))
         return toks
 
-    async def offer(self, job, files) -> list:
+    async def offer(self, job, files, caption: str = "") -> list:
         """Buttons for a single video (returned), or one note for an album (sent here)."""
         info = (job.payload or {}).get("find_subs")
         if info is None:   # not a torrent
@@ -64,7 +64,8 @@ class FindSubs:
         if not pairs:
             return []
         toks = await self._remember([{"hash": i.get("hash"), "name": i["name"], "file_id": f.file_id,
-                                      "message": f.message_id, "chat": job.chat_id, "user": job.user_id}
+                                      "message": f.message_id, "chat": job.chat_id, "user": job.user_id,
+                                      "caption": caption if len(videos) == 1 else ""}
                                      for f, i in pairs])
         if len(videos) == 1:
             return [[("💬 Find subtitles", f"fs:{toks[0]}")]]
@@ -118,7 +119,8 @@ class FindSubs:
                  left if left is not None else "?")
         keep()   # sent from a button tap: without this, the status would vanish mid-burn
         await self.queue_burn(chat_id=chat, user_id=user_id, video_message_id=video, file_id=entry["file_id"],
-                              subs_text=text, status_message_id=status, video_name=entry["name"], lang=lang)
+                              subs_text=text, status_message_id=status, video_name=entry["name"], lang=lang,
+                              caption=entry.get("caption", ""))
         exact = " (made for this exact video)" if best["exact"] else ""
         today = f" · {left} left today" if left is not None else ""
         await self.api.edit_text(chat, status, f"💬 Found {name} subtitles{exact}{today}! Getting them ready…")

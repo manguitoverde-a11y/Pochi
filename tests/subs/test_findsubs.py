@@ -82,7 +82,7 @@ async def test_tapping_finds_them_in_your_language_and_burns_them(setup):
     assert subs.searched == [("abc", "John Wick 2014", "es")]
     assert queued == [{"chat_id": 7, "user_id": 7, "video_message_id": 40, "file_id": "FILE1",
                        "subs_text": subs.text, "status_message_id": 901, "video_name": "John Wick 2014",
-                       "lang": "es"}]
+                       "lang": "es", "caption": ""}]
     assert "Spanish" in api.edits[-1][1] and "4 left today" in api.edits[-1][1]
     assert "Spanish" in note
 
@@ -149,3 +149,11 @@ async def test_tapping_twice_fast_searches_once(setup):
     first, second = await asyncio.gather(f.tap(rows[0][0][1], 7, "es"), f.tap(rows[0][0][1], 7, "es"))
     assert len(queued) == 1 and len(subs.searched) == 1 and ALREADY in (first, second)
     assert await f.check(rows[0][0][1], 7) == ALREADY       # and later taps too
+
+
+async def test_the_videos_caption_rides_along_to_the_burned_copy(setup):
+    f, api, subs, queued = setup
+    rows = await f.offer(Job({"find_subs": [{"hash": "abc", "name": "Film"}]}), [SentFile("video", "F", 40)],
+                         "🏴‍☠️ <b>Film</b>")
+    await f.tap(rows[0][0][1], user_id=7, lang="en")
+    assert queued[-1]["caption"] == "🏴‍☠️ <b>Film</b>"

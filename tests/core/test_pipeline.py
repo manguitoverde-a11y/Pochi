@@ -1033,6 +1033,30 @@ async def test_found_subtitles_come_in_the_job_itself(env, monkeypatch):
     assert "Hola" in seen["text"]
 
 
+async def test_the_burned_video_keeps_its_caption_and_says_which_subs(env, monkeypatch):
+    """The movie's own caption comes back, plus · 📜 EN (no need to say "burned in": you can see them)."""
+    import pochi.core.pipeline as pl
+    deps, src, tmp = env
+
+    async def fake_burn(ctx, video, subs, offset=0.0):
+        out = video.with_name("out.mp4")
+        out.write_bytes(b"v")
+        return MediaItem(out, "video")
+    monkeypatch.setattr(pl, "burn", fake_burn)
+
+    async def download_file(file_id, dest):
+        dest.write_bytes(b"video")
+        return dest
+    deps.api.download_file = download_file
+    job = Job(id="SUB004", user_id=5, chat_id=5, message_id=1, kind="subs", site="local",
+              payload={"file_id": "V", "subs_text": "1\n00:00:01,000 --> 00:00:02,000\nHi\n", "subs_ext": ".srt",
+                       "lang": "en", "base_caption": "🏴‍☠️ <b>The Christmas Movie</b>"})
+    await deps.queue.enqueue(job)
+    p = Pipeline(deps)
+    await p.run(await deps.queue.claim_next(p.ready_for("torrent")))
+    assert deps.api.captions[-1] == "🏴‍☠️ <b>The Christmas Movie</b> · 📜 EN"
+
+
 async def test_attached_subtitles_skip_the_video_and_send_just_the_file(env, monkeypatch):
     """📎 As a file: instant, nothing to re-make, the video isn't even downloaded."""
     deps, src, tmp = env
@@ -1047,7 +1071,7 @@ async def test_attached_subtitles_skip_the_video_and_send_just_the_file(env, mon
     p = Pipeline(deps)
     await p.run(await deps.queue.claim_next(p.ready_for("torrent")))
     assert deps.api.sent == ["John Wick 2014.es.srt"]
-    assert deps.api.captions[-1] == "📜 Spanish subtitles"
+    assert deps.api.captions[-1] == "📜 ES"
 
 
 async def test_slow_line_jobs_get_far_longer_than_5_minutes(env, monkeypatch):

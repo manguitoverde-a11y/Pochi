@@ -284,10 +284,11 @@ async def amain() -> None:
     deps.audio = app.audio = AudioButton(db, api, queue)   # 🎧 Just the audio under YouTube videos
 
     async def burn_found(*, chat_id, user_id, video_message_id, file_id, subs_text, status_message_id,
-                         video_name="", lang=None):
+                         video_name="", lang=None, caption=""):
         job = Job(id=new_job_id(), user_id=user_id, chat_id=chat_id, message_id=video_message_id, kind="subs",
                   site="local", payload={"file_id": file_id, "subs_text": subs_text, "subs_ext": ".srt",
                                          "offset": 0, "keep_message": True, "video_name": video_name, "lang": lang,
+                                         "base_caption": caption,
                                          "sub_style": await deps.prefs.sub_style(user_id)})
         job.status_message_id = status_message_id
         await queue.enqueue(job)
