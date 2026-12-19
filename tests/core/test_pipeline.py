@@ -1183,3 +1183,14 @@ async def test_low_priority_ffmpeg_runs_nice(tmp_path):
     ctx.low_priority = False
     await run_ffmpeg(ctx, ["-i", "a"], out, 10, "remux")
     assert ctx.runner.argv[0] == "ffmpeg"
+
+
+async def test_the_slow_line_works_on_the_sd_card_not_in_ram(env):
+    """🏴‍☠️🔥 A 1 GB movie plus its burned copy doesn't fit the RAM disk (it ran out at 80% once)."""
+    deps, src, tmp = env
+    src.behaviour = ["video"]
+    await run(deps, link(site="torrent"))
+    assert deps.settings.overflow_dir in src.calls[-1].parents
+    await run(deps, Job(id="FAST01", user_id=5, chat_id=5, message_id=1, kind="link", payload={"url": "https://y/2"},
+                        site="youtube"))
+    assert deps.settings.ram_scratch in src.calls[-1].parents      # everyday links stay fast, in RAM

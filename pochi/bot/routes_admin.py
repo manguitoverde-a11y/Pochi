@@ -134,17 +134,21 @@ async def update_cmd(message: Message, app: AppState) -> None:
     if not running:
         await update_when_idle(app.queue, update)
         return
-    await say(f"⏳ {running} download{'s' if running > 1 else ''} still going. I'll update as soon as "
-              f"{'they finish' if running > 1 else 'it finishes'}; new links wait in line until then.")
+    if await app.queue.running_slow():
+        await say("⏳ A torrent or subtitle burn is still going (those take a while). I'll update right after "
+                  "it. Other links keep working meanwhile.")
+    else:
+        await say(f"⏳ {running} download{'s' if running > 1 else ''} still going. I'll update as soon as "
+                  f"{'they finish' if running > 1 else 'it finishes'} (seconds, usually).")
 
     async def later() -> None:
         try:
             if await update_when_idle(app.queue, update) == "gave_up":
-                await app.api.send_text(chat, "⚠️ A download was still running after 30 minutes, so I skipped "
+                await app.api.send_text(chat, "⚠️ Something was still running after a long wait, so I skipped "
                                               "the update and went back to work. Send /update again later.")
         except Exception:
             log.exception("waiting update failed")
-            app.queue.paused = False
+            app.queue.paused = app.queue.hold_slow = False
     task = asyncio.create_task(later(), name="update-when-idle")
     _UPDATES.add(task)
     task.add_done_callback(_UPDATES.discard)

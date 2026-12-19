@@ -130,14 +130,25 @@ def tools_due(now: float, last_day: str | None) -> str | None:
     return None if last_day == today else today
 
 
-async def update_when_idle(queue, update, poll: float = 2.0, max_wait: float = 1800, sleep=None) -> str:
-    """/update while a download runs: start nothing new, let it finish, then update.
-    update() returns True when Pochi is about to restart (then she stays paused; the line resumes after
-    the restart), False when nothing changed (back to work). 'gave_up' if the download never finished."""
+async def update_when_idle(queue, update, poll: float = 2.0, max_wait: float = 1800, sleep=None,
+                           max_slow: float = 5 * 3600) -> str:
+    """/update while downloads run. A long 🔥 burn or 🏴‍☠️ torrent (the slow line) can take an hour: meanwhile
+    everyday links keep flowing and only new slow jobs wait. Then nothing new starts, the last quick ones
+    finish (seconds), and the update runs. update() returns True when Pochi is about to restart (then she
+    stays paused; the line resumes after the restart), False when nothing changed (back to work).
+    'gave_up' if something never finished."""
     sleep = sleep or asyncio.sleep
-    queue.paused = True
     restarting = False
+    queue.hold_slow = True
     try:
+        waited = 0.0
+        while await queue.running_slow() > 0:
+            if waited >= max_slow:
+                log.warning("Update cancelled: a slow job was still running after %d h", max_slow // 3600)
+                return "gave_up"
+            await sleep(poll)
+            waited += poll
+        queue.paused = True
         waited = 0.0
         while (await queue.counts())[1] > 0:
             if waited >= max_wait:
@@ -150,4 +161,5 @@ async def update_when_idle(queue, update, poll: float = 2.0, max_wait: float = 1
     finally:
         if not restarting:
             queue.paused = False
+            queue.hold_slow = False
             queue.wakeup.set()

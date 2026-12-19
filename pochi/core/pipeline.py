@@ -30,7 +30,7 @@ from ..processors.trim import TrimSpec, trim
 from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, UserFacingError,
                      bug_message, display)
 from .livestop import LiveStops
-from .models import FetchResult, Job, JobContext, MediaItem
+from .models import FetchResult, Job, JobContext, MediaItem, lane_of  # noqa: F401 (lane_of re-exported)
 from .netguard import ensure_public, system_resolve
 from .metrics import BROKEN_AFTER, StageTimer, broken_alert
 from .progress import Throttle
@@ -100,12 +100,6 @@ def subs_caption(lang: str | None, base: str = "") -> str:
     """The video's own caption + 📜 EN (which subtitles it has; burned in or not, you can tell by looking)."""
     tag = f"📜 {lang.upper()}" if lang else "📜"
     return f"{base} · {tag}" if base else tag
-
-
-def lane_of(job: Job) -> str:
-    if job.kind == "live":
-        return "live"
-    return "torrent" if job.site == "torrent" or job.kind == "subs" else "main"   # the slow line
 
 
 class Pipeline:
@@ -233,7 +227,8 @@ class Pipeline:
 
     async def _attempt(self, job: Job, stage: dict, *, force_overflow: bool) -> None:
         expected = job.payload.get("file_size") if job.kind != "link" else None
-        workdir = self.d.scratch.job_dir(job.id, expected_size=expected, force_overflow=force_overflow)
+        slow = lane_of(job) == "torrent"   # 🏴‍☠️🔥 movies + burned copies don't fit the RAM disk: SD card
+        workdir = self.d.scratch.job_dir(job.id, expected_size=expected, force_overflow=force_overflow or slow)
         try:
             async def report(name: str) -> None:
                 stage["name"] = name

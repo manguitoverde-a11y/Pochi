@@ -132,3 +132,44 @@ async def test_a_download_that_never_ends_cancels_the_update(q):
         return True
     assert await update_when_idle(q, update, sleep=sleep, poll=60, max_wait=120) == "gave_up"
     assert called == [] and not q.paused
+
+
+def slow(n):
+    j = job(n)
+    j.site = "torrent"
+    return j
+
+
+async def test_a_long_burn_doesnt_freeze_everyone_during_update(q):
+    """/update while a 🔥 burn runs (an hour): other links keep flowing, no new slow job starts, and the
+    update happens right after the burn (it doesn't give up after 30 min)."""
+    from pochi.core.updater import update_when_idle
+    await q.enqueue(slow(1))
+    burning = await q.claim_next(always)
+    await q.enqueue(slow(2)); await q.enqueue(job(3))
+    log, ticks = [], {"n": 0}
+
+    async def sleep(s):
+        ticks["n"] += 1
+        if ticks["n"] == 1:   # meanwhile: a friend's link goes through, the next torrent doesn't start
+            got = await q.claim_next(always)
+            log.append(("claimed", got.id if got else None, q.paused))
+            await q.finish(got.id, ok=True)
+        if ticks["n"] == 200:   # 200 polls of 60 s = well past 30 min: the burn ends
+            await q.finish(burning.id, ok=True)
+
+    async def update():
+        log.append(("update", [j.id for j in await q.waiting()]))
+        return True
+    assert await update_when_idle(q, update, sleep=sleep, poll=60) == "updated"
+    assert log == [("claimed", "J3", False), ("update", ["J2"])]
+
+
+async def test_slow_jobs_go_again_when_nothing_was_updated(q):
+    from pochi.core.updater import update_when_idle
+    await q.enqueue(slow(1))
+
+    async def update():
+        return False
+    await update_when_idle(q, update)
+    assert (await q.claim_next(always)).id == "J1"

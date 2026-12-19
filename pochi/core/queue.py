@@ -9,7 +9,7 @@ import time
 from typing import Awaitable, Callable
 
 from ..storage.db import Database
-from .models import Job
+from .models import Job, lane_of
 
 
 def _row_to_job(r) -> Job:
@@ -33,6 +33,7 @@ class JobQueue:
         self.clock = clock
         self.wakeup = asyncio.Event()
         self.paused = False   # /update is waiting for the running download: start nothing new
+        self.hold_slow = False   # /update is waiting for a long burn/torrent: start no new slow ones
 
     async def waiting(self) -> list[Job]:
         """Jobs in line (not started), oldest first."""
@@ -67,6 +68,8 @@ class JobQueue:
         rows = await self.db.fetchall("SELECT * FROM jobs WHERE status='queued' ORDER BY seq")
         for r in rows:
             job = _row_to_job(r)
+            if self.hold_slow and lane_of(job) == "torrent":
+                continue
             if not await is_ready(job):
                 continue
             n = await self.db.execute(
@@ -125,6 +128,11 @@ class JobQueue:
         row = await self.db.fetchone("SELECT COUNT(*) n FROM jobs WHERE site=? AND status IN ('queued','running')",
                                      (site,))
         return row["n"] if row else 0
+
+    async def running_slow(self) -> int:
+        """How many slow-line jobs (torrents, subtitle burns) are running right now."""
+        rows = await self.db.fetchall("SELECT * FROM jobs WHERE status='running'")
+        return sum(lane_of(_row_to_job(r)) == "torrent" for r in rows)
 
     async def counts(self) -> tuple[int, int]:
         rows = await self.db.fetchall("SELECT status, COUNT(*) n FROM jobs WHERE status IN ('queued','running') "
