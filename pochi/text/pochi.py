@@ -571,6 +571,7 @@ MILESTONE = (
     "💖 kyaa~ {n} downloads!! fank u for trusting pochi with all ur links uwu",
 )
 PROGRESS_ON, PROGRESS_OFF = "💗", "🤍"   # the progress bar
+TIME_LEFT = "{left} to go 💕"
 
 # --- sharing to the linked channel ---------------------------------------------------------------
 SHARE_BUTTON = "📢 Share to {channel}"

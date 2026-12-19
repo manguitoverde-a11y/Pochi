@@ -321,3 +321,42 @@ async def test_a_status_message_that_is_gone_stops_being_edited():
     await r.stage(j, "sending")
     assert api.edits == 1 and j.status_message_id is None
     await r.done(j)
+
+
+class EditApi(ActionApi):
+    def __init__(self):
+        super().__init__()
+        self.texts = []
+
+    async def edit_text(self, chat_id, message_id, text, **k):
+        self.texts.append(text)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("persona", ["pochi", "normal"])
+async def test_the_person_sees_how_long_is_left(persona):
+    """⏳ Under the bar: about how long is left, worked out from how fast it's going so far."""
+    from pochi.text import messages as M
+    api, now = EditApi(), {"t": 0.0}
+    r = ChatStatusReporter(api, action_interval=10, busy=False, clock=lambda: now["t"])
+    j = Job(id="E", user_id=1, chat_id=1, message_id=9, kind="subs", payload={}, site="local", status_message_id=5)
+    with M.speaking(persona):
+        await r.progress(j, "processing", 10)
+        assert "⏳" not in api.texts[-1]                   # too early to tell
+        now["t"] = 600
+        await r.progress(j, "processing", 30)             # 20% in 10 min -> 70% left = 35 min
+        assert "35 min" in api.texts[-1]
+        now["t"] = 610
+        await r.progress(j, "processing", 30.2)
+        now["t"] = 900
+        await r.progress(j, "processing", 32)
+        assert "⏳ about" in api.texts[-1]
+    await r.done(j)
+
+
+def test_time_left_reads_nicely():
+    from pochi.bot.status import time_left
+    assert time_left(90) == "about 2 min"
+    assert time_left(30) == "about 1 min"
+    assert time_left(3600 + 20 * 60) == "about 1 h 20 min"
+    assert time_left(2 * 3600) == "about 2 h"

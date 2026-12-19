@@ -65,6 +65,15 @@ def progress_bar(pct: float, cells: int = 10) -> str:
     return M.PROGRESS_ON * full + M.PROGRESS_OFF * (cells - full) + f" {pct:.0f}%"
 
 
+def time_left(seconds: float) -> str:
+    """90 -> 'about 2 min', 4800 -> 'about 1 h 20 min'."""
+    mins = max(1, round(seconds / 60))
+    if mins < 60:
+        return f"about {mins} min"
+    h, m = divmod(mins, 60)
+    return f"about {h} h" + (f" {m} min" if m else "")
+
+
 def stage_text(stage: str, seed: str | None = None) -> str:
     """A step's message. Pochi has a pool of lines per step: she picks one per job (the seed), so it
     doesn't change every time the progress bar updates, but varies from job to job."""
@@ -133,9 +142,10 @@ class ChatStatusReporter:
     While a job runs it also keeps a chat action (rich presence) visible: recording → uploading video."""
 
     def __init__(self, api, action_interval: float = ACTION_INTERVAL_S, cleaner=None, busy: bool = True,
-                 rng=None):
+                 rng=None, clock=time.monotonic):
         self.api = api
-        self.busy, self.rng = busy, rng or random.Random()
+        self.busy, self.rng, self.clock = busy, rng or random.Random(), clock
+        self._began: dict[tuple[str, str], tuple[float, float]] = {}   # (job, step) -> (when, % then)
         self.cleaner = cleaner   # failed downloads are tidied away with their link
         self.interval = action_interval
         self._action: dict[str, str] = {}
@@ -202,13 +212,22 @@ class ChatStatusReporter:
         elif job.status_message_id:
             await self._edit_status(job, stage_text(stage, seed=job.id), **self._buttons(job, stage))
 
+    def _left(self, job: Job, stage: str, pct: float) -> str:
+        """⏳ 'about 35 min left' from how fast it's gone so far ('' while it's too early to tell)."""
+        now = self.clock()
+        t0, p0 = self._began.setdefault((job.id, stage), (now, pct))
+        if pct - p0 < 2 or now - t0 < 20 or pct >= 100:
+            return ""
+        left = time_left((now - t0) / (pct - p0) * (100 - pct))
+        return "\n⏳ " + M.TIME_LEFT.format(left=left)
+
     async def progress(self, job: Job, stage: str, pct: float) -> None:
         self._set_action(job, stage)
+        text = f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}{self._left(job, stage, pct)}"
         if self._inline(job):
-            await self.api.edit_inline_text(self._inline(job), f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}")
+            await self.api.edit_inline_text(self._inline(job), text)
         elif job.status_message_id:
-            await self._edit_status(job, f"{stage_text(stage, seed=job.id)}\n{progress_bar(pct)}",
-                                    **self._buttons(job, stage))
+            await self._edit_status(job, text, **self._buttons(job, stage))
 
     async def waiting(self, job: Job, text: str) -> None:
         """Back in line (Instagram is resting): show when it should come."""
@@ -221,11 +240,17 @@ class ChatStatusReporter:
             await self.api.edit_text(job.chat_id, job.status_message_id, text)
 
     async def done(self, job: Job) -> None:
+        self._forget(job)
         await self.stop(job)
         if job.status_message_id:
             await self.api.delete(job.chat_id, job.status_message_id)
 
+    def _forget(self, job: Job) -> None:
+        for key in [k for k in self._began if k[0] == job.id]:
+            del self._began[key]
+
     async def failed(self, job: Job, text: str) -> None:
+        self._forget(job)
         await self.stop(job)
         msg = f"{M.FAILED_PREFIX}{text}"
         if self._inline(job):   # the placeholder in the other chat says what went wrong (and stays)

@@ -410,7 +410,7 @@ class Torrents:
                      hash=(answer.get("torrent_hash") or entry["hash"]).lower(), moved_at=self.clock())
         entry.pop("magnet", None)   # it's at Seedr now: the link isn't kept
         await self._save()
-        log.info("Torrent: added to Seedr (%s)", _ascii(entry["name"]))
+        log.info("Torrent: added to Seedr (#%s)", (entry.get("hash") or "??????")[:6])   # 🔒 no names in the log
         await self._say(entry, "At Seedr: starting… (I'll update this)")
 
     async def _show_line(self) -> None:

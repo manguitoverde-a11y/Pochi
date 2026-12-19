@@ -2,6 +2,7 @@
 Waiting on Seedr never blocks other links."""
 import json
 import logging
+import re
 
 import pytest
 
@@ -91,7 +92,9 @@ async def test_progress_then_the_finished_torrent_joins_the_line(setup, caplog):
     shown = [text for _, text in api.edits]
     assert any("40%" in s for s in shown) and any("100%" in s or "done" in s.lower() for s in shown)
     logs = caplog.messages
-    assert "Torrent: added to Seedr (Bunny)" in logs
+    added = [m for m in logs if m.startswith("Torrent: added to Seedr")]
+    assert len(added) == 1 and re.fullmatch(r"Torrent: added to Seedr \(#[0-9a-f]{6}\)", added[0])
+    assert not any("Bunny" in m for m in logs)        # 🔒 the name stays out of the log
     assert [m for m in logs if m.startswith("Torrent: at Seedr")] == [
         "Torrent: at Seedr 0%", "Torrent: at Seedr 10%", "Torrent: at Seedr 40%", "Torrent: at Seedr 100%"]
     assert "Torrent: done at Seedr" in logs and "Torrent: sending 1 file(s), joining the torrent line" in logs

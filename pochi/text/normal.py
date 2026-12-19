@@ -168,6 +168,7 @@ MILESTONE = (
     "🎉 {n} downloads with Pochi. It's been an honor serving you.",
 )
 PROGRESS_ON, PROGRESS_OFF = "▰", "▱"   # the progress bar
+TIME_LEFT = "{left} left"
 
 # --- sharing to the linked channel ---------------------------------------------------------------
 SHARE_BUTTON = "📢 Share to {channel}"
