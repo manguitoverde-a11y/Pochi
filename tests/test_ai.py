@@ -250,7 +250,8 @@ async def test_model_button_cycles_and_cleans_up(db):
     sw2 = AiSwitch(db, Measured(), AiLines(Engine()))
     await sw2.restore()
     assert sw2.engine.model == MODELS[1]                                # remembered across restarts
-    assert MODELS == ("qwen2.5:1.5b", "qwen3:1.7b", "qwen3.5:2b", "gemma3:1b")   # the boss's pick first
+    # one tap from the old default reaches an English-first model (Qwen once slipped into Chinese)
+    assert MODELS == ("qwen2.5:1.5b", "llama3.2:3b", "gemma3:1b", "qwen3:1.7b", "qwen3.5:2b")
 
 
 def test_free_ram_reads_the_pi():
@@ -618,3 +619,17 @@ async def test_the_phrases_screen_is_short_with_three_buttons():
     ai.enabled = False
     text, rows = phrases_view(ai)
     assert "off" in text and "/settings" in text and rows == []
+
+
+async def test_new_ones_now_really_means_now():
+    """After 🔄, chatting with Pochi (even the boss's own taps) doesn't hold the writer back; downloads still do."""
+    day = ["2026-12-16"]
+    ai = daily(Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(20)]), day)
+    await ai.refresh()
+    ai.poke()                                   # a message comes in
+    assert not ai.held()
+    while await ai.fill_once():
+        pass
+    await ai.finish_day()
+    ai.poke()                                   # batch done: back to the normal quiet rule
+    assert ai.held()

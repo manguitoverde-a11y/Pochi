@@ -14,7 +14,9 @@ from .perf import AiPerf, cpu_percent
 
 log = logging.getLogger(__name__)
 
-MODELS = ("qwen2.5:1.5b", "qwen3:1.7b", "qwen3.5:2b", "gemma3:1b")   # the 🔄 Model button cycles these
+# the 🔄 Model button cycles these. Llama 3.2 (Meta) and Gemma 3 (Google) think in English; the Qwen ones
+# (good Spanish) can slip into Chinese, so they come last.
+MODELS = ("qwen2.5:1.5b", "llama3.2:3b", "gemma3:1b", "qwen3:1.7b", "qwen3.5:2b")
 
 
 def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:

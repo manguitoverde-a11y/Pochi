@@ -149,6 +149,7 @@ class AiLines:
         self._strikes: dict[tuple[str, str], int] = collections.defaultdict(int)
         self._resting: dict[tuple[str, str], float] = {}   # slot -> when to try it again
         self._quiet_until = 0.0            # someone is using Pochi: wait until it's quiet
+        self.rush = False                  # the boss tapped 🔄: write now, chatting doesn't hold it back
 
     def hold(self, seconds: float) -> None:
         """Don't start new lines for a while."""
@@ -186,6 +187,7 @@ class AiLines:
         self._resting.clear()
         self.done_day = None
         self._quiet_until = 0.0
+        self.rush = True
         await self._save()
         log.info("AI: the boss asked for new lines; writing a fresh batch when Pochi is free")
 
@@ -193,6 +195,7 @@ class AiLines:
         """🗑 Back to the saved lines until tomorrow."""
         self.ready.clear()
         self.done_day = self.day = self.today()
+        self.rush = False
         await self._save()
         log.info("AI: the boss removed today's lines; saved lines only until tomorrow")
 
@@ -210,6 +213,7 @@ class AiLines:
     async def finish_day(self) -> None:
         """Every message has its lines for today: save them, then the model sleeps until tomorrow."""
         self.done_day = self.day = self.today()
+        self.rush = False
         kept = self.count()
         await self._save()
         log.info("AI: today's lines are ready (%d), next batch tomorrow", kept)
@@ -285,8 +289,10 @@ class AiLines:
         return True
 
     def poke(self) -> None:
-        """Someone is using Pochi: no writing until things are quiet again for IDLE_S."""
-        self.hold(IDLE_S)
+        """Someone is using Pochi: no writing until things are quiet again for IDLE_S (not while the boss's
+        🔄 batch is being written: then only downloads pause it)."""
+        if not self.rush:
+            self.hold(IDLE_S)
 
     async def _write_unless_busy(self, busy) -> bool | None:
         """One line, dropped half-way (None) the moment Pochi gets busy: downloads get the whole Pi."""
