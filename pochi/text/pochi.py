@@ -551,7 +551,8 @@ HELP_PAGES = {
               "/seedr — connect torrents 🏴‍☠️\n"
               "/opensubs — connect subtitles 💬\n"
               "/backup — a copy of my data (send it back to restore)\n"
-              "/perf — how each site is doing · /report — my week",
+              "/perf — how each site is doing · /report — my week\n"
+              "/phrases — my 🧠 AI phrases: see, renew or remove",
     "looks": "🎨 looks\n"
              "/label — give a site its own caption\n"
              "/pfp — my profile picture from a video or photo",

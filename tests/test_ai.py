@@ -1,6 +1,7 @@
 """🧠 The experimental AI: a small model writes fresh lines in each personality while Pochi is idle.
 Every line it writes has to pass the same rules as the saved ones, or it's thrown away."""
 import asyncio
+import json
 
 import pytest
 
@@ -560,3 +561,60 @@ async def test_changing_the_model_is_logged(db, caplog):
     with caplog.at_level(logging.INFO, logger="pochi.ai.switch"):
         new = await sw.next_model()
     assert f"AI model: switching from {MODELS[0]} to {new} (the old one is deleted)" in caplog.messages
+
+
+def test_lines_are_english_with_at_most_a_little_japanese():
+    """Once the model answered in Chinese (打包好了…). English only; a Japanese word or kaomoji is cute."""
+    assert check_line("打包好了，准备让大点 😊", "pochi", "SENDING") is not None
+    assert check_line("ur video is ready, 打包好了 pochi did it 😊", "pochi", "SENDING") is not None   # han, no kana
+    assert check_line("готово, отправляю 💕", "pochi", "SENDING") is not None
+    assert check_line("sending it ur way, arigatou ありがと~ 💕", "pochi", "SENDING") is None
+    assert check_line("sending it ur way rn~ (｡•̀ᴗ-)✧", "pochi", "SENDING") is None
+
+
+def test_the_model_is_told_to_write_in_english():
+    from pochi.ai.writer import PROFILES
+    assert "English" in PROFILES["pochi"] and "Chinese" in PROFILES["pochi"]
+
+
+async def test_the_boss_can_see_every_phrase_in_use():
+    from pochi.ai.writer import phrases_text
+    kv, day = Kv(), ["2026-12-16"]
+    ai = daily(Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(10)]), day, store=kv)
+    while await ai.fill_once():
+        pass
+    text = phrases_text(ai)
+    assert "QUEUED" in text and "ur #{pos} in line, take 0~ ✨" in text and text.count("take") == 3
+    assert ai.count() == 3
+
+
+async def test_new_phrases_now_and_remove_them():
+    """🔄 throws today's away and writes fresh ones as soon as Pochi is free; 🗑 removes them until tomorrow."""
+    kv, day = Kv(), ["2026-12-16"]
+    ai = daily(Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(20)]), day, store=kv)
+    while await ai.fill_once():
+        pass
+    await ai.finish_day()
+    ai.hold(600)
+    await ai.refresh()
+    assert ai.count() == 0 and ai.due() and not ai.held()          # writes again right away
+    assert json.loads(await kv.kv_get("ai_lines"))["lines"] == []
+    while await ai.fill_once():
+        pass
+    await ai.remove_all()
+    assert ai.count() == 0 and not ai.due()                        # back to the saved lines until tomorrow
+    assert ai.take("pochi", "QUEUED") is None
+
+
+async def test_the_phrases_screen_is_short_with_three_buttons():
+    from pochi.ai.writer import phrases_view
+    day = ["2026-12-16"]
+    ai = daily(Engine(*[f"ur #{{pos}} in line, take {i}~ ✨" for i in range(10)]), day)
+    while await ai.fill_once():
+        pass
+    text, rows = phrases_view(ai)
+    assert text.startswith("🧠 AI phrases") and "3 in use today" in text and len(text.splitlines()) <= 9
+    assert [d for r in rows for _, d in r] == ["ph:all", "ph:new", "ph:del"]
+    ai.enabled = False
+    text, rows = phrases_view(ai)
+    assert "off" in text and "/settings" in text and rows == []

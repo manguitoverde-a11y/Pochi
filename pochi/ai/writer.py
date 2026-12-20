@@ -36,7 +36,8 @@ BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bar
 PROFILES = {
     "pochi": ("Your style: sweet, bubbly and a little dramatic, like a cute anime streamer friend. Only lowercase, "
               "words like uwu, owo, hehe, rn, ur, kaomoji like (｡•̀ᴗ-)✧ ♡ ☆ and emojis like 💕 ✨ 🎀. Never mention "
-              "pets or dogs. The admin is called the boss."),
+              "pets or dogs. The admin is called the boss. Write in English; a Japanese word like kawaii or "
+              "arigatou is fine now and then. Never Chinese, never any other language."),
     "normal": ("Your style: a refined hotel concierge. Calm, courteous, understated and a little dry. Short, "
                "complete sentences with proper capitalization. No emojis, no slang, no exclamation marks."),
 }
@@ -85,6 +86,21 @@ def check_line(line: str, persona: str, key: str) -> str | None:
         return "pochi writes in lowercase"
     if line in pool:
         return "a copy of a saved line"
+    return _language(line)
+
+
+def _language(line: str) -> str | None:
+    """English, with at most a little Japanese (kana) and kaomoji. The model once answered in Chinese."""
+    words = re.sub(r"\{\w+\}|/\w+", "", line)
+    letters = [c for c in words if c.isalpha()]
+    latin = sum(c.isascii() for c in letters)
+    kana = sum("\u3040" <= c <= "\u30ff" for c in letters)
+    han = sum("\u4e00" <= c <= "\u9fff" for c in letters)
+    if han and not kana:
+        return "chinese"
+    others = len(letters) - latin - kana - han
+    if latin < 0.6 * len(letters) or others > 2:   # kaomoji letters (ᴗ, ω) are a few at most
+        return "not english"
     return None
 
 
@@ -154,6 +170,32 @@ class AiLines:
         self.ready.clear()
         self.day = self.done_day = None    # switched back on: a fresh batch
 
+    def count(self) -> int:
+        return sum(len(q) for q in self.ready.values())
+
+    async def _save(self) -> None:
+        if self.store is not None:
+            with contextlib.suppress(Exception):
+                await self.store.kv_set("ai_lines", json.dumps(
+                    {"day": self.day, "lines": [[p, k, list(q)] for (p, k), q in self.ready.items() if q]}))
+
+    async def refresh(self) -> None:
+        """🔄 The boss wants new ones: today's go, and the writer starts again as soon as Pochi is free."""
+        self.ready.clear()
+        self._strikes.clear()
+        self._resting.clear()
+        self.done_day = None
+        self._quiet_until = 0.0
+        await self._save()
+        log.info("AI: the boss asked for new lines; writing a fresh batch when Pochi is free")
+
+    async def remove_all(self) -> None:
+        """🗑 Back to the saved lines until tomorrow."""
+        self.ready.clear()
+        self.done_day = self.day = self.today()
+        await self._save()
+        log.info("AI: the boss removed today's lines; saved lines only until tomorrow")
+
     def due(self) -> bool:
         """Today's batch isn't finished yet."""
         return self.done_day != self.today()
@@ -168,11 +210,8 @@ class AiLines:
     async def finish_day(self) -> None:
         """Every message has its lines for today: save them, then the model sleeps until tomorrow."""
         self.done_day = self.day = self.today()
-        kept = sum(len(q) for q in self.ready.values())
-        if self.store is not None:
-            with contextlib.suppress(Exception):
-                await self.store.kv_set("ai_lines", json.dumps(
-                    {"day": self.day, "lines": [[p, k, list(q)] for (p, k), q in self.ready.items() if q]}))
+        kept = self.count()
+        await self._save()
         log.info("AI: today's lines are ready (%d), next batch tomorrow", kept)
         with contextlib.suppress(Exception):
             await self.engine.unload()     # its RAM comes back until tomorrow
@@ -277,3 +316,29 @@ class AiLines:
                     wait = 60.0
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(stop.wait(), wait)
+
+
+def phrases_text(lines: AiLines) -> str:
+    """Every AI phrase in use today, by message, as plain text (sent to the boss as a file)."""
+    out = [f"AI phrases for {lines.day or 'today'}: {lines.count()}", ""]
+    for (persona, key), q in sorted(lines.ready.items()):
+        if q:
+            out.append(f"[{key}]")
+            out += [f"  {line}" for line in q]
+            out.append("")
+    return "\n".join(out)
+
+
+def phrases_view(lines: AiLines) -> tuple[str, list]:
+    """/phrases for the boss: how many AI phrases are in use, a few of them, and what to do about them."""
+    if not lines.enabled:
+        return ("🧠 The AI is off, so Pochi only uses her saved phrases.\n"
+                "Turn it on in /settings → 👑 Boss → 🧠 AI."), []
+    n = lines.count()
+    if n:
+        some = random.sample([l for q in lines.ready.values() for l in q], min(3, n))
+        body = f"{n} in use today, mixed with her saved ones.\n\nA few:\n" + "\n".join(f"• {l}" for l in some)
+    else:
+        body = "None in use right now: she's using her saved phrases."
+    return (f"🧠 AI phrases\n{body}",
+            [[("📄 See all", "ph:all")], [("🔄 New ones now", "ph:new")], [("🗑 Remove today's", "ph:del")]])

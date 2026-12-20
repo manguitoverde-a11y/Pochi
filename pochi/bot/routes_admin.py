@@ -11,7 +11,7 @@ from pathlib import Path
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from .. import browsers
 from ..findsubs import NOT_CONNECTED, NOT_YOURS
@@ -27,6 +27,7 @@ from ..core.report import build_weekly
 from ..core.updater import self_update, update_reply, update_when_idle
 from ..text.captions import set_custom_label
 from ..text import messages as M
+from ..ai.writer import phrases_text, phrases_view
 from .access import is_admin
 from .autodelete import keep, tidy
 from ..delivery.aiogram_api import keyboard
@@ -320,6 +321,38 @@ async def restore_answer(cb: CallbackQuery, app: AppState) -> None:
     await app.db.kv_set("restart_notice", str(cb.message.chat.id))
     if app.request_restart is not None:
         app.request_restart()
+
+
+@router.message(Command("phrases"))
+async def phrases_cmd(message: Message, app: AppState) -> None:
+    """The boss: the 🧠 AI phrases in use today, with See all / New ones now / Remove today's."""
+    if not is_admin(message.from_user.id, app.settings) or app.ai is None:
+        await message.answer(M.NO_LINK)
+        return
+    text, rows = phrases_view(app.ai.lines)
+    await message.answer(text, reply_markup=keyboard(rows) if rows else None)
+
+
+@router.callback_query(F.data.startswith("ph:"))
+async def phrases_tap(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
+        await cb.answer()
+        return
+    lines, what = app.ai.lines, cb.data.split(":", 1)[1]
+    if what == "all":
+        await cb.answer()
+        await cb.message.answer_document(BufferedInputFile(phrases_text(lines).encode("utf-8"), "ai-phrases.txt"))
+        return
+    if what == "new":
+        await lines.refresh()
+        await cb.answer("🔄 Out with the old ones. New ones get written as soon as Pochi is free.",
+                        show_alert=True)
+    elif what == "del":
+        await lines.remove_all()
+        await cb.answer("🗑 Removed. Only her saved phrases until tomorrow.", show_alert=True)
+    text, rows = phrases_view(lines)
+    with contextlib.suppress(Exception):
+        await cb.message.edit_text(text, reply_markup=keyboard(rows) if rows else None)
 
 
 @router.message(Command("report"))
