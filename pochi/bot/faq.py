@@ -98,9 +98,9 @@ TOPICS = (
           "📢 When the boss has linked a channel, a Share button appears under your downloads for 30 seconds. "
           "Tap it and I'll post the same file there."),
     Topic("live", r"\blive\b|stream|en vivo|directo|transmision|\bgrab(ar|a|as)\b",
-          "🔴 /live + a stream link and i'll record up to 3:30 of it~ want less? /live link 1:00. done early? "
+          "🔴 /live + a stream link and i'll record up to 3:30 of it (45 min with 🚀 big files)~ want less? /live link 1:00. done early? "
           "tap ⏹ Stop and send (or /livestop) 💕",
-          "🔴 /live with a stream link records up to 3:30. For less, add a time: /live link 1:00. "
+          "🔴 /live with a stream link records up to 3:30 (45 minutes with 🚀 Big files). For less, add a time: /live link 1:00. "
           "To finish early, tap ⏹ Stop and send (or send /livestop)."),
     Topic("trim", r"\btrim|\bcut|cort(ar|o|a)\b|recort",
           "✂️ put /trim 0:10-0:45 in the video's caption (or reply to the video with it) and i cut that part "

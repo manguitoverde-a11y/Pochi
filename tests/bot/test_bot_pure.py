@@ -252,7 +252,7 @@ def test_live_args_errors(args):
     from pochi.text import messages as M
     with pytest.raises(ValueError) as e:
         parse_live(args)
-    assert str(e.value) == M.LIVE_USAGE
+    assert "/live" in str(e.value) and "3:30" in str(e.value) and "{" not in str(e.value)
 
 
 def test_chat_states_change_with_what_pochi_is_doing():

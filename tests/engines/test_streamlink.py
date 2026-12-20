@@ -99,15 +99,27 @@ def test_live_caption_shows_who_is_streaming(url, author, title, caption):
     assert live_caption(url, author, title) == caption
 
 
-def test_live_recordings_max_out_at_three_and_a_half_minutes():
-    import re
-    from pathlib import Path as P
-    from pochi.bot.parsing import LIVE_MAX_S
-    from pochi.engines import streamlink
-    assert LIVE_MAX_S == streamlink.MAX_SECONDS == 210
-    texts = "".join(P(f"pochi/{f}").read_text(encoding="utf-8") for f in
-                    ("text/pochi.py", "text/normal.py", "bot/identity.py"))
-    assert "2:" + "00" not in texts and "2:" + "30" not in texts and "max 3:30" in texts
+def test_live_recordings_last_3_30_normally_and_45_min_with_big_files():
+    """50 MB can't hold more than ~3:30 of a stream; with 🚀 Big files (1.8 GB) a live can run 45 minutes."""
+    from pochi.bot.parsing import LIVE_BIG_MAX_S, LIVE_MAX_S, live_max_text, parse_live
+    assert (LIVE_MAX_S, LIVE_BIG_MAX_S) == (210, 2700)
+    assert parse_live("https://twitch.tv/x") == ("https://twitch.tv/x", 210)
+    assert parse_live("https://twitch.tv/x", max_s=LIVE_BIG_MAX_S) == ("https://twitch.tv/x", 2700)
+    assert parse_live("https://twitch.tv/x 45:00", max_s=LIVE_BIG_MAX_S)[1] == 2700
+    assert parse_live("https://twitch.tv/x 50:00", max_s=LIVE_BIG_MAX_S)[1] == 2700      # capped
+    assert parse_live("https://twitch.tv/x 10:00")[1] == 210                              # no big files: 3:30
+    assert (live_max_text(210), live_max_text(2700)) == ("3:30", "45 min")
+
+
+def test_the_usage_line_says_the_real_limit():
+    from pochi.bot.parsing import LIVE_BIG_MAX_S, parse_live
+    from pochi.text import messages as M
+    for persona in ("pochi", "normal"):
+        with M.speaking(persona):
+            with pytest.raises(ValueError) as e:
+                parse_live("", max_s=LIVE_BIG_MAX_S)
+            assert "45 min" in str(e.value) and "{" not in str(e.value)
+
 
 
 TIKTOK = RunResult(0, '{"metadata": {"author": "someone"}, "streams": {"h264_ao": {}, "h265_ld": {}, "h265_sd": {}, '

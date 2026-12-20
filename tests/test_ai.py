@@ -25,13 +25,13 @@ class Engine:
 # --- the rules ------------------------------------------------------------------------------------
 
 def test_lines_must_keep_placeholders_commands_and_numbers():
-    assert must_keep(pochi.LIVE_USAGE) >= {"/live", "3:30"}
+    assert must_keep(pochi.LIVE_USAGE) >= {"/live"}
     assert check_line("ur #{pos} in line, hang on a sec~ ✨", "pochi", "QUEUED") is None
     assert check_line("ur next in line~", "pochi", "QUEUED") is not None                 # lost {pos}
     assert check_line("ur #{pos} in line, {time} uwu", "pochi", "QUEUED") is not None    # made one up
     assert check_line("ur #{pos} in line {", "pochi", "QUEUED") is not None              # broken braces
-    assert check_line("send /live + a link (max 1:00) uwu", "pochi", "LIVE_USAGE") is not None   # dropped "3:30"
-    assert check_line("send /live + a link, add 1:00 for less (max 3:30) uwu 🔴", "pochi", "LIVE_USAGE") is None
+    assert check_line("send /live + a link (max 1:00) uwu", "pochi", "LIVE_USAGE") is not None   # dropped {max}
+    assert check_line("send /live + a link, add 1:00 for less (max {max}) uwu 🔴", "pochi", "LIVE_USAGE") is None
 
 
 def test_lines_keep_each_personality_and_the_house_rules():

@@ -43,7 +43,13 @@ def audio_source(urls: list[str], *, own_video: bool, reply_video: bool, reply_u
 
 
 _TIME = re.compile(r"^(?:(\d+):)?(\d+)(?::(\d+))?$")
-LIVE_MAX_S, LIVE_MIN_S = 210, 5
+LIVE_MAX_S, LIVE_MIN_S = 210, 5      # 3:30 fits Telegram's normal 50 MB
+LIVE_BIG_MAX_S = 45 * 60              # 🚀 Big files (1.8 GB): a live can run 45 minutes
+
+
+def live_max_text(max_s: int) -> str:
+    """210 -> '3:30', 2700 -> '45 min' (for the messages)."""
+    return f"{max_s // 60} min" if max_s % 60 == 0 else f"{max_s // 60}:{max_s % 60:02d}"
 
 
 def _seconds(token: str) -> int | None:
@@ -57,10 +63,11 @@ def _seconds(token: str) -> int | None:
     return total
 
 
-def parse_live(args: str) -> tuple[str, int]:
-    """'/live <link> [m:ss]' -> (link, seconds), at most 3:30."""
-    from ..text.messages import LIVE_USAGE
-    url, seconds = None, LIVE_MAX_S
+def parse_live(args: str, max_s: int = LIVE_MAX_S) -> tuple[str, int]:
+    """'/live <link> [m:ss]' -> (link, seconds), at most max_s (3:30, or 45 min with 🚀 Big files)."""
+    from ..text import messages as M
+    LIVE_USAGE = M.LIVE_USAGE.format(max=live_max_text(max_s))
+    url, seconds = None, max_s
     for token in (args or "").split():
         if token.lower().startswith(("http://", "https://")) and url is None:
             url = token
@@ -70,7 +77,7 @@ def parse_live(args: str) -> tuple[str, int]:
             raise ValueError(LIVE_USAGE)
     if url is None or seconds < LIVE_MIN_S:
         raise ValueError(LIVE_USAGE)
-    return url, min(seconds, LIVE_MAX_S)
+    return url, min(seconds, max_s)
 
 
 LABEL_USAGE = ("Use /label site emoji name, e.g. /label vimeo.com 🟦 Vimeo\n"

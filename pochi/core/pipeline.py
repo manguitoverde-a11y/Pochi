@@ -23,6 +23,7 @@ from ..text import messages as M
 from ..text.captions import host_of
 from ..processors.convert import convert
 from ..processors.probe import probe
+from ..processors.split import split_parts
 from ..processors.details import add_details
 from ..processors.subtitles import as_file, burn, is_subtitle, language_of
 from ..processors.telegram_ready import make_telegram_ready
@@ -227,7 +228,7 @@ class Pipeline:
 
     async def _attempt(self, job: Job, stage: dict, *, force_overflow: bool) -> None:
         expected = job.payload.get("file_size") if job.kind != "link" else None
-        slow = lane_of(job) == "torrent"   # 🏴‍☠️🔥 movies + burned copies don't fit the RAM disk: SD card
+        slow = lane_of(job) in ("torrent", "live")   # 🏴‍☠️🔥🔴 movies, burns and 45-min lives: SD card
         workdir = self.d.scratch.job_dir(job.id, expected_size=expected, force_overflow=force_overflow or slow)
         try:
             async def report(name: str) -> None:
@@ -248,7 +249,8 @@ class Pipeline:
             ctx = JobContext(job=job, workdir=workdir, settings=self.d.settings, runner=self.d.runner,
                              ig_guard=self.d.ig_guard, sessions=self.d.sessions, http=self.d.http, report=report,
                              progress=progress, more_time=lambda s: self._extend(job, s),
-                             low_priority=lane_of(job) == "torrent", keep_codecs=job.site == "torrent")
+                             low_priority=lane_of(job) == "torrent", keep_codecs=job.site in ("torrent", "live"),
+                             allow_parts=job.kind == "live")
             if job.kind == "link":
                 await self._link(job, ctx, report)
             elif job.kind == "live":
@@ -390,7 +392,8 @@ class Pipeline:
         await self._after_delivery(job, sent, result.caption, [f.message_id for f in sent if f.message_id])
 
     async def _live(self, job: Job, ctx: JobContext, report) -> None:
-        """/live: record up to 3:30 of a stream, then send it like any video (squished if over 50 MB)."""
+        """/live: record a stream (3:30, or 45 min with 🚀 Big files), then send it like any video: copied,
+        never re-made, and in parts if it's past the limit."""
         url, seconds = job.payload["url"], int(job.payload["seconds"])
         self._extend(job, seconds + self.d.settings.timeout_live_extra_s)   # recording + time to finish
         await ensure_public(url, self.d.resolve or system_resolve)
@@ -414,9 +417,10 @@ class Pipeline:
         await report("processing")
         async with self.heavy:
             item = await make_telegram_ready(ctx, MediaItem(src, "video"), max_duration=rec.max_seconds or seconds)
+            items = await split_parts(ctx, item, self.d.settings.max_upload_bytes)
         caption = live_caption(url, rec.author, rec.title)
-        sent = await self._send(job, FetchResult([item], caption, "live"), report, ctx)
-        await self._count(job, [item.kind], src.stat().st_size if src.exists() else 0)
+        sent = await self._send(job, FetchResult(items, caption, "live"), report, ctx)
+        await self._count(job, [i.kind for i in items], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
 
     async def _media(self, job: Job, ctx: JobContext, report) -> None:

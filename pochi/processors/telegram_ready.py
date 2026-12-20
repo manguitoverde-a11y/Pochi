@@ -108,6 +108,8 @@ async def fit(ctx: JobContext, path: Path, info: ProbeInfo) -> MediaItem:
                 path.unlink(missing_ok=True)
                 path = out
             return MediaItem(path, "video")
+    if plan == "too_big" and getattr(ctx, "allow_parts", False):
+        return MediaItem(path, "video")   # the caller cuts it into parts
     if plan == "too_big":
         raise TooLarge(size, limit_mb=ctx.settings.max_upload_bytes // 1_000_000, message=M.TOO_BIG_EVEN_BIG)
     return MediaItem(path, "video")
@@ -129,7 +131,8 @@ async def make_telegram_ready(ctx: JobContext, item: MediaItem, max_duration: fl
     if not info.vcodec:
         check_size(ctx, item.path)
         return MediaItem(item.path, "audio" if info.acodec else item.kind)
-    if size_plan(ctx.settings, item.path.stat().st_size, info.duration) != "send":
+    plan = size_plan(ctx.settings, item.path.stat().st_size, info.duration)
+    if plan == "squeeze" or (plan == "too_big" and not getattr(ctx, "allow_parts", False)):
         return await fit(ctx, item.path, info)  # compressing also converts: skip the separate remux
     out = item.path.with_name(item.path.stem + ".tg.mp4")
     await remux_for_telegram(ctx, item.path, out, info)

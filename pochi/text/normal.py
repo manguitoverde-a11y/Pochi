@@ -82,13 +82,13 @@ TRIM_ORDER = "The end time needs to come after the start time."
 TRIM_PAST_END = "The video is only {length} long."
 NO_VIDEO_TO_EDIT = "Reply to a video (or send one) with /trim or /convert, and I'll see to it."
 RECORDING = (
-    "🔴 Recording the live stream for you (up to 3:30)…",
-    "🔴 Now recording the stream (up to 3:30)…",
-    "🔴 The stream is being recorded for you (up to 3:30)…",
+    "🔴 Recording the live stream for you…",
+    "🔴 Now recording the stream…",
+    "🔴 The stream is being recorded for you…",
 )
 TRY_LIVE = "That's a live channel. Send /live with the link and I'll record it."
 NOT_LIVE = "That channel isn't live at the moment."
-LIVE_USAGE = "Send /live with a stream link. Add a time like 1:00 for a shorter clip (max 3:30)."
+LIVE_USAGE = "Send /live with a stream link. Add a time like 1:00 for a shorter clip (max {max})."
 NO_AUDIO = "That video has no sound, I'm afraid."
 AUDIO_TOO_LONG = "Too long, I'm afraid: even at modest quality the audio won't fit in 50 MB."
 SUBS_USAGE = ("💬 Send the subtitle file (.srt) as a reply to the video, with /subs as its caption. "
@@ -121,7 +121,7 @@ HELP_PAGES = {
     "links": "🔗 Links\n"
              "Send a link: TikTok, Instagram, X, Reddit, YouTube, Facebook, Twitch and many more.\n"
              "/audio + link — just the sound, as an MP3\n"
-             "/live + link — record a live stream (3:30 max)\n"
+             "/live + link — record a live stream (3:30, or 45 min with 🚀 Big files)\n"
              "   Shorter: /live link 1:00\n"
              "   Done early: tap ⏹ Stop and send (or /livestop)",
     "edit": "✂️ Edit a video (up to 20 MB)\n"

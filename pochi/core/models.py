@@ -89,6 +89,7 @@ class JobContext:
     more_time: Callable[[float], None] | None = None   # slow work: give the job this many more seconds
     low_priority: bool = False   # the slow line (torrents): ffmpeg runs "nice", so other downloads stay quick
     keep_codecs: bool = False    # torrents: HEVC/H.264 are only repackaged, never rebuilt (seconds, not an hour)
+    allow_parts: bool = False    # /live: past the limit it goes out in parts instead of failing
 
 
 def lane_of(job: "Job") -> str:

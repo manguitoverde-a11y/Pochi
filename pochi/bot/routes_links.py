@@ -15,7 +15,7 @@ from ..seedr import find_magnets
 from . import faq
 from .access import is_admin
 from .autodelete import keep, tidy
-from .parsing import command_name, parse_live
+from .parsing import LIVE_BIG_MAX_S, LIVE_MAX_S, command_name, parse_live
 from .state import AppState
 from .status import queued_text
 
@@ -25,7 +25,8 @@ router = Router(name="links")
 @router.message(Command("live"))
 async def live(message: Message, app: AppState, command: CommandObject) -> None:
     try:
-        url, seconds = parse_live(command.args or "")
+        url, seconds = parse_live(command.args or "",
+                                  max_s=LIVE_BIG_MAX_S if app.settings.big_files else LIVE_MAX_S)
     except ValueError as e:
         await message.reply(str(e))
         return

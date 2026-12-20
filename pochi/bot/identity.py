@@ -20,7 +20,7 @@ USER_COMMANDS = [   # 🗂️ the "/" menu: just the everyday ones (everything e
     ("info", "ur stats 📊"),
     ("status", "how long the line is ⏳"),
     ("audio", "just the sound, as mp3 🎧"),
-    ("live", "record a live stream (3:30 max) 🔴"),
+    ("live", "record a live stream 🔴"),
     ("trim", "cut a video ✂️"),
     ("convert", "turn a video into mp4 🎬"),
     ("subs", "put subtitles on a video 💬"),
