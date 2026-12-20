@@ -28,7 +28,7 @@ def test_every_boss_command_is_in_the_boss_help():
     from pochi.text import messages as M
     every = M.help_text(is_admin=True)
     for cmd in ("users", "adduser", "removeuser", "channel", "cookies", "update", "perf", "report", "backup",
-                "label", "pfp", "seedr", "opensubs", "livestop", "subs", "phrases"):
+                "label", "pfp", "seedr", "opensubs", "livestop", "subs", "phrases", "aimodel"):
         assert f"/{cmd}" in every, cmd
 
 

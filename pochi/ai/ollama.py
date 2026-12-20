@@ -12,7 +12,7 @@ import urllib.request
 
 log = logging.getLogger(__name__)
 
-MODEL = "qwen2.5:1.5b"     # about 1 GB; the boss's pick (good Spanish, quick enough on a Pi 5)
+MODEL = "hf.co/SicariusSicariiStuff/Fiendish_LLAMA_3B_GGUF:Q4_K_M"   # 2.2 GB; see ai/switch.py DEFAULT_MODEL
 URL = "http://127.0.0.1:11434"
 THREADS = 2
 KEEP_ALIVE = "5m"

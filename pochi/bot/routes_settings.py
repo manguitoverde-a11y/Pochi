@@ -114,18 +114,6 @@ async def ai_toggle(cb: CallbackQuery, app: AppState) -> None:
     await cb.answer(note, show_alert=alert)
 
 
-@router.callback_query(F.data == "ai:model")
-async def ai_model(cb: CallbackQuery, app: AppState) -> None:
-    """🔄 Try the next AI model (the old one is deleted; its numbers start fresh)."""
-    if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
-        await cb.answer()
-        return
-    model = await app.ai.next_model()
-    text, rows = await _boss_view(app)
-    await cb.message.edit_text(text, reply_markup=keyboard(rows))
-    await cb.answer(f"🔄 Now using {model}" + (" (downloading it first)" if app.ai.state == "downloading" else ""))
-
-
 @router.callback_query(F.data.in_({"boss:open", "boss:back"}))
 async def boss_page(cb: CallbackQuery, app: AppState) -> None:
     """👑 Boss settings opens in place; ‹ Back (set:home, or an old boss:back) returns to the topics."""

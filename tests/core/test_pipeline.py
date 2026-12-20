@@ -199,7 +199,7 @@ async def test_unexpected_exception_is_bug_message(env, caplog):
     src.behaviour = [ZeroDivisionError("boom")]
     with caplog.at_level(logging.ERROR):
         await run(deps, link())
-    assert deps.status.events[-1] == ("failed", "uwaa pochi tripped and fell 💫 (job ABC123)")
+    assert deps.status.events[-1] == ("failed", "i tripped and fell 💫 (job ABC123)")
     assert "ZeroDivisionError" in caplog.text and job_dirs(tmp) == []
 
 
@@ -431,7 +431,7 @@ async def test_finished_jobs_leave_no_trace(env):
 async def test_local_network_link_is_refused_before_downloading(env):
     deps, src, tmp = env
     await run(deps, link("http://192.168.1.1/admin"))
-    assert src.calls == [] and deps.status.events[-1][1] == "h-hey! no private network links pwease!! 🥺"
+    assert src.calls == [] and deps.status.events[-1][1] == "no private network links, cutie 🥺"
 
 
 async def test_stale_cached_file_is_downloaded_again(env):

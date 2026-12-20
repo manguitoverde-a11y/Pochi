@@ -177,8 +177,7 @@ def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
             + (f"\n\n{ai_summary}" if ai_summary else ""))
     return text, [[("➖ 5", "igb:-5"), (f"📸 {budget}/day", "noop"), ("➕ 5", "igb:+5")],
                   [(f"🚀 Big files  {BIG_MARK.get(big, OFF)}", "big:ask")],
-                  [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")]
-                  + ([(f"🔄 Model: {ai_model}", "ai:model")] if ai_model else []),
+                  [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")],
                   [("🏴‍☠️ Torrents  " + ("👥 Everyone" if torrents_everyone else "👑 Boss only"), "tor:toggle")],
                   BACK]
 

@@ -27,6 +27,7 @@ from ..core.report import build_weekly
 from ..core.updater import self_update, update_reply, update_when_idle
 from ..text.captions import set_custom_label
 from ..text import messages as M
+from ..ai.switch import short_model, valid_model
 from ..ai.writer import phrases_text, phrases_view
 from .access import is_admin
 from .autodelete import keep, tidy
@@ -321,6 +322,27 @@ async def restore_answer(cb: CallbackQuery, app: AppState) -> None:
     await app.db.kv_set("restart_notice", str(cb.message.chat.id))
     if app.request_restart is not None:
         app.request_restart()
+
+
+@router.message(Command("aimodel"))
+async def aimodel_cmd(message: Message, app: AppState, command: CommandObject) -> None:
+    """The boss: which 🧠 model writes the phrases, and try another (/aimodel <name>, /aimodel default)."""
+    if not is_admin(message.from_user.id, app.settings) or app.ai is None:
+        await message.answer(M.NO_LINK)
+        return
+    arg = (command.args or "").strip()
+    if not arg:
+        await message.answer(f"🧠 Model: {short_model(app.ai.engine.model)}\n\n"
+                             "Try another: /aimodel name (from ollama.com, or hf.co/… from Hugging Face)\n"
+                             "Back to the usual one: /aimodel default")
+        return
+    if arg.lower() != "default" and not valid_model(arg):
+        await message.answer("🧠 That doesn't look like a model name. Example: /aimodel llama3.2:3b")
+        return
+    model = await app.ai.set_model(None if arg.lower() == "default" else arg)
+    note = {"downloading": "\nDownloading it first (a few minutes). I'll tell you when it's ready.",
+            "off": "\nThe AI is off: turn it on in /settings → 👑 Boss → 🧠 AI to use it."}.get(app.ai.state, "")
+    await message.answer(f"🧠 Now using {short_model(model)}.{note}")
 
 
 @router.message(Command("phrases"))

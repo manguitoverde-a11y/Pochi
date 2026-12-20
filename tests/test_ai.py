@@ -197,8 +197,8 @@ async def test_boss_page_shows_the_ai_row():
     text, rows = boss_view(40, 3, ai="on", ai_summary="12 written · 8% rejected")
     assert ("🧠 AI (experimental)  🟢", "ai:toggle") in [b for row in rows for b in row]
     assert "12 written" in text
-    _, rows = boss_view(40, 3, ai="on", ai_model="qwen2.5:1.5b")
-    assert ("🔄 Model: qwen2.5:1.5b", "ai:model") in [b for row in rows for b in row]
+    _, rows = boss_view(40, 3, ai="on")
+    assert not any(d == "ai:model" for row in rows for _, d in row)     # one model; others via /aimodel
     _, rows = boss_view(40, 3, ai="downloading")
     assert ("🧠 AI (experimental)  ⏳", "ai:toggle") in [b for row in rows for b in row]
 
@@ -237,21 +237,30 @@ async def test_dashboard_shows_model_ram_uptime_and_speed(db):
     assert "asleep" in await sw.dashboard()                             # unloaded after idle minutes
 
 
-async def test_model_button_cycles_and_cleans_up(db):
-    from pochi.ai.switch import MODELS, AiSwitch
+async def test_one_model_and_aimodel_to_try_others(db):
+    """Fiendish LLAMA 3B by default; /aimodel <name> tries another (the old one is deleted), /aimodel alone
+    goes back to the default. Remembered across restarts."""
+    from pochi.ai.switch import DEFAULT_MODEL, AiSwitch, short_model
+    assert DEFAULT_MODEL == "hf.co/SicariusSicariiStuff/Fiendish_LLAMA_3B_GGUF:Q4_K_M"
+    assert short_model(DEFAULT_MODEL) == "Fiendish_LLAMA_3B"
     eng = Measured()
-    eng.model = MODELS[0]
+    eng.model = DEFAULT_MODEL
     sw = AiSwitch(db, eng, AiLines(eng))
     await sw.turn_on()
     sw.lines.stats.written = 5
-    assert await sw.next_model() == MODELS[1] == eng.model
-    assert eng.deleted == [MODELS[0]] and sw.on                        # old one removed, still on
+    assert await sw.set_model("gemma3:1b") == "gemma3:1b" == eng.model
+    assert eng.deleted == [DEFAULT_MODEL] and sw.on                    # old one removed, still on
     assert sw.lines.stats.written == 0                                  # fresh numbers for a fair comparison
     sw2 = AiSwitch(db, Measured(), AiLines(Engine()))
     await sw2.restore()
-    assert sw2.engine.model == MODELS[1]                                # remembered across restarts
-    # one tap from the old default reaches an English-first model (Qwen once slipped into Chinese)
-    assert MODELS == ("qwen2.5:1.5b", "llama3.2:3b", "gemma3:1b", "qwen3:1.7b", "qwen3.5:2b")
+    assert sw2.engine.model == "gemma3:1b"                              # remembered across restarts
+    assert await sw2.set_model(None) == DEFAULT_MODEL                   # /aimodel alone: back to the default
+
+
+def test_aimodel_only_takes_a_model_name():
+    from pochi.ai.switch import valid_model
+    assert valid_model("hf.co/someone/Some_Model-GGUF:Q4_K_M") and valid_model("llama3.2:3b")
+    assert not valid_model("rm -rf /") and not valid_model("x" * 200) and not valid_model("a;b")
 
 
 def test_free_ram_reads_the_pi():
@@ -551,17 +560,17 @@ def test_model_download_progress_is_logged_every_10_percent(caplog):
 
 async def test_changing_the_model_is_logged(db, caplog):
     import logging
-    from pochi.ai.switch import MODELS, AiSwitch
+    from pochi.ai.switch import DEFAULT_MODEL, AiSwitch
     eng = Ollama()
-    eng.model = MODELS[0]
+    eng.model = DEFAULT_MODEL
 
     async def delete(name):
         pass
     eng.delete = delete
     sw = AiSwitch(db, eng, AiLines(eng))
     with caplog.at_level(logging.INFO, logger="pochi.ai.switch"):
-        new = await sw.next_model()
-    assert f"AI model: switching from {MODELS[0]} to {new} (the old one is deleted)" in caplog.messages
+        await sw.set_model("gemma3:1b")
+    assert "AI model: switching from Fiendish_LLAMA_3B to gemma3:1b (the old one is deleted)" in caplog.messages
 
 
 def test_lines_are_english_with_at_most_a_little_japanese():
@@ -633,3 +642,38 @@ async def test_new_ones_now_really_means_now():
     await ai.finish_day()
     ai.poke()                                   # batch done: back to the normal quiet rule
     assert ai.held()
+
+
+def test_guardrails_for_her_flirty_voice():
+    """Flirty, never sexual; at most 3 emojis; never 😳 or 💋; never shouting."""
+    assert check_line("ur #{pos} in line cutie 😭💀🤡🫪", "pochi", "QUEUED") is not None     # 4 emojis
+    assert check_line("ur #{pos} in line cutie 😭💀🤡", "pochi", "QUEUED") is None
+    assert check_line("ur #{pos} in line 😳", "pochi", "QUEUED") is not None
+    assert check_line("ur #{pos} in line 💋", "pochi", "QUEUED") is not None
+    assert check_line("ur #{pos} in line, u look so sexy rn", "pochi", "QUEUED") is not None
+    assert check_line("ur #{pos} in line (｡•̀ᴗ-)✧ ( ˶ˆᗜˆ˵ ) 💕", "pochi", "QUEUED") is None    # kaomoji don't count
+
+
+def test_her_saved_lines_follow_the_same_guardrails():
+    from pochi.ai.writer import emoji_count, NEVER
+    for key, value in vars(pochi).items():
+        if not key.isupper() or not isinstance(value, (tuple, str)):
+            continue
+        for line in (value if isinstance(value, tuple) else (value,)):
+            assert not any(n in line for n in NEVER), (key, line)
+            assert emoji_count(line) <= 3, (key, line)
+
+
+async def test_the_old_built_in_models_move_to_the_new_default(db):
+    """The Pi had qwen2.5:1.5b picked: after the update it's on Fiendish LLAMA, and the old one is deleted."""
+    from pochi.ai.switch import DEFAULT_MODEL, AiSwitch
+    await db.kv_set("ai_model", "qwen2.5:1.5b")
+    eng = Measured()
+    sw = AiSwitch(db, eng, AiLines(Engine()))
+    await sw.restore()
+    assert eng.model == DEFAULT_MODEL and "qwen2.5:1.5b" in eng.deleted
+    assert await db.kv_get("ai_model") == DEFAULT_MODEL
+    await db.kv_set("ai_model", "hf.co/someone/Tried-This:Q4_K_M")   # one the boss chose with /aimodel stays
+    eng2 = Measured()
+    await AiSwitch(db, eng2, AiLines(Engine())).restore()
+    assert eng2.model == "hf.co/someone/Tried-This:Q4_K_M"

@@ -156,7 +156,7 @@ HELP_PAGES = {
               "/opensubs — connect subtitles 💬\n"
               "/backup — a copy of the data (send it back to restore)\n"
               "/perf — how each site is doing · /report — the week\n"
-              "/phrases — the 🧠 AI's phrases: see, renew or remove",
+              "/phrases · /aimodel — the 🧠 AI: its phrases, and which model writes them",
     "looks": "🎨 Looks\n"
              "/label — give a site its own caption\n"
              "/pfp — my profile picture from a video or photo",

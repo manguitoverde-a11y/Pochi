@@ -52,7 +52,7 @@ def test_compress_caps_frame_rate_at_30():
 def test_size_messages_say_50_mb():
     with pytest.raises(TooLarge) as e:
         plan_compress(duration=3 * 3600, limit_bytes=50_000_000)
-    assert e.value.user_message == "still too big even after squishing… it's just too long 😭"
+    assert e.value.user_message == "still too big even after squishing 😭 it's just too long"
 
 
 def test_longer_video_scales_down():
@@ -63,7 +63,7 @@ def test_longer_video_scales_down():
 def test_too_long_to_compress_is_refused():
     with pytest.raises(TooLarge) as e:
         plan_compress(duration=3 * 3600, limit_bytes=50 * MB)
-    assert e.value.user_message == "still too big even after squishing… it's just too long 😭"
+    assert e.value.user_message == "still too big even after squishing 😭 it's just too long"
 
 
 def test_unknown_duration_is_refused():

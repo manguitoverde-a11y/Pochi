@@ -25,8 +25,8 @@ def test_media_target_error():
 
 
 def test_queued_text():
-    assert queued_text(2, None) == "ur #2 in line, wait for pochi ok? 🥺"
-    assert queued_text(2, 170).startswith("#2 in line~ insta needs a break") and re.search(r"\d\d:\d\d", queued_text(2, 170))
+    assert queued_text(2, None) == "ur #2 in line cutie, don't go anywhere 🥺"
+    assert queued_text(2, 170).startswith("#2 in line~ insta is napping") and re.search(r"\d\d:\d\d", queued_text(2, 170))
 
 
 def test_stage_text():

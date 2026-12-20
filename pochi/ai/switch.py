@@ -4,6 +4,7 @@ States: off · missing (the AI engine, Ollama, isn't installed) · downloading (
 from __future__ import annotations
 
 import asyncio
+import re
 import contextlib
 import logging
 import time
@@ -14,9 +15,24 @@ from .perf import AiPerf, cpu_percent
 
 log = logging.getLogger(__name__)
 
-# the 🔄 Model button cycles these. Llama 3.2 (Meta) and Gemma 3 (Google) think in English; the Qwen ones
-# (good Spanish) can slip into Chinese, so they come last.
-MODELS = ("qwen2.5:1.5b", "llama3.2:3b", "gemma3:1b", "qwen3:1.7b", "qwen3.5:2b")
+# One model: Fiendish LLAMA 3B, a roleplay tune of Meta's Llama 3.2 3B (English-first, stays in character).
+# /aimodel <name> tries any other Ollama or Hugging Face model; /aimodel alone comes back to this one.
+DEFAULT_MODEL = "hf.co/SicariusSicariiStuff/Fiendish_LLAMA_3B_GGUF:Q4_K_M"
+OLD_BUILT_INS = {"qwen2.5:1.5b", "qwen3:1.7b", "qwen3.5:2b", "gemma3:1b", "llama3.2:3b"}   # the old 🔄 list
+_MODEL_NAME = re.compile(r"[\w.\-/:]{2,120}")
+
+
+def valid_model(name: str) -> bool:
+    """A model name like 'llama3.2:3b' or 'hf.co/user/Model-GGUF:Q4_K_M' (nothing else gets near the Pi)."""
+    return bool(_MODEL_NAME.fullmatch(name or ""))
+
+
+def short_model(name: str) -> str:
+    """'hf.co/SicariusSicariiStuff/Fiendish_LLAMA_3B_GGUF:Q4_K_M' -> 'Fiendish_LLAMA_3B' (fits a phone)."""
+    base = name.split("/")[-1]
+    if name.startswith("hf.co/"):
+        base = base.split(":")[0]
+    return re.sub(r"[_-]GGUF$", "", base, flags=re.I)
 
 
 def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:
@@ -56,7 +72,14 @@ class AiSwitch:
     async def restore(self) -> None:
         """At startup: the model the boss picked, and back on if they left it on."""
         model = await self.db.kv_get("ai_model")
-        if model in MODELS:
+        if model in OLD_BUILT_INS and await self.db.kv_get("ai_model_by") != "aimodel":
+            # picked from the old 🔄 list (not with /aimodel): move to the new default
+            log.info("AI model: moving from %s to %s", model, short_model(DEFAULT_MODEL))
+            with contextlib.suppress(Exception):
+                await self.engine.delete(model)
+            await self.db.kv_set("ai_model", DEFAULT_MODEL)
+            model = DEFAULT_MODEL
+        if model and valid_model(model):
             self.engine.model = model
         await self.lines.load()   # today's lines from before a restart
         if await self.wanted():
@@ -111,18 +134,21 @@ class AiSwitch:
             await self.engine.unload()   # its RAM comes back right away
         log.info("AI off")
 
-    async def next_model(self) -> str:
-        """🔄 Model: the next one in MODELS. The old one is deleted (SD space) and the numbers start fresh."""
-        old = self.engine.model
-        new = MODELS[(MODELS.index(old) + 1) % len(MODELS)] if old in MODELS else MODELS[0]
+    async def set_model(self, name: str | None) -> str:
+        """/aimodel: switch to another model (None = back to the default). The old one is deleted (SD space)
+        and the numbers start fresh, for a fair comparison."""
+        old, new = self.engine.model, name or DEFAULT_MODEL
+        if new == old:
+            return new
         was_on = self.state in ("on", "downloading")
         if was_on:
             await self.turn_off()
-        log.info("AI model: switching from %s to %s (the old one is deleted)", old, new)
+        log.info("AI model: switching from %s to %s (the old one is deleted)", short_model(old), short_model(new))
         with contextlib.suppress(Exception):
             await self.engine.delete(old)
         self.engine.model = new
         await self.db.kv_set("ai_model", new)
+        await self.db.kv_set("ai_model_by", "aimodel")   # the boss's own pick: kept as it is
         self.lines.stats = type(self.lines.stats)()
         self.lines.perf = AiPerf()
         if was_on:
@@ -138,7 +164,7 @@ class AiSwitch:
         except Exception:
             ram = 0
         mins = int((self.clock() - (self.since or self.clock())) // 60)
-        lines = [f"🧠 AI: on · {self.engine.model}",
+        lines = [f"🧠 AI: on · {short_model(self.engine.model)}",
                  f"  RAM: {_gb(ram)} in use" if ram else "  RAM: model asleep (wakes when needed)",
                  f"  Pi has {_gb(self.free_ram())} free",
                  f"  On for {mins // 60}h {mins % 60:02d}m"]

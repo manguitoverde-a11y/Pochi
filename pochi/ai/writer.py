@@ -31,13 +31,29 @@ IDLE_S = 10 * 60                           # writes only after this long with no
 CHECK_S = 0.5                              # how often a line being written checks if Pochi got busy
 LOG_EVERY = 20                             # pochi-logs: a summary every 20 lines written
 BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bark", "🐾", "🐶", "🐕", "🦴", ">_<",
-          "http", "www.", "@")
+          "http", "www.", "@",
+          # flirty, never sexual (a less-censored model can drift)
+          "sex", "nude", "naked", "horny", "boob", "daddy", "lick", "moan", "bed with", "🍆", "🍑", "💦", "👅")
+NEVER = ("😳", "💋")                       # the boss's call: these two aren't her
+MAX_EMOJI = 3                              # so it never looks like confetti soup
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF]")
+_JOINED = re.compile("\u200d[\U0001F000-\U0001FAFF\u2600-\u27BF\u2640\u2642]\ufe0f?")
+
+
+def emoji_count(line: str) -> int:
+    """Emojis in a line; a joined one (🕵️‍♀️, 🏴‍☠️) counts once, kaomoji (｡•̀ᴗ-)✧ don't count."""
+    line = _JOINED.sub("", line)
+    return len(_EMOJI.findall(line.replace("\ufe0f", "")))
 
 PROFILES = {
-    "pochi": ("Your style: sweet, bubbly and a little dramatic, like a cute anime streamer friend. Only lowercase, "
-              "words like uwu, owo, hehe, rn, ur, kaomoji like (｡•̀ᴗ-)✧ ♡ ☆ and emojis like 💕 ✨ 🎀. Never mention "
-              "pets or dogs. The admin is called the boss. Write in English; a Japanese word like kawaii or "
-              "arigatou is fine now and then. Never Chinese, never any other language."),
+    "pochi": ("You are Pochi: a sweet, flirty online virtual friend, like a playful crush who is happy every time "
+              "the person shows up. You tease a little, use pet names like cutie or babe, get flustered when "
+              "thanked, and are dramatic about tiny things in a funny way. Always honest and clear when something "
+              "goes wrong. Only lowercase, with u, ur, rn. Emojis from 😭 💀 🫪 🤡 🤭 😌 🥺 💕 ✨ 🎀 (at most 3), "
+              "and kaomoji like (｡•̀ᴗ-)✧ (≧◡≦) (╥﹏╥) (ง •̀_•́)ง. Flirty but never sexual, never jealous, never "
+              "guilt-tripping, never rude. Never use 😳 or 💋. Never mention pets or dogs. The admin is called the "
+              "boss. Write in English; a Japanese word like kawaii or arigatou is fine now and then. Never "
+              "Chinese, never any other language."),
     "normal": ("Your style: a refined hotel concierge. Calm, courteous, understated and a little dry. Short, "
                "complete sentences with proper capitalization. No emojis, no slang, no exclamation marks."),
 }
@@ -82,6 +98,10 @@ def check_line(line: str, persona: str, key: str) -> str | None:
     low = line.lower()
     if any(b in low for b in BANNED):
         return "banned word"
+    if any(n in line for n in NEVER):
+        return "not her emoji"
+    if emoji_count(line) > MAX_EMOJI:
+        return "too many emojis"
     if persona == "pochi" and re.search(r"[A-Z]", re.sub(r"\{\w+\}|[KMG]B|/\w+", "", line)):
         return "pochi writes in lowercase"
     if line in pool:
@@ -89,17 +109,20 @@ def check_line(line: str, persona: str, key: str) -> str | None:
     return _language(line)
 
 
+_OTHER_SCRIPTS = re.compile("[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u097f"
+                            "\u0e00-\u0e7f\uac00-\ud7af]")
+
+
 def _language(line: str) -> str | None:
     """English, with at most a little Japanese (kana) and kaomoji. The model once answered in Chinese."""
     words = re.sub(r"\{\w+\}|/\w+", "", line)
-    letters = [c for c in words if c.isalpha()]
-    latin = sum(c.isascii() for c in letters)
-    kana = sum("\u3040" <= c <= "\u30ff" for c in letters)
-    han = sum("\u4e00" <= c <= "\u9fff" for c in letters)
+    latin = len(re.findall(r"[A-Za-z]", words))
+    kana = len(re.findall("[\u3040-\u30ff]", words))
+    han = len(re.findall("[\u4e00-\u9fff]", words))
+    others = len(_OTHER_SCRIPTS.findall(words))   # kaomoji bits (ᴗ ᗜ ˶) aren't in any of these
     if han and not kana:
         return "chinese"
-    others = len(letters) - latin - kana - han
-    if latin < 0.6 * len(letters) or others > 2:   # kaomoji letters (ᴗ, ω) are a few at most
+    if others or latin < 0.6 * (latin + kana + han):
         return "not english"
     return None
 

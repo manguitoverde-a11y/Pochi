@@ -27,11 +27,11 @@ def test_session_expired_site_name():
 
 
 def test_static_messages():
-    assert Unsupported().user_message == "hmm i can't grab that kind of link… sowwy uwu"
-    assert NotFound().user_message == "it's gone… deleted or private, sowwy (╥﹏╥)"
-    assert TooLarge(5).user_message == "way too thicc for telegram, max 50 MB 😳"
+    assert Unsupported().user_message == "i can't grab that kind of link 😭 sowwy cutie"
+    assert NotFound().user_message == "it's gone 😭 deleted or private"
+    assert TooLarge(5).user_message == "way too thicc for telegram 💀 max 50 MB"
     assert "20 MB" in TooLarge(5, limit_mb=20).user_message
-    assert bug_message("ABC123") == "uwaa pochi tripped and fell 💫 (job ABC123)"
+    assert bug_message("ABC123") == "i tripped and fell 💫 (job ABC123)"
 
 
 def test_kind_for_path():
