@@ -658,7 +658,7 @@ async def test_live_recording_is_sent_as_a_video(env, monkeypatch):
     await run(deps, live_job(60))
     assert seen == {"url": "https://twitch.tv/somebody", "seconds": 60}
     assert deps.api.sent == ["POCHILIVE01.mp4"] and deps.status.events[-1] == ("done",)
-    assert deps.api.captions[-1] == "🟪 <b>Somebody</b> • <code>LIVE</code>\n<i>late stream</i>"
+    assert deps.api.captions[-1] == "🟪 <b>somebody</b> • <code>LIVE</code>\n<i>late stream</i>"   # the link's name
     assert any(e == ("stage", "recording") for e in deps.status.events)
 
 

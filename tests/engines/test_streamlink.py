@@ -87,7 +87,9 @@ async def test_nothing_recorded_means_not_live(tmp_path):
 
 
 @pytest.mark.parametrize("url,author,title,caption", [
-    ("https://www.twitch.tv/somebody", "Somebody", "chill", "🟪 <b>Somebody</b> • <code>LIVE</code>\n<i>chill</i>"),
+    # the name in the link wins: twitch.tv/woojungx4 is "woojungx4", not the display name 우정우정우정우정
+    ("https://www.twitch.tv/woojungx4", "우정우정우정우정", "chill", "🟪 <b>woojungx4</b> • <code>LIVE</code>\n<i>chill</i>"),
+    ("https://www.twitch.tv/somebody", "Somebody", "chill", "🟪 <b>somebody</b> • <code>LIVE</code>\n<i>chill</i>"),
     ("https://www.twitch.tv/somebody", None, None, "🟪 <b>somebody</b> • <code>LIVE</code>"),   # name from the link
     ("https://kick.com/streamerx", None, "gg", "🟩 <b>streamerx</b> • <code>LIVE</code>\n<i>gg</i>"),
     ("https://www.tiktok.com/@dancer/live", None, None, "🎵 <b>@dancer</b> • <code>LIVE</code>"),

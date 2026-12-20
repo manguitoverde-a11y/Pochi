@@ -141,8 +141,9 @@ def _name_in_link(url: str) -> str | None:
 
 
 def live_caption(url: str, author: str | None = None, title: str | None = None) -> str:
-    """🟪 <b>streamer</b> • LIVE, then the stream's title. Never the link."""
-    return caption_for_url(url, who=author or _name_in_link(url), text=title, badge="LIVE")
+    """🟪 <b>streamer</b> • LIVE, then the stream's title. Never the link. The name in the link (twitch.tv/woojungx4)
+    comes first; the display name only when the link has none (youtube.com/live/abc)."""
+    return caption_for_url(url, who=_name_in_link(url) or author, text=title, badge="LIVE")   # the link's name first
 
 
 _NOT_CHANNELS = {"videos", "directory", "settings", "search", "downloads", "p", "jobs", "login", "signup",
