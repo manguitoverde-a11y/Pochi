@@ -27,8 +27,8 @@ def test_each_settings_page_has_only_its_switches_and_a_way_back():
     assert subs == [[("💬 Language  🇧🇷 PT", "sublang:next")], [("💬 Style  🔥 Burned in", "substyle:next")],
                     [("‹ Back", "set:home")]]
     _, me = settings_view(VALUES, page="me", persona="normal")
-    assert me == [[("🎩 Concierge  🟢", "persona:next")], [("🎉 Milestones  🟢", "pref:milestones")],
-                  [("‹ Back", "set:home")]]
+    assert me == [[("🎩 Concierge  🟢", "persona:next")], [("🏷️ Use my name  🟢", "pref:use_name")],
+                  [("🎉 Milestones  🟢", "pref:milestones")], [("‹ Back", "set:home")]]
 
 
 @pytest.mark.parametrize("page", ["home", "dl", "subs", "me"])

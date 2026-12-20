@@ -104,6 +104,7 @@ DONT_KNOW = (
     "I'm afraid that's outside my knowledge. I look after downloads. /help lists everything I offer.",
     "That one is beyond my remit, I'm afraid. /help lists everything I offer.",
 )
+THANKED = ("You're very welcome.", "My pleasure.", "Always glad to help.")
 NO_LINK = (
     "🔗 Whenever you're ready, send me a link (or a video with /trim or /convert). /help lists everything.",
     "🔗 A link is all I need (or a video with /trim or /convert). /help lists everything.",

@@ -1,7 +1,8 @@
 """/live <link> records a stream; any other message with links → one job per link."""
 from __future__ import annotations
 
-
+import contextlib
+import logging
 import time
 
 from aiogram import F, Router
@@ -15,11 +16,29 @@ from ..seedr import find_magnets
 from . import faq
 from .access import is_admin
 from .autodelete import keep, tidy
+from .mood import moment_for
 from .parsing import LIVE_BIG_MAX_S, LIVE_MAX_S, command_name, parse_live
 from .state import AppState
 from .status import queued_text
 
+log = logging.getLogger(__name__)
 router = Router(name="links")
+
+
+async def _moment(app: AppState, message: Message, url: str, repeated: bool = False) -> str | None:
+    """💕 Now and then, one extra line about the moment (Pochi only; never in the way of a download)."""
+    try:
+        return await moment_for(app.db, app.prefs, user_id=message.from_user.id,
+                                name=message.from_user.first_name, url=url,
+                                is_boss=is_admin(message.from_user.id, app.settings),
+                                persona=M.persona_var.get(), now=time.time(), repeated=repeated)
+    except Exception:
+        log.exception("moment line failed")
+        return None
+
+
+def _with(moment: str | None, text: str) -> str:
+    return f"{moment}\n{text}" if moment else text
 
 
 @router.message(Command("live"))
@@ -33,7 +52,8 @@ async def live(message: Message, app: AppState, command: CommandObject) -> None:
     job = Job(id=new_job_id(), user_id=message.from_user.id, chat_id=message.chat.id,
               message_id=message.message_id, kind="live", payload={"url": url, "seconds": seconds}, site="live")
     queued, running = await app.queue.counts()
-    status = await message.reply(queued_text(queued + running + 1, None))
+    moment = await _moment(app, message, url)
+    status = await message.reply(_with(moment, queued_text(queued + running + 1, None)))
     job.status_message_id = status.message_id
     await app.queue.enqueue(job)
     keep()   # the status message and the link stay until the download is done
@@ -85,8 +105,10 @@ async def links(message: Message, app: AppState) -> None:
             await message.reply(M.NO_LINK)
             return
         keep()
-        for magnet in magnets:
-            await app.torrents.add(magnet, message.chat.id, message.from_user.id, message.message_id, is_boss=boss)
+        for i, magnet in enumerate(magnets):
+            note = await _moment(app, message, magnet) if i == 0 else None
+            await app.torrents.add(magnet, message.chat.id, message.from_user.id, message.message_id, is_boss=boss,
+                                   note=note)
         return
     urls = extract_urls(text, [e.url for e in entities if e.type == "text_link" and e.url])
     if not urls:   # a stray command or chat: nudge, then both are tidied away
@@ -94,6 +116,8 @@ async def links(message: Message, app: AppState) -> None:
         tidy()
         if cmd:
             await message.reply(M.UNKNOWN_COMMAND.format(cmd=f"/{cmd}"))
+        elif faq.is_thanks(text or ""):   # 🥺 she gets flustered
+            await message.reply(M.THANKED)
         else:   # 💬 her own customer service: written answers, always right and in character
             reply = faq.answer(text or "", M.persona_var.get(), faq.sizes_for(app.settings))
             await message.reply(reply or (M.DONT_KNOW if faq.is_question(text or "") else M.NO_LINK))
@@ -103,7 +127,7 @@ async def links(message: Message, app: AppState) -> None:
 
 async def enqueue_links(message: Message, app: AppState, urls: list[str], audio: bool = False) -> None:
     """One job per link (audio=True: /audio, just the sound)."""
-    for url in urls:
+    for i, url in enumerate(urls):
         source = app.source_router.route(url)
         payload = {"url": url, "audio": True} if audio else {"url": url}
         job = Job(id=new_job_id(), user_id=message.from_user.id, chat_id=message.chat.id,
@@ -112,7 +136,14 @@ async def enqueue_links(message: Message, app: AppState, urls: list[str], audio:
         wait = None
         if source.name == "instagram":   # Instagram's rest + a pacing gap per Instagram link ahead
             wait = await app.ig_guard.estimated_wait(ahead=await app.queue.waiting_for_site("instagram"))
-        status = await message.reply(queued_text(queued + running + 1, wait))
+        moment = None
+        if i == 0:   # one moment per message at most
+            repeated = False
+            if app.settings.cache_enabled:
+                with contextlib.suppress(Exception):
+                    repeated = await app.db.cache_get(source.normalize(url) + ("#audio" if audio else "")) is not None
+            moment = await _moment(app, message, url, repeated)
+        status = await message.reply(_with(moment, queued_text(queued + running + 1, wait)))
         job.status_message_id = status.message_id
         await app.queue.enqueue(job)
         keep()

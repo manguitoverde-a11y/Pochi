@@ -452,6 +452,18 @@ EDIT_TOO_BIG = (
 )
 
 # --- chatting --------------------------------------------------------------------------------------
+THANKED = (
+    "stop 😭 ur gonna make me blush",
+    "anything for u (⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
+    "u're welcome cutie 💕",
+    "ok that made my whole day 🥺",
+    "hehe, u're too sweet to me 🤭",
+    "say it again, i didn't hear u 😌",
+    "no u're the best 😭💕",
+    "i'd do it all again for u (｡•̀ᴗ-)✧",
+    "blushing rn, don't look 🫪",
+    "aww, come back soon ok? 🥺",
+)
 PRIVATE_BOT = (
     "sowwy, i only talk to my besties 🎀",
     "who are u 🫪 i only work for the boss's friends",

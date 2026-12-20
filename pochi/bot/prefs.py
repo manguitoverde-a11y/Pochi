@@ -8,10 +8,10 @@ from ..opensubs import FLAGS, LANGS
 from ..text import messages as M
 
 SUB_LANG_DEFAULT = "es"   # 💬 Find subtitles: most friends speak Spanish
-DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True}
+DEFAULTS = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True, "use_name": True}
 # The settings menu is plain for everyone: personalities are for downloads.
 LABELS = {"tiktok_music": "🎵 TikTok music", "delete_link": "🧹 Delete my link", "spoiler": "🌫️ Spoiler blur",
-          "milestones": "🎉 Milestones"}
+          "milestones": "🎉 Milestones", "use_name": "🏷️ Use my name"}
 PERSONA_BUTTON = "🎩 Concierge  {mark}"
 SAVED = "Saved."
 
@@ -29,6 +29,8 @@ POPUPS = {
     ("delete_link", False): "⚪ Delete my link: off\nYour links stay in the chat.",
     ("milestones", True): "🎉 Milestones: on\nA little party at your 10th, 50th, 100th… download.",
     ("milestones", False): "⚪ Milestones: off\nNo milestone messages.",
+    ("use_name", True): "🏷️ Use my name: on\nPochi sometimes calls you by your name, or a cute version of it.",
+    ("use_name", False): "⚪ Use my name: off\nPochi only uses cutie and babe.",
     ("ai", True): "🧠 AI: on\nOnce a day, while she's idle, she writes fresh lines and uses them all day. "
                   "First time: a few minutes to download the model.",
     ("ai", False): "⚪ AI: off\nBack to her saved lines. Its memory is freed right away.",
@@ -128,9 +130,10 @@ PAGES = {
     "dl": "📥 Downloads\n🎵 The song on TikTok photo posts\n🧹 Delete your link once it arrives\n"
           "🌫️ Blur: ⚪ never · 🟢 always · 🕵️‍♀️ you choose",
     "subs": "💬 Subtitles\nLanguage: the one I look for\nStyle: 📎 a file (instant) or 🔥 burned in (slow)",
-    "me": "🎀 Pochi\n🎩 Concierge: calm, formal messages\n🎉 Milestones: a party at your 10th, 50th, 100th…",
+    "me": "🎀 Pochi\n🎩 Concierge: calm, formal messages\n🏷️ Your name: she calls you by it now and then\n"
+          "🎉 Milestones: a party at your 10th, 50th, 100th…",
 }
-PAGE_OF = {"tiktok_music": "dl", "delete_link": "dl", "spoiler": "dl", "milestones": "me"}
+PAGE_OF = {"tiktok_music": "dl", "delete_link": "dl", "spoiler": "dl", "milestones": "me", "use_name": "me"}
 
 
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bool = False,
@@ -150,7 +153,7 @@ def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bo
                 [("💬 Style  " + ("📎 File" if sub_style == "attach" else "🔥 Burned in"), "substyle:next")], BACK]
     elif page == "me":
         rows = [[(PERSONA_BUTTON.format(mark=ON if persona == "normal" else OFF), "persona:next")],
-                switch("milestones"), BACK]
+                switch("use_name"), switch("milestones"), BACK]
     else:
         page = "home"
         rows = [[("📥 Downloads", "set:dl"), ("💬 Subtitles", "set:subs")],

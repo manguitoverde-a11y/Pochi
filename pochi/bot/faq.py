@@ -185,6 +185,16 @@ def answer(text: str, persona: str, sizes: Sizes) -> str | None:
     return topic.answer(persona, sizes) if topic else None
 
 
+_THANKS = re.compile(r"(?<![a-z])(thanks|thank (u|you)|thx|ty|tysm|tyvm|gracias|grax|ily|love (u|you)|te amo|"
+                     r"muchas gracias)(?![a-z])")
+
+
+def is_thanks(text: str) -> bool:
+    """'thanks!', 'ty', 'gracias pochi', 'ily' -> she gets flustered."""
+    t = plain(text)
+    return bool(_THANKS.search(t)) and "http" not in t
+
+
 def is_question(text: str) -> bool:
     """A question she can't answer gets "i don't know that one", not the send-me-a-link nudge."""
     return bool(_QUESTION.search(plain(text)))

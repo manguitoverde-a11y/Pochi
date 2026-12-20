@@ -323,7 +323,8 @@ class Torrents:
     def _waiting(self) -> list[dict]:
         return [e for e in self.pending if e.get("state") == "waiting"]
 
-    async def add(self, magnet: str, chat_id: int, user_id: int, message_id: int, is_boss: bool = False) -> None:
+    async def add(self, magnet: str, chat_id: int, user_id: int, message_id: int, is_boss: bool = False,
+                  note: str | None = None) -> None:
         """Into the torrent line; the first one goes to Seedr right away (one there at a time)."""
         if not self.seedr.connected():
             await self._reply(chat_id, message_id, NOT_CONNECTED)
@@ -344,7 +345,8 @@ class Torrents:
                                                              len(self.pending))
         self.pending.insert(idx, entry)
         if self.list_files is not None:   # 📋 what's inside, before Seedr downloads anything
-            entry["status"] = await self.api.send_text(chat_id, f"🏴‍☠️ {entry['name']}\nLooking inside the torrent…",
+            first = f"{note}\n" if note else ""   # 💕 Pochi's moment line, now and then
+            entry["status"] = await self.api.send_text(chat_id, f"{first}🏴‍☠️ {entry['name']}\nLooking inside the torrent…",
                                                        reply_to=message_id)
             listed = None
             with contextlib.suppress(Exception):
