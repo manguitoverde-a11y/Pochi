@@ -209,10 +209,23 @@ class Torrents:
     async def _pre_pick(self, entry: dict, listed: list[dict]) -> None:
         """📋 The file list came from the caches: choose now, so Seedr only gets what's wanted."""
         files = [{"folder_file_id": f["index"], "name": f["path"], "size": f["size"]} for f in listed]
-        opts, ticked, auto = await self._options(entry, files)
         limit = None
         with contextlib.suppress(Exception):
-            limit = (await self.seedr.space())[1] or None
+            used, total_space = await self.seedr.space()
+            limit = (total_space - used) if total_space else None
+        whole = sum(int(f["size"] or 0) for f in files)
+        if limit is not None and whole > limit:
+            # Seedr always takes the WHOLE torrent, even when fewer files are picked: it would refuse it
+            log.info("Torrent: %s in total, Seedr has %s free: too big, not asking", size_text(whole), size_text(limit))
+            self.pending.remove(entry)
+            await self._save()
+            await self._end(entry, f"This torrent is {size_text(whole)} in total, and your Seedr has "
+                                   f"{size_text(limit)} free.\nSeedr always takes the whole torrent, even if you "
+                                   "pick fewer files, so it won't fit.\n💡 Look for a smaller one (a single "
+                                   "episode instead of the season), or more Seedr space.")
+            await self._start_next()
+            return
+        opts, ticked, auto = await self._options(entry, files)
         entry.update(state="choosing", pre=True, options=opts, ticked=ticked, ready_at=self.clock(),
                      key=secrets.token_hex(3), auto_subs=len(auto), limit=limit)
         log.info("Torrent: %d files in it, asking what to get before downloading", len(opts))
