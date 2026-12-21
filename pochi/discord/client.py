@@ -1,0 +1,161 @@
+"""🎮 Discord front door (discord.py): watches servers Pochi is in and quietly replies with fixed link previews.
+Everything Discord-side stays here: if Discord is down or the token is wrong, Telegram Pochi carries on."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from urllib.parse import urlsplit
+
+import discord
+
+from .errors import BadToken
+from .token import DiscordToken
+from .watcher import Replies, Watcher, reply_text
+
+log = logging.getLogger(__name__)
+
+RETRY_S = 300   # Discord unreachable at start-up: try again every 5 minutes
+
+
+def _intents() -> discord.Intents:
+    intents = discord.Intents.none()
+    intents.guilds = True
+    intents.guild_messages = True
+    intents.message_content = True   # to see the links (the "Message Content Intent" switch on the Bot tab)
+    return intents
+
+
+class _Client(discord.Client):
+    def __init__(self, front: "DiscordFront"):
+        super().__init__(intents=_intents(), allowed_mentions=discord.AllowedMentions.none())
+        self.front = front
+
+    async def on_ready(self) -> None:
+        log.info("Discord: online in %d server(s)", len(self.guilds))
+
+    async def on_message(self, message: discord.Message) -> None:
+        await self.front.on_message(message)
+
+    async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
+        await self.front.on_deleted(payload.channel_id, payload.message_id)
+
+
+class DiscordFront:
+    def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None):
+        """notify: async callable(text) for the boss on Telegram (a bad token, a missing switch)."""
+        self.store, self.watcher, self.notify = store, watcher, notify
+        self.replies = replies or Replies()
+        self.client: _Client | None = None
+        self.task: asyncio.Task | None = None
+
+    # ---- on/off -------------------------------------------------------------------------------------
+    def connected(self) -> bool:
+        return self.store.get() is not None
+
+    def status(self) -> str:
+        c = self.client
+        if c is None or self.task is None or self.task.done():
+            return "not running right now (send /discord token ... to connect again)"
+        if not c.is_ready():
+            return "connecting..."
+        return f"online in {len(c.guilds)} server(s), quietly fixing link previews"
+
+    async def connect(self, token: str) -> None:
+        """Check the token with Discord, keep it, and go online. BadToken if Discord refuses it."""
+        await self.stop()
+        client = _Client(self)
+        try:
+            await client.login(token)
+        except discord.LoginFailure:
+            await client.close()
+            raise BadToken() from None
+        except Exception:
+            await client.close()
+            raise
+        self.store.save(token)
+        self.client = client
+        self.task = asyncio.create_task(self._run(client), name="discord")
+
+    async def start(self) -> None:
+        """At start-up: go online if a token is saved (in the background, retrying if Discord can't be reached)."""
+        if self.connected():
+            self.task = asyncio.create_task(self._boot(), name="discord-boot")
+
+    async def _boot(self) -> None:
+        while True:
+            token = self.store.get()
+            if not token:
+                return
+            try:
+                await self.connect(token)
+                return
+            except BadToken:
+                log.warning("Discord: the saved token was refused")
+                with contextlib.suppress(Exception):
+                    await self.notify("🎮 Discord refused my token. Reset it on the Bot tab and send "
+                                      "/discord token NEW-TOKEN")
+                return
+            except Exception:
+                log.warning("Discord: couldn't connect, trying again in %d min", RETRY_S // 60)
+                await asyncio.sleep(RETRY_S)
+
+    async def _run(self, client: _Client) -> None:
+        try:
+            await client.connect(reconnect=True)
+        except discord.PrivilegedIntentsRequired:
+            log.warning("Discord: the Message Content Intent switch is off")
+            with contextlib.suppress(Exception):
+                await self.notify("🎮 On Discord's Bot tab, turn on Message Content Intent, then send /discord "
+                                  "token YOUR-TOKEN again.")
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Discord: stopped")
+
+    async def stop(self) -> None:
+        client, task = self.client, self.task
+        self.client = self.task = None
+        if client is not None:
+            with contextlib.suppress(Exception):
+                await client.close()
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+
+    async def disconnect(self) -> None:
+        await self.stop()
+        self.store.forget()
+
+    # ---- the watcher --------------------------------------------------------------------------------
+    async def on_message(self, message) -> None:
+        if message.author.bot or message.guild is None or "http" not in (message.content or ""):
+            return
+        try:
+            fixes = await self.watcher.fixes(message.content)
+        except Exception:
+            log.exception("Discord: checking links failed")
+            return
+        if not fixes:
+            return
+        try:
+            reply = await message.reply(reply_text(fixes), mention_author=False,
+                                        allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            log.info("Discord: couldn't post a fix (missing permission?)")
+            return
+        self.replies.add(message.id, reply.id)
+        try:
+            await message.edit(suppress=True)   # hide the broken preview (needs Manage Messages)
+        except discord.HTTPException:
+            log.info("Discord: couldn't hide the original preview (missing Manage Messages?)")
+        hosts = ", ".join(sorted({urlsplit(fixed).hostname or "?" for _, fixed in fixes}))
+        log.info("Discord: fixed %d link(s) with %s", len(fixes), hosts)
+
+    async def on_deleted(self, channel_id: int, message_id: int) -> None:
+        reply_id = self.replies.pop(message_id)
+        if reply_id is None or self.client is None:
+            return
+        with contextlib.suppress(discord.HTTPException):
+            await self.client.get_partial_messageable(channel_id).get_partial_message(reply_id).delete()

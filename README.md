@@ -130,6 +130,7 @@ Pochi is complete without any of these. The boss enables them when wanted.
 | 🧠 **AI phrases** | A small language model on the Pi writes fresh lines for Pochi once a day, while she is idle. Every line is checked (her style, her emoji, English only, nothing crude) before she may use it | `/settings → 👑 Boss → 🧠 AI`. `/phrases` shows, renews or removes them; `/aimodel` tries another model |
 | 📢 **Channel sharing** | A 📢 Share button that posts downloads to your Telegram channel | Add Pochi to the channel as an admin, then `/channel` |
 | 🍪 **Logged-in sites** | Downloads that need an account (Instagram stories, some X and Reddit media) | Send the site's cookies file to Pochi. Instagram is paced and capped daily to protect the account |
+| 🎮 **Discord** | A silent watcher for your Discord servers: links from X, TikTok, Instagram, Reddit, Bluesky and more get a working preview, tested before it's posted. She never downloads there | `/discord`, with a bot token from Discord's developer site |
 | 📲 **Inline mode** | The `@` trick in any chat | In @BotFather: `/setinline` and `/setinlinefeedback` |
 
 ## Privacy and security
@@ -151,6 +152,7 @@ Everything is done from Telegram. The boss's tools live in `/help → 👑 Boss`
 
 | Task | How |
 |---|---|
+| Discord | `/discord` shows how she's doing there, with a 🔌 Disconnect button |
 | Invite or remove friends | `/adduser` · `/removeuser` · `/users` |
 | Update her | `/update`. Running downloads finish first; a long burn or torrent finishes while everyday links keep flowing |
 | Back up and restore | `/backup` (also every Sunday). Send the file back and tap Restore |
