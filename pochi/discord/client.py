@@ -13,6 +13,7 @@ from .errors import BadToken
 from .giveaway_glue import Giveaways, giveaway_commands
 from .corner_glue import Corner, corner_commands
 from .modlog import SettingsStore
+from .mod_glue import Moderation, mod_commands
 from .modlog_glue import modlog_commands
 from .token import DiscordToken
 from .watcher import Replies, Watcher, reply_text
@@ -51,6 +52,9 @@ class _Client(discord.Client):
         if front.settings is not None:
             for command in modlog_commands(front.settings):
                 self.tree.add_command(command)
+        if front.mod is not None:
+            for command in mod_commands(front.mod):
+                self.tree.add_command(command)
 
     async def setup_hook(self) -> None:
         """Once per login: the slash commands, and the giveaway timer."""
@@ -79,13 +83,14 @@ class _Client(discord.Client):
 class DiscordFront:
     def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None,
                  giveaways: Giveaways | None = None, corner: Corner | None = None,
-                 settings: SettingsStore | None = None):
+                 settings: SettingsStore | None = None, mod: Moderation | None = None):
         """notify: async callable(text) for the boss on Telegram (a bad token, a missing switch)."""
         self.store, self.watcher, self.notify = store, watcher, notify
         self.replies = replies or Replies()
         self.giveaways = giveaways
         self.corner = corner
         self.settings = settings
+        self.mod = mod
         self.timer: asyncio.Task | None = None
         self.client: _Client | None = None
         self.task: asyncio.Task | None = None

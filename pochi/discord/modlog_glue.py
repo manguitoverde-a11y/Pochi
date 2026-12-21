@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+from collections import OrderedDict
 
 import discord
 from discord import app_commands
@@ -14,8 +15,20 @@ NO_PINGS = discord.AllowedMentions.none()
 
 
 class Logger:
-    def __init__(self, settings: SettingsStore):
+    def __init__(self, settings: SettingsStore, keep: int = 2000):
         self.settings = settings
+        self._quiet: OrderedDict[int, None] = OrderedDict()
+        self.keep = keep
+
+    def quiet(self, message_ids) -> None:
+        """Messages Pochi deletes herself (scams, purges): not repeated in the delete log."""
+        for mid in message_ids:
+            self._quiet[mid] = None
+        while len(self._quiet) > self.keep:
+            self._quiet.popitem(last=False)
+
+    def is_quiet(self, message_id: int) -> bool:
+        return message_id in self._quiet
 
     async def _send(self, guild: discord.Guild, key: str, text: str | None) -> None:
         if not text:
