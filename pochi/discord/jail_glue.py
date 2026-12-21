@@ -42,8 +42,8 @@ class Jail:
         category = guild.get_channel(gj.category) if gj.category else None
         if category is None:
             overwrites = {guild.default_role: discord.PermissionOverwrite(view_channel=False),
-                          guild.me: discord.PermissionOverwrite(view_channel=True, manage_channels=True,
-                                                                manage_permissions=True, **MOD)}
+                          guild.me: discord.PermissionOverwrite(manage_channels=True, manage_permissions=True,
+                                                                **MOD)}
             for rid in gj.mods:
                 mod = guild.get_role(rid)
                 if mod is not None:
