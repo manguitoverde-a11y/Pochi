@@ -401,11 +401,13 @@ def make_discord(token: DiscordToken, notify, db):
         from .discord.client import DiscordFront
         from .discord.giveaway_glue import Giveaways
         from .discord.giveaways import GiveawayStore
+        from .discord.jail import JailStore
+        from .discord.jail_glue import Jail
     except ImportError:
         log.info("Discord: not available yet (discord.py isn't installed)")
         return None
     watcher = Watcher(HttpClient(), Health(), check=lambda url: ensure_public(url, system_resolve))
-    return DiscordFront(token, watcher, notify, giveaways=Giveaways(GiveawayStore(db)))
+    return DiscordFront(token, watcher, notify, giveaways=Giveaways(GiveawayStore(db)), jail=Jail(JailStore(db)))
 
 
 async def ping_local(token: str) -> bool:

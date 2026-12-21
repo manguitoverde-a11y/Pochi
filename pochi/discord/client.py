@@ -11,6 +11,7 @@ import discord
 
 from .errors import BadToken
 from .giveaway_glue import Giveaways, giveaway_commands
+from .jail_glue import Jail, jail_commands
 from .token import DiscordToken
 from .watcher import Replies, Watcher, reply_text
 
@@ -42,6 +43,9 @@ class _Client(discord.Client):
         self.tree = discord.app_commands.CommandTree(self)
         if front.giveaways is not None:
             self.tree.add_command(giveaway_commands(front.giveaways))
+        if front.jail is not None:
+            for command in jail_commands(front.jail):
+                self.tree.add_command(command)
 
     async def setup_hook(self) -> None:
         """Once per login: the slash commands, and the giveaway timer."""
@@ -62,14 +66,19 @@ class _Client(discord.Client):
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         await self.front.on_deleted(payload.channel_id, payload.message_id)
 
+    async def on_guild_channel_create(self, channel) -> None:
+        if self.front.jail is not None:
+            await self.front.jail.on_new_channel(channel)
+
 
 class DiscordFront:
     def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None,
-                 giveaways: Giveaways | None = None):
+                 giveaways: Giveaways | None = None, jail: Jail | None = None):
         """notify: async callable(text) for the boss on Telegram (a bad token, a missing switch)."""
         self.store, self.watcher, self.notify = store, watcher, notify
         self.replies = replies or Replies()
         self.giveaways = giveaways
+        self.jail = jail
         self.timer: asyncio.Task | None = None
         self.client: _Client | None = None
         self.task: asyncio.Task | None = None
