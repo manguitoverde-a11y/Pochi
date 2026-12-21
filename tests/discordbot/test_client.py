@@ -24,7 +24,7 @@ class Reply:
 
 class Author:
     def __init__(self, bot=False):
-        self.bot = bot
+        self.bot, self.id = bot, 7
 
 
 class Message:
@@ -49,11 +49,12 @@ def front(tmp_path, fixes):
 
 
 async def test_a_fixable_link_gets_a_silent_reply_and_the_broken_preview_is_hidden(tmp_path):
-    f = front(tmp_path, [("x.com/a/status/1", "https://fixupx.com/a/status/1")])
+    f = front(tmp_path, [("X", "https://fixupx.com/a/status/1")])
     m = Message("look https://x.com/a/status/1")
     await f.on_message(m)
     (text, kw), = m.replies
-    assert text == "[x.com/a/status/1](https://fixupx.com/a/status/1)"
+    assert text == "[X](https://fixupx.com/a/status/1) shared by <@7>"
+    assert kw["allowed_mentions"].users is False   # shown, never pinged
     assert kw["mention_author"] is False and m.edits == [{"suppress": True}]
     assert f.replies.pop(42) == 999
 

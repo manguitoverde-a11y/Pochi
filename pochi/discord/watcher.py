@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from collections import OrderedDict
 
-from .fixers import candidates, find_links, label, needs_opening
+from .fixers import candidates, find_links, needs_opening, site_of
 from .probe import Health, first_working
 
 log = logging.getLogger(__name__)
@@ -27,6 +27,7 @@ class Watcher:
             return None
 
     async def fixes(self, text: str) -> list[tuple[str, str]]:
+        """(site name, tested fix) for each link that can be fixed."""
         found = []
         for url in find_links(text):
             post = await self._post_link(url)
@@ -35,19 +36,14 @@ class Watcher:
                 continue
             fixed = await first_working(self.http, options, self.health, self.check)
             if fixed:
-                found.append((label(url), fixed))
+                found.append((site_of(post) or "Link", fixed))
         return found
 
 
-def _escape(text: str) -> str:
-    for ch in "\\[]()*_~`|<>":
-        text = text.replace(ch, "\\" + ch)
-    return text
-
-
-def reply_text(fixes: list[tuple[str, str]]) -> str:
-    """One masked link per line: the original shows, the fix gives Discord the preview."""
-    return "\n".join(f"[{_escape(shown)}]({fixed})" for shown, fixed in fixes)
+def reply_text(fixes: list[tuple[str, str]], author_id: int) -> str:
+    """'[TikTok](fix) shared by @person' per link: the site's name carries the preview, the person is shown
+    (the reply is sent with pings off, so nobody is notified)."""
+    return "\n".join(f"[{site}]({fixed}) shared by <@{author_id}>" for site, fixed in fixes)
 
 
 class Replies:

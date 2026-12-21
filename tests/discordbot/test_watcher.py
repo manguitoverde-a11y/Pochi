@@ -33,7 +33,7 @@ async def test_only_the_links_that_can_be_fixed():
     http = Http({"https://fixupx.com/a/status/1": VIDEO})
     fixes = await watcher(http).fixes("https://x.com/a/status/1?s=20 and https://www.youtube.com/watch?v=x "
                                       "and https://x.com/b/status/2")
-    assert fixes == [("x.com/a/status/1", "https://fixupx.com/a/status/1")]
+    assert fixes == [("X", "https://fixupx.com/a/status/1")]
 
 
 async def test_share_links_are_opened_first():
@@ -41,7 +41,7 @@ async def test_share_links_are_opened_first():
                 {"https://vm.tiktok.com/ZM1/": "https://www.tiktok.com/@a/video/123?_r=1"})
     fixes = await watcher(http).fixes("https://vm.tiktok.com/ZM1/")
     assert http.opened == ["https://vm.tiktok.com/ZM1/"]
-    assert fixes == [("vm.tiktok.com/ZM1", "https://tnktok.com/@a/video/123")]   # they see what they sent
+    assert fixes == [("TikTok", "https://tnktok.com/@a/video/123")]
 
 
 async def test_a_share_link_that_cant_be_opened_is_left_alone():
@@ -55,11 +55,10 @@ async def test_nothing_to_fix_means_nothing():
     assert await watcher(Http({})).fixes("hello, no links here") == []
 
 
-def test_reply_is_only_the_masked_links():
-    text = reply_text([("x.com/a/status/1", "https://fixupx.com/a/status/1"),
-                       ("tiktok.com/@a/video/[2]", "https://tnktok.com/@a/video/2")])
-    assert text == ("[x.com/a/status/1](https://fixupx.com/a/status/1)\n"
-                    "[tiktok.com/@a/video/\\[2\\]](https://tnktok.com/@a/video/2)")
+def test_reply_names_the_site_and_who_shared_it():
+    text = reply_text([("TikTok", "https://tnktok.com/@a/video/2"), ("X", "https://fixupx.com/a/status/1")], 123)
+    assert text == ("[TikTok](https://tnktok.com/@a/video/2) shared by <@123>\n"
+                    "[X](https://fixupx.com/a/status/1) shared by <@123>")
 
 
 def test_replies_remember_the_last_thousand():

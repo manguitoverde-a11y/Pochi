@@ -160,7 +160,7 @@ class DiscordFront:
         if not fixes:
             return
         try:
-            reply = await message.reply(reply_text(fixes), mention_author=False,
+            reply = await message.reply(reply_text(fixes, message.author.id), mention_author=False,
                                         allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException:
             log.info("Discord: couldn't post a fix (missing permission?)")
