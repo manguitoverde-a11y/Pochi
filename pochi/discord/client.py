@@ -13,6 +13,7 @@ from .errors import BadToken
 from .giveaway_glue import Giveaways, giveaway_commands
 from .corner_glue import Corner, corner_commands
 from .modlog import SettingsStore
+from .guard_glue import Guard
 from .mod_glue import Moderation, mod_commands
 from .modlog_glue import modlog_commands
 from .token import DiscordToken
@@ -41,7 +42,7 @@ def _intents() -> discord.Intents:
 
 class _Client(discord.Client):
     def __init__(self, front: "DiscordFront"):
-        super().__init__(intents=_intents(), allowed_mentions=discord.AllowedMentions.none())
+        super().__init__(intents=_intents(), allowed_mentions=discord.AllowedMentions.none(), max_messages=2000)
         self.front = front
         self.tree = discord.app_commands.CommandTree(self)
         if front.giveaways is not None:
@@ -74,6 +75,12 @@ class _Client(discord.Client):
 
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         await self.front.on_deleted(payload.channel_id, payload.message_id)
+        if self.front.guard is not None:
+            await self.front.guard.on_delete(payload.cached_message)
+
+    async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
+        if self.front.guard is not None:
+            await self.front.guard.on_edit(before, after)
 
     async def on_guild_channel_create(self, channel) -> None:
         if self.front.corner is not None:
@@ -83,7 +90,8 @@ class _Client(discord.Client):
 class DiscordFront:
     def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None,
                  giveaways: Giveaways | None = None, corner: Corner | None = None,
-                 settings: SettingsStore | None = None, mod: Moderation | None = None):
+                 settings: SettingsStore | None = None, mod: Moderation | None = None,
+                 guard: Guard | None = None):
         """notify: async callable(text) for the boss on Telegram (a bad token, a missing switch)."""
         self.store, self.watcher, self.notify = store, watcher, notify
         self.replies = replies or Replies()
@@ -91,6 +99,7 @@ class DiscordFront:
         self.corner = corner
         self.settings = settings
         self.mod = mod
+        self.guard = guard
         self.timer: asyncio.Task | None = None
         self.client: _Client | None = None
         self.task: asyncio.Task | None = None
@@ -192,6 +201,12 @@ class DiscordFront:
 
     # ---- the watcher --------------------------------------------------------------------------------
     async def on_message(self, message) -> None:
+        if self.guard is not None and message.guild is not None and not message.author.bot:
+            try:
+                if await self.guard.on_message(message):
+                    return   # a scam: deleted, nothing to fix
+            except Exception:
+                log.exception("Discord: scam guard failed")
         if message.author.bot or message.guild is None or "http" not in (message.content or ""):
             return
         try:

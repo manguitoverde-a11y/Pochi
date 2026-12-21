@@ -406,6 +406,7 @@ def make_discord(token: DiscordToken, notify, db):
         from .discord.modlog import SettingsStore
         from .discord.modlog_glue import Logger
         from .discord.mod_glue import Moderation
+        from .discord.guard_glue import Guard
         from .discord.moderation import WarnStore
     except ImportError:
         log.info("Discord: not available yet (discord.py isn't installed)")
@@ -415,7 +416,8 @@ def make_discord(token: DiscordToken, notify, db):
     logger = Logger(settings)
     corner = Corner(CornerStore(db), logger=logger)
     return DiscordFront(token, watcher, notify, giveaways=Giveaways(GiveawayStore(db)), corner=corner,
-                        settings=settings, mod=Moderation(WarnStore(db), logger, corner=corner))
+                        settings=settings, mod=Moderation(WarnStore(db), logger, corner=corner),
+                        guard=Guard(logger, corner))
 
 
 async def ping_local(token: str) -> bool:
