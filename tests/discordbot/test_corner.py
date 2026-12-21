@@ -29,14 +29,15 @@ def test_thread_names():
 
 
 def test_the_case_note_says_what_is_going_on():
-    text = case_text(5, Spot("🦆", "duck", cases=2), "spam @everyone **lol**", mod_id=9, when=1_000_000)
+    text = case_text(5, Spot("🦆", "duck", cases=2), "spam @everyone **lol**", when=1_000_000)
     assert text.startswith("🦆 **Case #2 for <@5>**")
     assert "**Why:** spam @\u200beveryone \\*\\*lol\\*\\*" in text
-    assert "**Sent by:** <@9> · <t:1000000:f>" in text and "moderator" in text and "roles" in text
+    assert "**When:** <t:1000000:f>" in text and "moderator" in text and "roles" in text
+    assert "Sent by" not in text   # who sent them is only in the private log
 
 
 def test_release_and_channel_notes():
-    assert "<@5>" in release_text(5, 9) and "<@9>" in release_text(5, 9)
+    assert "<@5>" in release_text(5) and "by" not in release_text(5)
     assert "corner" in channel_note().lower()
 
 

@@ -11,8 +11,10 @@ import time
 import discord
 from discord import app_commands
 
-from .corner import (CHANNEL, ROLE, CornerStore, GuildCorner, Spot, case_text, channel_note, pick_animal,
+from .corner import (CHANNEL, COMPROMISED, ROLE, CornerStore, GuildCorner, Spot, case_text, channel_note, pick_animal,
                      release_text, thread_name, why_not)
+
+from .modlog import Action
 
 log = logging.getLogger(__name__)
 
@@ -30,8 +32,8 @@ POCHI = dict(MOD, create_private_threads=True, manage_channels=True, manage_perm
 
 
 class Corner:
-    def __init__(self, store: CornerStore, rng=None, clock=time.time):
-        self.store, self.clock = store, clock
+    def __init__(self, store: CornerStore, rng=None, clock=time.time, logger=None):
+        self.store, self.clock, self.logger = store, clock, logger
         self.rng = rng or random.SystemRandom()
         self._lock = asyncio.Lock()
 
@@ -122,17 +124,18 @@ class Corner:
             f"🦆 The corner is ready: {channel.mention}. Only people sent there and moderators can see it.\n"
             f"Add moderator roles with /cornermods add.", ephemeral=True, allowed_mentions=NO_PINGS)
 
-    async def send(self, interaction: discord.Interaction, member: discord.Member, reason: str) -> None:
-        guild = interaction.guild
-        await interaction.response.defer(ephemeral=True, thinking=True)
+    # ---- in and out (for commands and for Pochi herself) ---------------------------------------------
+    async def put(self, guild: discord.Guild, member: discord.Member, reason: str, mod_id: int | None,
+                  note: str | None = None):
+        """Send someone to the corner. Returns (problem, spot, thread): problem is None when it worked.
+        mod_id None: Pochi did it on her own (scam guard, third warning). note: an extra line in their thread."""
         async with self._lock:
             gc = await self.store.get(guild.id)
-            problem = why_not(is_self=member.id == interaction.user.id, is_bot=member.bot,
+            problem = why_not(is_self=member.id == mod_id, is_bot=member.bot,
                               is_admin=member.guild_permissions.administrator,
                               above_me=member.top_role >= guild.me.top_role, already=member.id in gc.saved_roles)
             if problem:
-                await interaction.followup.send(problem, ephemeral=True)
-                return
+                return problem, None, None
             spot = gc.spots.get(member.id)
             if spot is None:   # their animal, from now on
                 spot = gc.spots[member.id] = Spot(*pick_animal(gc.used_animals(), self.rng))
@@ -149,34 +152,32 @@ class Corner:
             except discord.Forbidden:
                 gc.saved_roles.pop(member.id, None)
                 await self.store.save(guild.id, gc)
-                await interaction.followup.send("I'm missing a permission (Manage Roles, Manage Channels or Manage "
-                                                "Threads), or my role isn't above theirs.", ephemeral=True)
-                return
+                return ("I'm missing a permission (Manage Roles, Manage Channels or Manage Threads), or my role "
+                        "isn't above theirs."), None, None
+            text = case_text(member.id, spot, reason, when=self.clock())
+            if note:
+                text += f"\n\n{note}"
             with contextlib.suppress(discord.HTTPException):
-                await thread.send(case_text(member.id, spot, reason, mod_id=interaction.user.id, when=self.clock()),
-                                  allowed_mentions=discord.AllowedMentions(users=[member], roles=False,
-                                                                           everyone=False))
+                await thread.send(text, allowed_mentions=discord.AllowedMentions(users=[member], roles=False,
+                                                                                 everyone=False))
         log.info("Discord: someone was sent to the corner")
-        await interaction.followup.send(f"{spot.emoji} Done: {member.mention} is in {thread.mention}.",
-                                        ephemeral=True, allowed_mentions=NO_PINGS)
+        if self.logger is not None:
+            await self.logger.action(guild, Action("scam" if note == COMPROMISED else "corner", member.id, reason,
+                                                   mod_id=mod_id))
+        return None, spot, thread
 
-    async def release(self, interaction: discord.Interaction, member: discord.Member) -> None:
-        guild = interaction.guild
-        await interaction.response.defer(ephemeral=True, thinking=True)
+    async def let_out(self, guild: discord.Guild, member: discord.Member, mod_id: int | None) -> str | None:
         async with self._lock:
             gc = await self.store.get(guild.id)
             if member.id not in gc.saved_roles:
-                await interaction.followup.send("They're not in the corner.", ephemeral=True)
-                return
+                return "They're not in the corner."
             back = [r for r in (guild.get_role(i) for i in gc.saved_roles[member.id])
                     if r is not None and r < guild.me.top_role]   # deleted roles are skipped
             keep = [r for r in member.roles if r.managed]
             try:
                 await member.edit(roles=keep + back, reason=REASON)
             except discord.Forbidden:
-                await interaction.followup.send("I can't give their roles back: my role must be above them.",
-                                                ephemeral=True)
-                return
+                return "I can't give their roles back: my role must be above them."
             gc.saved_roles.pop(member.id, None)
             await self.store.save(guild.id, gc)
             spot = gc.spots.get(member.id)
@@ -186,10 +187,49 @@ class Corner:
                     thread = await guild.fetch_channel(spot.thread_id)
             if thread is not None:   # the thread stays as the record: closed, locked, kept
                 with contextlib.suppress(discord.HTTPException):
-                    await thread.send(release_text(member.id, interaction.user.id), allowed_mentions=NO_PINGS)
+                    await thread.send(release_text(member.id), allowed_mentions=NO_PINGS)
                     await thread.remove_user(member)
                     await thread.edit(archived=True, locked=True, reason=REASON)
         log.info("Discord: someone left the corner")
+        if self.logger is not None:
+            await self.logger.action(guild, Action("release", member.id, mod_id=mod_id))
+        return None
+
+    async def rejoined(self, member: discord.Member) -> None:
+        """Left the server to escape the corner: straight back in (needs the Server Members Intent)."""
+        gc = await self.store.get(member.guild.id)
+        if member.id not in gc.saved_roles:
+            return
+        role = member.guild.get_role(gc.role) if gc.role else None
+        spot = gc.spots.get(member.id)
+        with contextlib.suppress(discord.HTTPException):
+            if role is not None:
+                await member.add_roles(role, reason=REASON)
+            thread = member.guild.get_thread(spot.thread_id) if spot and spot.thread_id else None
+            if thread is None and spot and spot.thread_id:
+                thread = await member.guild.fetch_channel(spot.thread_id)
+            if thread is not None:
+                if thread.archived:
+                    await thread.edit(archived=False, reason=REASON)
+                await thread.add_user(member)
+        log.info("Discord: someone rejoined while in the corner, back in")
+
+    # ---- the commands -------------------------------------------------------------------------------
+    async def send(self, interaction: discord.Interaction, member: discord.Member, reason: str) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        problem, spot, thread = await self.put(interaction.guild, member, reason, interaction.user.id)
+        if problem:
+            await interaction.followup.send(problem, ephemeral=True)
+            return
+        await interaction.followup.send(f"{spot.emoji} Done: {member.mention} is in {thread.mention}.",
+                                        ephemeral=True, allowed_mentions=NO_PINGS)
+
+    async def release(self, interaction: discord.Interaction, member: discord.Member) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        problem = await self.let_out(interaction.guild, member, interaction.user.id)
+        if problem:
+            await interaction.followup.send(problem, ephemeral=True)
+            return
         await interaction.followup.send(f"🔓 {member.mention} is out, with their roles back.", ephemeral=True,
                                         allowed_mentions=NO_PINGS)
 

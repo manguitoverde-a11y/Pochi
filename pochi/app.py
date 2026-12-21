@@ -403,11 +403,16 @@ def make_discord(token: DiscordToken, notify, db):
         from .discord.giveaways import GiveawayStore
         from .discord.corner import CornerStore
         from .discord.corner_glue import Corner
+        from .discord.modlog import SettingsStore
+        from .discord.modlog_glue import Logger
     except ImportError:
         log.info("Discord: not available yet (discord.py isn't installed)")
         return None
     watcher = Watcher(HttpClient(), Health(), check=lambda url: ensure_public(url, system_resolve))
-    return DiscordFront(token, watcher, notify, giveaways=Giveaways(GiveawayStore(db)), corner=Corner(CornerStore(db)))
+    settings = SettingsStore(db)
+    logger = Logger(settings)
+    return DiscordFront(token, watcher, notify, giveaways=Giveaways(GiveawayStore(db)),
+                        corner=Corner(CornerStore(db), logger=logger), settings=settings)
 
 
 async def ping_local(token: str) -> bool:

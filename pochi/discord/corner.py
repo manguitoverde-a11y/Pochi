@@ -61,17 +61,22 @@ def thread_name(spot: Spot) -> str:
     return f"{spot.emoji} {spot.name.replace('-', ' ').title()}'s Corner"
 
 
-def case_text(user_id: int, spot: Spot, reason: str, *, mod_id: int, when: float) -> str:
+def case_text(user_id: int, spot: Spot, reason: str, *, when: float) -> str:
+    """Why, when and what now. Who sent them stays in the private log."""
     why = safe(" ".join(reason.split())[:REASON_MAX])
     return (f"{spot.emoji} **Case #{spot.cases} for <@{user_id}>**\n"
             f"**Why:** {why}\n"
-            f"**Sent by:** <@{mod_id}> · <t:{int(when)}:f>\n"
+            f"**When:** <t:{int(when)}:f>\n"
             f"**What now:** only you and the moderators can see this. Explain your side here, and a moderator "
             f"will review it. When it's done, your roles come back as they were.")
 
 
-def release_text(user_id: int, mod_id: int) -> str:
-    return f"🔓 <@{user_id}> is out of the corner (by <@{mod_id}>). Their roles are back. This case is closed."
+def release_text(user_id: int) -> str:
+    return f"🔓 <@{user_id}> is out of the corner. Their roles are back. This case is closed."
+
+
+COMPROMISED = ("It looks like your account was compromised and sent scam links, so I deleted them and saved your "
+               "roles. Change your password and turn on 2FA, then reply here: a moderator will check and let you out.")
 
 
 def channel_note() -> str:
