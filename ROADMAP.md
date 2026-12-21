@@ -19,7 +19,7 @@ This page records what has been built, what has been fixed along the way, and wh
 - `/live` recordings: 3:30, or 45 minutes with Big files; copied rather than re-encoded, and split into parts past 1.8 GB.
 - `/live` tries three recorders in turn: streamlink, then yt-dlp, then a scan of the page for the stream (V1's trick) *(experimental)*. Cam-site links point to `/live`.
 - 🚀 Big files: files up to 1.8 GB through Telegram's own server, built on the Pi.
-- 🎮 Discord: a silent link-preview fixer that tests every fix first and never downloads, 🎉 giveaways with fair draws, and 🦆 a time-out corner with private animal threads.
+- 🎮 Discord: a silent link-preview fixer that tests every fix first and never downloads, 🎉 giveaways with fair draws, 🦆 a time-out corner with private animal threads, moderation with anonymous public logs, a scam guard, a raid guard, welcomes and 🔴 live alerts.
 - 📲 Inline mode: Pochi in any chat with `@` and a link.
 
 ### Torrents and subtitles
