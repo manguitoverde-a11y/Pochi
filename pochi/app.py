@@ -375,7 +375,7 @@ async def amain() -> None:
     torrent_watch = asyncio.create_task(app.torrents.loop(stop), name="torrents")
     with contextlib.suppress(Exception):
         await ai_switch.restore()   # 🧠 back on if the boss left it on
-    app.discord = make_discord(discord_token, tell_boss)
+    app.discord = make_discord(discord_token, tell_boss, db)
     if app.discord is not None:
         await app.discord.start()   # in the background: Discord trouble never holds up Telegram
     try:
@@ -395,15 +395,17 @@ async def amain() -> None:
         await bot.session.close()
 
 
-def make_discord(token: DiscordToken, notify):
+def make_discord(token: DiscordToken, notify, db):
     """🎮 The Discord front door, or None if discord.py isn't installed yet (the next /update installs it)."""
     try:
         from .discord.client import DiscordFront
+        from .discord.giveaway_glue import Giveaways
+        from .discord.giveaways import GiveawayStore
     except ImportError:
         log.info("Discord: not available yet (discord.py isn't installed)")
         return None
     watcher = Watcher(HttpClient(), Health(), check=lambda url: ensure_public(url, system_resolve))
-    return DiscordFront(token, watcher, notify)
+    return DiscordFront(token, watcher, notify, giveaways=Giveaways(GiveawayStore(db)))
 
 
 async def ping_local(token: str) -> bool:

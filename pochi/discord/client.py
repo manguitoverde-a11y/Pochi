@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import discord
 
 from .errors import BadToken
+from .giveaway_glue import Giveaways, giveaway_commands
 from .token import DiscordToken
 from .watcher import Replies, Watcher, reply_text
 
@@ -38,6 +39,19 @@ class _Client(discord.Client):
     def __init__(self, front: "DiscordFront"):
         super().__init__(intents=_intents(), allowed_mentions=discord.AllowedMentions.none())
         self.front = front
+        self.tree = discord.app_commands.CommandTree(self)
+        if front.giveaways is not None:
+            self.tree.add_command(giveaway_commands(front.giveaways))
+
+    async def setup_hook(self) -> None:
+        """Once per login: the slash commands, and the giveaway timer."""
+        try:
+            await self.tree.sync()
+        except discord.HTTPException:
+            log.warning("Discord: couldn't publish the slash commands")
+        if self.front.giveaways is not None:
+            self.front.giveaways.client = self
+            self.front.timer = asyncio.create_task(self.front.giveaways.loop(), name="discord-giveaways")
 
     async def on_ready(self) -> None:
         log.info("Discord: online in %d server(s)", len(self.guilds))
@@ -50,10 +64,13 @@ class _Client(discord.Client):
 
 
 class DiscordFront:
-    def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None):
+    def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None,
+                 giveaways: Giveaways | None = None):
         """notify: async callable(text) for the boss on Telegram (a bad token, a missing switch)."""
         self.store, self.watcher, self.notify = store, watcher, notify
         self.replies = replies or Replies()
+        self.giveaways = giveaways
+        self.timer: asyncio.Task | None = None
         self.client: _Client | None = None
         self.task: asyncio.Task | None = None
 
@@ -134,8 +151,12 @@ class DiscordFront:
             log.exception("Discord: stopped")
 
     async def stop(self) -> None:
-        client, task = self.client, self.task
-        self.client = self.task = None
+        client, task, timer = self.client, self.task, self.timer
+        self.client = self.task = self.timer = None
+        if timer is not None:
+            timer.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await timer
         if client is not None:
             with contextlib.suppress(Exception):
                 await client.close()
