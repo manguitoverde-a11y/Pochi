@@ -75,3 +75,26 @@ async def test_nothing_fixable_means_silence(tmp_path):
 def test_not_connected_without_a_token(tmp_path):
     f = front(tmp_path, [])
     assert not f.connected() and "not running" in f.status()
+
+
+def test_discord_library_chatter_stays_out_of_the_console():
+    """Voice warnings, 'logging in', 'session invalidated': Pochi's own lines say what matters."""
+    import logging
+    from pochi.discord.client import quiet_library
+    quiet_library()
+    assert logging.getLogger("discord.client").level >= logging.ERROR
+    assert logging.getLogger("discord.gateway").level >= logging.WARNING
+    assert discord.VoiceClient.warn_nacl is False
+
+
+async def test_discord_reconnects_with_the_saved_token(tmp_path):
+    f = front(tmp_path, [])
+    f.store.save("saved-token")
+    used = []
+
+    async def connect(token):
+        used.append(token)
+    f.connect = connect
+    assert await f.reconnect() is True and used == ["saved-token"]
+    f.store.forget()
+    assert await f.reconnect() is False

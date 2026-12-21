@@ -18,6 +18,14 @@ log = logging.getLogger(__name__)
 RETRY_S = 300   # Discord unreachable at start-up: try again every 5 minutes
 
 
+def quiet_library() -> None:
+    """discord.py talks a lot (voice warnings, 'logging in', 'session invalidated'). Pochi's own lines say
+    what matters, so only its real errors get through."""
+    discord.VoiceClient.warn_nacl = False
+    logging.getLogger("discord.client").setLevel(logging.ERROR)
+    logging.getLogger("discord.gateway").setLevel(logging.WARNING)
+
+
 def _intents() -> discord.Intents:
     intents = discord.Intents.none()
     intents.guilds = True
@@ -53,10 +61,21 @@ class DiscordFront:
     def connected(self) -> bool:
         return self.store.get() is not None
 
+    def running(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    async def reconnect(self) -> bool:
+        """Go online again with the saved token (after fixing a switch on Discord's side). False: no token."""
+        token = self.store.get()
+        if not token:
+            return False
+        await self.connect(token)
+        return True
+
     def status(self) -> str:
         c = self.client
         if c is None or self.task is None or self.task.done():
-            return "not running right now (send /discord token ... to connect again)"
+            return "not running right now. Check the Bot tab, then send /discord to try again"
         if not c.is_ready():
             return "connecting..."
         return f"online in {len(c.guilds)} server(s), quietly fixing link previews"
@@ -64,6 +83,7 @@ class DiscordFront:
     async def connect(self, token: str) -> None:
         """Check the token with Discord, keep it, and go online. BadToken if Discord refuses it."""
         await self.stop()
+        quiet_library()
         client = _Client(self)
         try:
             await client.login(token)
@@ -106,8 +126,8 @@ class DiscordFront:
         except discord.PrivilegedIntentsRequired:
             log.warning("Discord: the Message Content Intent switch is off")
             with contextlib.suppress(Exception):
-                await self.notify("🎮 On Discord's Bot tab, turn on Message Content Intent, then send /discord "
-                                  "token YOUR-TOKEN again.")
+                await self.notify("🎮 On Discord's Bot tab, turn on Message Content Intent and tap Save Changes. "
+                                  "Then send /discord and I'll reconnect.")
         except asyncio.CancelledError:
             raise
         except Exception:

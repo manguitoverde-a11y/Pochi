@@ -540,10 +540,25 @@ async def discord_cmd(message: Message, app: AppState) -> None:
             await message.answer("🎮 Couldn't reach Discord right now, try again in a bit.")
             return
         log.info("Discord: connected")
+        await asyncio.sleep(5)   # Discord says no to a missing switch only after letting her in
+        if not app.discord.running():
+            await message.answer("🎮 I deleted your message and kept the token, but Discord shut me out: "
+                                 "turn on Message Content Intent on the Bot tab, tap Save Changes, then send /discord.")
+            return
         await message.answer("✅ Discord connected! I deleted your message. Invite me to a server and I'll "
                              "quietly fix link previews there 🎮")
         return
     if app.discord.connected():
+        if not app.discord.running():   # stopped (a switch was off on Discord's side): try again
+            try:
+                await app.discord.reconnect()
+                await asyncio.sleep(5)   # give Discord a moment to say yes or no
+            except BadToken:
+                await message.answer("🎮 Discord doesn't accept my token anymore. Reset it on the Bot tab and send "
+                                     "/discord token NEW-TOKEN")
+                return
+            except Exception:
+                log.warning("Discord: couldn't reconnect")
         await message.answer(f"🎮 Discord: {app.discord.status()}",
                              reply_markup=keyboard([[("🔌 Disconnect", "discord:off")]]))
         return
