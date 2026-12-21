@@ -30,6 +30,9 @@ def test_trailing_punctuation_is_not_part_of_the_link():
     ("https://www.threads.net/@a/post/B", "https://fixthreads.net/@a/post/B"),
     ("https://clips.twitch.tv/Abc", "https://clips.fxtwitch.tv/Abc"),
     ("https://www.pixiv.net/en/artworks/1", "https://phixiv.net/en/artworks/1"),
+    ("https://www.facebook.com/reel/123/?mibextid=x", "https://facebookez.com/reel/123/"),
+    ("https://m.facebook.com/somepage/videos/456/", "https://facebookez.com/somepage/videos/456/"),
+    ("https://www.facebook.com/watch/?v=789&ref=x", "https://facebookez.com/watch/?v=789"),
 ])
 def test_first_fixer_for_each_site(url, first):
     assert candidates(url)[0] == first
@@ -52,6 +55,7 @@ def test_site_names_for_the_logs():
 
 
 def test_short_links_are_opened_first():
+    assert needs_opening("https://fb.watch/abc/") and needs_opening("https://www.facebook.com/share/r/XyZ/")
     assert needs_opening("https://vm.tiktok.com/ZM1/") and needs_opening("https://www.reddit.com/r/a/s/Xy")
     assert not needs_opening("https://www.tiktok.com/@a/video/1")
 

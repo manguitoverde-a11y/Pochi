@@ -27,14 +27,23 @@ class Author:
         self.bot, self.id = bot, 7
 
 
+class Channel:
+    def __init__(self, sink):
+        self.sink = sink
+
+    async def send(self, text, **kw):
+        self.sink.append((text, kw))
+        return Reply()
+
+
 class Message:
     def __init__(self, content, bot=False, guild=True):
         self.content, self.author, self.guild, self.id = content, Author(bot), object() if guild else None, 42
         self.replies, self.edits = [], []
+        self.channel = Channel(self.replies)   # a plain message in the same channel, not a reply
 
     async def reply(self, text, **kw):
-        self.replies.append((text, kw))
-        return Reply()
+        raise AssertionError("Pochi posts a plain message, not a reply")
 
     async def edit(self, **kw):
         self.edits.append(kw)
@@ -55,7 +64,7 @@ async def test_a_fixable_link_gets_a_silent_reply_and_the_broken_preview_is_hidd
     (text, kw), = m.replies
     assert text == "[X](https://fixupx.com/a/status/1) shared by <@7>"
     assert kw["allowed_mentions"].users is False   # shown, never pinged
-    assert kw["mention_author"] is False and m.edits == [{"suppress": True}]
+    assert m.edits == [{"suppress": True}]
     assert f.replies.pop(42) == 999
 
 
