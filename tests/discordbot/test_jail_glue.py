@@ -86,6 +86,7 @@ class Guild:
     def _channel(self, name, category_id=None):
         self.next += 1
         ch = Channel(self.next, name, category_id)
+        ch.guild = self
         self.channels_by_id[ch.id] = ch
         return ch
 
