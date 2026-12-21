@@ -165,10 +165,10 @@ AI_MARK = {"on": ON, "downloading": "⏳"}
 
 
 BIG_MARK = {"on": ON, "building": "⏳", "starting": "⏳"}
-BIG_LINE = {"on": "🚀 Big files: on · up to 1.8 GB",
+BIG_LINE = {"on": "🚀 Big files: on · up to 2 GB",
             "building": "🚀 Big files: setting up…",
             "starting": "🚀 Big files: switching on…",
-            "off": "🚀 Big files: off · 50 MB limit\nTap 🚀 to send up to 1.8 GB."}
+            "off": "🚀 Big files: off · 50 MB limit\nTap 🚀 to send up to 2 GB."}
 
 
 def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
@@ -188,7 +188,7 @@ def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
 def big_confirm_on() -> tuple[str, list]:
     """🚀 Asked before turning big files on, so a stray tap does nothing."""
     return ("🚀 Turn on big files?\n\n"
-            "• Videos up to 1.8 GB\n"
+            "• Videos up to 2 GB\n"
             "• Short ones still squeezed\n"
             "  to 40 MB (WhatsApp-friendly)\n"
             "• First time: setup takes\n"

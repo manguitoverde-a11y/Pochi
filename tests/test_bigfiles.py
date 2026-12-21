@@ -1,4 +1,4 @@
-"""🚀 Big files: Pochi's own Telegram server lets her send up to 1.8 GB.
+"""🚀 Big files: Pochi's own Telegram server lets her send up to 2 GB.
 Short videos are still squeezed to 40 MB (WhatsApp-friendly); long or huge ones go as they are."""
 import pytest
 
@@ -19,7 +19,7 @@ def big():
 
 def test_big_mode_raises_the_limits_but_keeps_the_squeeze_size():
     s = big()
-    assert s.big_files and s.max_upload_bytes == 1800 * MB and s.max_download_bytes == 1800 * MB
+    assert s.big_files and s.max_upload_bytes == 2000 * MB and s.max_download_bytes == 2000 * MB
     assert s.max_fetch_bytes > s.max_upload_bytes
     assert s.squeeze_to_bytes == 50 * MB          # compressing still aims for ~40 MB
     assert normal().max_upload_bytes == 50 * MB and not normal().big_files
@@ -32,8 +32,9 @@ def test_big_mode_raises_the_limits_but_keeps_the_squeeze_size():
     (140 * MB, 20 * 60, "send"),      # too long to look good at 40 MB: send as is
     (151 * MB, 60, "send"),           # over 150 MB: send as is
     (900 * MB, 3600, "send"),
-    (1600 * MB, 600, "send"),         # fits the 1.8 GB cap
-    (1900 * MB, 600, "too_big"),      # over the 1.8 GB cap
+    (1600 * MB, 600, "send"),
+    (1_941_000_000, 600, "send"),     # the 1.7 GB torrent that came out at 1851 MB: fits the 2 GB cap now
+    (2_000_000_001, 600, "too_big"),  # over 2 GB, Seedr's limit too
     (120 * MB, None, "squeeze"),      # unknown length: try
 ])
 def test_big_mode_size_rules(size, secs, plan):
@@ -334,13 +335,13 @@ def test_boss_page_has_the_big_files_row():
     for state, mark in (("off", "⚪"), ("building", "⏳"), ("on", "🟢")):
         text, rows = boss_view(40, 3, big=state)
         assert (f"🚀 Big files  {mark}", "big:ask") in [b for r in rows for b in r]
-    assert "50 MB" in boss_view(40, 3, big="off")[0] and "1.8 GB" in boss_view(40, 3, big="on")[0]
+    assert "50 MB" in boss_view(40, 3, big="off")[0] and "2 GB" in boss_view(40, 3, big="on")[0]
 
 
 def test_turning_on_asks_first_with_a_warning():
     text, rows = big_confirm_on()
     _fits(text)
-    assert "⚠️" in text and "1.8 GB" in text and "30" in text
+    assert "⚠️" in text and "2 GB" in text and "30" in text
     assert rows == [[("✅ Yes, turn on", "big:on"), ("❌ Cancel", "big:cancel")]]
 
 

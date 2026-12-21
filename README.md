@@ -124,7 +124,7 @@ Pochi is complete without any of these. The boss enables them when wanted.
 
 | Feature | What it adds | How to enable |
 |---|---|---|
-| 🚀 **Big files** | Files up to **1.8 GB** instead of 50 MB, and lives up to 45 minutes (sent in parts when larger). Short videos are still made WhatsApp-friendly | `/settings → 👑 Boss → 🚀`, with two values from my.telegram.org. The first setup builds Telegram's own server on the Pi (30–60 minutes) |
+| 🚀 **Big files** | Files up to **2 GB** instead of 50 MB, and lives up to 45 minutes (sent in parts when larger). Short videos are still made WhatsApp-friendly | `/settings → 👑 Boss → 🚀`, with two values from my.telegram.org. The first setup builds Telegram's own server on the Pi (30–60 minutes) |
 | 🏴‍☠️ **Torrents** | Send a magnet link; the torrent runs on [Seedr](https://www.seedr.cc)'s servers, never on your home connection. Pick the files, receive them, and Seedr is cleaned up afterwards. Torrents have their own slow lane, so everyday links never wait | `/seedr`, then a token from Seedr's site. Boss only by default; can be opened to everyone |
 | 💬 **Subtitles** | Uses subtitles already inside a video or torrent (Latin American Spanish and Brazilian Portuguese first), or finds them on OpenSubtitles by the video's fingerprint. Sent as a file or burned in | `/opensubs`, with a free API key (5 a day) and an optional free account (20 a day) |
 | 🧠 **AI phrases** | A small language model on the Pi writes fresh lines for Pochi once a day, while she is idle. Every line is checked (her style, her emoji, English only, nothing crude) before she may use it | `/settings → 👑 Boss → 🧠 AI`. `/phrases` shows, renews or removes them; `/aimodel` tries another model |

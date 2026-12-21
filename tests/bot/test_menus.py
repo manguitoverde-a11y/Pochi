@@ -45,7 +45,7 @@ def test_friends_never_get_a_boss_button_anywhere():
 
 def test_the_boss_page_goes_back_to_the_topics_and_says_1_8_gb():
     text, rows = boss_view(40, 3, big="on")
-    assert rows[-1] == [("‹ Back", "set:home")] and "1.8 GB" in text
+    assert rows[-1] == [("‹ Back", "set:home")] and "2 GB" in text
 
 
 @pytest.mark.parametrize("persona", ["pochi", "normal"])

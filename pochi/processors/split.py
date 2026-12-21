@@ -1,4 +1,4 @@
-"""✂️ A video too big for Telegram (a 45-min live past 1.8 GB) goes out in parts.
+"""✂️ A video too big for Telegram (a 45-min live past 2 GB) goes out in parts.
 
 The parts are copied, never re-made (seconds, same quality), cut at keyframes so each one plays on its own,
 each aimed at 90% of the limit so a keyframe falling late still leaves room."""

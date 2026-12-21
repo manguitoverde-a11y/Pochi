@@ -16,9 +16,9 @@ This page records what has been built, what has been fixed along the way, and wh
 - Albums as albums, tidy two-line captions, neutral file names (`POCHI6V0HNZ.mp4`).
 - Instant re-sends of anything already fetched, from Telegram's own copy.
 - `/audio`, `/trim` (fast or frame-exact), `/convert`, and 🎧 *Just the audio* under each video.
-- `/live` recordings: 3:30, or 45 minutes with Big files; copied rather than re-encoded, and split into parts past 1.8 GB.
+- `/live` recordings: 3:30, or 45 minutes with Big files; copied rather than re-encoded, and split into parts past 2 GB.
 - `/live` tries three recorders in turn: streamlink, then yt-dlp, then a scan of the page for the stream (V1's trick) *(experimental)*. Cam-site links point to `/live`.
-- 🚀 Big files: files up to 1.8 GB through Telegram's own server, built on the Pi.
+- 🚀 Big files: files up to 2 GB through Telegram's own server, built on the Pi.
 - 🎮 Discord: a silent link-preview fixer that tests every fix first and never downloads, 🎉 giveaways with fair draws, 🦆 a time-out corner with private animal threads, moderation with anonymous public logs, a scam guard, a raid guard, welcomes and 🔴 live alerts.
 - 📲 Inline mode: Pochi in any chat with `@` and a link.
 

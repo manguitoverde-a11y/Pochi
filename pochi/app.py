@@ -192,7 +192,7 @@ async def amain() -> None:
     if start.local:
         settings = big_settings(settings)
         removed = server.tidy()
-        log.info("Big files on: using Pochi's own Telegram server (up to 1.8 GB)%s",
+        log.info("Big files on: using Pochi's own Telegram server (up to 2 GB)%s",
                  f", tidied {removed} old file(s)" if removed else "")
         session = AiohttpSession(api=TelegramAPIServer.from_base(BF.LOCAL_URL, is_local=True),
                                  timeout=settings.timeout_send_s)

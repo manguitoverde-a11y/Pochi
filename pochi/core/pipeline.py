@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 import contextlib
 import logging
 import time
@@ -365,9 +366,15 @@ class Pipeline:
         t0 = time.monotonic()
         result = await source.fetch(url, ctx.workdir, ctx)
         downloaded = _bytes(i.path for i in result.items)
+        if source.name == "torrent":   # torrent files keep their real titles: only say what kinds they are
+            kinds = Counter(i.kind for i in result.items)
+            order = ("video", "photo", "audio", "document")
+            listed = ", ".join(f"{kinds[k]} {k}" for k in sorted(kinds, key=lambda k: (k not in order,
+                                                                                   order.index(k) if k in order else 0, k)))
+        else:
+            listed = ", ".join(i.path.name for i in result.items)
         log.info("Downloaded %s (%s) with %s in %.0f s: %s", _plural(len(result.items), "file"),
-                 _mb(i.path for i in result.items), source.name, time.monotonic() - t0,
-                 ", ".join(i.path.name for i in result.items))
+                 _mb(i.path for i in result.items), source.name, time.monotonic() - t0, listed)
         if result.source == "tiktok" and not music and any(i.kind == "photo" for i in result.items):
             result.items = [i for i in result.items if i.kind != "audio"]
             log.info("Leaving out the slideshow music (this person's setting)")
@@ -574,7 +581,7 @@ class Pipeline:
                    files=len(result.items))
         t0 = time.monotonic()
         limit = send_timeout(self.d.settings, sum(i.path.stat().st_size for i in result.items if i.path.exists()))
-        self._extend(job, limit + 30)   # a 1.8 GB upload can take a while (🚀 big files)
+        self._extend(job, limit + 30)   # a 2 GB upload can take a while (🚀 big files)
         sent = await asyncio.wait_for(deliver(self.d.api, job.chat_id, result), limit)
         log.info("Uploaded in %.0f s", time.monotonic() - t0)
         return sent

@@ -1275,3 +1275,37 @@ async def test_live_says_unsupported_when_nothing_finds_a_stream(env, monkeypatc
     job = live_job(60); job.payload["url"] = "https://cams.example/room"
     await run(deps, job)
     assert deps.status.events[-1] == ("failed", M.UNSUPPORTED)
+
+
+async def test_torrent_file_names_never_reach_the_log(env, caplog, monkeypatch):
+    """🏴‍☠️ Torrent files keep their real names (the movie's title): the log only says what kinds of files."""
+    import pochi.core.pipeline as pl
+    deps, src, tmp = env
+
+    class Torrentish:
+        name = "torrent"
+
+        def matches(self, url):
+            return "seedr.cc" in url
+
+        def normalize(self, url):
+            return url
+
+        async def fetch(self, url, workdir, ctx):
+            workdir.mkdir(parents=True, exist_ok=True)
+            v, s = workdir / "Secret.Movie.2026.1080p.mkv", workdir / "Secret.Movie.2026.1080p.en.srt"
+            v.write_bytes(b"v")
+            s.write_text("1\n00:00:01,000 --> 00:00:02,000\nhi\n")
+            return FetchResult([MediaItem(v, "video"), MediaItem(s, "document")], "🏴‍☠️ ep", "torrent")
+
+    async def ready(ctx, item, **kw):
+        return item
+    monkeypatch.setattr(pl, "make_telegram_ready", ready)
+    monkeypatch.setattr(pl, "ensure_public", lambda *a, **k: asyncio.sleep(0))
+    deps.router.sources.insert(0, Torrentish())
+    job = Job(id="TOR778", user_id=5, chat_id=5, message_id=1, kind="link",
+              payload={"url": "https://www.seedr.cc/folder/8"}, site="torrent")
+    with caplog.at_level(logging.INFO):
+        await run(deps, job)
+    assert "Downloaded 2 files" in caplog.text and "1 video, 1 document" in caplog.text
+    assert "Secret.Movie" not in caplog.text

@@ -1,4 +1,4 @@
-"""🚀 Big files: Pochi runs her own Telegram server on the Pi, so she can send (and receive) up to 1.8 GB.
+"""🚀 Big files: Pochi runs her own Telegram server on the Pi, so she can send (and receive) up to 2 GB.
 
 Off by default. The boss turns it on from 👑 Boss settings:
   1. Telegram needs two numbers (api_id, api_hash) from my.telegram.org. The installer asks for them,
@@ -65,7 +65,7 @@ SWITCHING_OFF = ("switching back to normal…\n"
                  "links sent now wait in line,\n"
                  "nothing gets lost")
 SWITCHING_OFF_NOW = "switching back to normal…\nback in a sec uwu"
-NEWS = {"on": "✓ big files are on!!\nvideos up to 1.8 GB now owo",
+NEWS = {"on": "✓ big files are on!!\nvideos up to 2 GB now owo",
         "off": "✓ back to normal!\n50 MB limit again",
         "failed": ("⚠️ big files couldn't start,\n"
                    "so i'm back to normal.\n"

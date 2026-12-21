@@ -74,7 +74,7 @@ async def remux_for_telegram(ctx: JobContext, src: Path, out: Path, info: ProbeI
 def size_plan(settings, size: int, duration: float | None) -> Literal["send", "squeeze", "too_big"]:
     """send it, squeeze it to ~40 MB first, or too big.
     Normal: everything over 50 MB is squeezed. Big files: only what's ≤150 MB and ≤5 min (it still looks
-    good at 40 MB and plays inline in WhatsApp); anything else goes as it is, up to 1.8 GB."""
+    good at 40 MB and plays inline in WhatsApp); anything else goes as it is, up to 2 GB."""
     if size <= min(settings.squeeze_to_bytes, settings.max_upload_bytes):
         return "send"
     if not settings.big_files:

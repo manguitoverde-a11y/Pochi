@@ -190,7 +190,7 @@ NO_RECORDING = "You're not recording anything at the moment."
 STOPPED_EMPTY = "Stopped before anything was recorded. My apologies."
 
 # 🚀 big files
-TOO_BIG_EVEN_BIG = "This video is over 1.8 GB, too large to send. /trim will let me send just a part."
+TOO_BIG_EVEN_BIG = "This video is over 2 GB, too large to send. /trim will let me send just a part."
 WHATSAPP_BUTTON = "📱 WhatsApp?"
 WHATSAPP_INFO = ("Too large to play inside a WhatsApp chat.\n"
                  "In WhatsApp, tap Attach → Document and choose the video. "

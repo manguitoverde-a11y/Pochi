@@ -44,7 +44,7 @@ def audio_source(urls: list[str], *, own_video: bool, reply_video: bool, reply_u
 
 _TIME = re.compile(r"^(?:(\d+):)?(\d+)(?::(\d+))?$")
 LIVE_MAX_S, LIVE_MIN_S = 210, 5      # 3:30 fits Telegram's normal 50 MB
-LIVE_BIG_MAX_S = 45 * 60              # 🚀 Big files (1.8 GB): a live can run 45 minutes
+LIVE_BIG_MAX_S = 45 * 60              # 🚀 Big files (2 GB): a live can run 45 minutes
 
 
 def live_max_text(max_s: int) -> str:

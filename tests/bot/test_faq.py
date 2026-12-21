@@ -6,7 +6,7 @@ import pytest
 from pochi.bot import faq
 
 SMALL = faq.Sizes(send="50 MB", edit="20 MB")
-BIG = faq.Sizes(send="1.8 GB", edit="1.8 GB")
+BIG = faq.Sizes(send="2 GB", edit="2 GB")
 
 # a real question for every topic, in English and Spanish
 SAMPLES = {
@@ -65,9 +65,9 @@ def test_milestones_are_the_real_numbers():
 def test_sizes_follow_big_files():
     assert "50 MB" in faq.answer("can you send big videos?", "pochi", SMALL)
     a = faq.answer("can you send big videos?", "pochi", BIG)
-    assert "1.8 GB" in a and "50 MB" not in a
+    assert "2 GB" in a and "50 MB" not in a
     assert "20 MB" in faq.answer("how do i cut a video", "normal", SMALL)
-    assert "1.8 GB" in faq.answer("how do i cut a video", "normal", BIG)
+    assert "2 GB" in faq.answer("how do i cut a video", "normal", BIG)
 
 
 def test_unrelated_questions_and_greetings_get_no_answer():

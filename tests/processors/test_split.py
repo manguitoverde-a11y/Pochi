@@ -1,4 +1,4 @@
-"""✂️ A video too big for Telegram (a 45-min live past 1.8 GB) goes out in parts, copied, never re-made."""
+"""✂️ A video too big for Telegram (a 45-min live past 2 GB) goes out in parts, copied, never re-made."""
 import shutil
 import subprocess
 

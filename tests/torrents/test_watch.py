@@ -855,7 +855,7 @@ async def test_too_much_ticked_is_said_before_downloading(setup):
     with_list(t, PRE)
     seedr.space_left = (1_000_000_000, 3_000_000_000)                       # 2 GB free: the torrent fits…
     await t.add(MAGNET, 1, 1, 10)
-    note = await t.tap(data_of(api, "📥"), 1, False)                       # …the 1.8 GB ticked doesn't fit 1.5?
+    note = await t.tap(data_of(api, "📥"), 1, False)                       # …the 2 GB ticked doesn't fit 1.5?
     assert note is not None
 
 

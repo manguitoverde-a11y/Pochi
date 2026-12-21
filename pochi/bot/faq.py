@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Sizes:
-    """What she can send and edit right now ('50 MB', or '1.8 GB' with Big files on)."""
+    """What she can send and edit right now ('50 MB', or '2 GB' with Big files on)."""
     send: str
     edit: str
 

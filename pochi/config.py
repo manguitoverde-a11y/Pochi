@@ -143,11 +143,11 @@ BOSS_KEYS = frozenset({"BOT_TOKEN", "TELEGRAM_API_ID", "TELEGRAM_API_HASH"}   # 
                       | {OLD_PREFIX + k for k in _BOSS})   # old names, until the installer renames them
 
 
-BIG_MAX_BYTES = 1_800_000_000   # big files: the most Pochi sends (Telegram allows 2000 MB)
+BIG_MAX_BYTES = 2_000_000_000   # big files: the most Pochi sends (2 GB, like Seedr; Telegram allows 2000 MB)
 
 
 def big_settings(s: "Settings") -> "Settings":
-    """The same settings with big files on: send and receive up to 1.8 GB."""
+    """The same settings with big files on: send and receive up to 2 GB."""
     return dataclasses.replace(s, big_files=True, max_upload_bytes=BIG_MAX_BYTES,
                                max_download_bytes=BIG_MAX_BYTES,
                                max_fetch_bytes=max(s.max_fetch_bytes, int(BIG_MAX_BYTES * 1.1)))

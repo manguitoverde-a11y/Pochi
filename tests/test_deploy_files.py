@@ -30,4 +30,4 @@ def test_readme_covers_cutover_and_smoke():
     for needle in ("/cookies", "Smoke checklist", "/trim exact", "install.sh", "pochi-logs", "50 MB", "20 MB"):
         assert needle in text, needle
     # the local server is optional (🚀 big files, off by default), never part of the normal setup
-    assert "logOut" not in text and "Off by default" in text and "1.8 GB" in text
+    assert "logOut" not in text and "Off by default" in text and "2 GB" in text

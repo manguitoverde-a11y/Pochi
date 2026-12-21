@@ -62,12 +62,12 @@ It needs two switches in **@BotFather** (once): `/setinline` (pick the bot, type
 
 ### 🚀 Big files
 
-Off by default. With it on, Pochi runs her own Telegram server on the Pi (`telegram-bot-api`, made by Telegram) and can send **and receive** files up to **1.8 GB**:
+Off by default. With it on, Pochi runs her own Telegram server on the Pi (`telegram-bot-api`, made by Telegram) and can send **and receive** files up to **2 GB**:
 
 - Videos up to **150 MB and 5 minutes** are still squeezed to about 40 MB, so they play inside WhatsApp chats.
-- Anything longer or bigger is only repackaged (seconds, no quality lost) and sent as it is, up to 1.8 GB. Over that: "try /trim".
+- Anything longer or bigger is only repackaged (seconds, no quality lost) and sent as it is, up to 2 GB. Over that: "try /trim".
 - Videos over 64 MB get a **📱 WhatsApp?** button. It opens a pop-up: WhatsApp only takes them as a Document (Attach → Document).
-- `/trim` and `/convert` work on videos people send up to 1.8 GB (instead of 20 MB).
+- `/trim` and `/convert` work on videos people send up to 2 GB (instead of 20 MB).
 
 **Turning it on:** 👑 Boss settings → 🚀 Big files → ✅ Yes, turn on. Telegram needs two numbers, `api_id` and `api_hash`: log in at my.telegram.org → API development tools (any app name). The installer asks for them, or paste both in the chat (`1234567 a1b2…`) when Pochi asks; she deletes that message right away and keeps them in the private config. The first time she builds the server (about 30–60 minutes, progress shown in the chat), then switches and restarts herself.
 

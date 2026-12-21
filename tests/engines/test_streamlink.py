@@ -102,7 +102,7 @@ def test_live_caption_shows_who_is_streaming(url, author, title, caption):
 
 
 def test_live_recordings_last_3_30_normally_and_45_min_with_big_files():
-    """50 MB can't hold more than ~3:30 of a stream; with 🚀 Big files (1.8 GB) a live can run 45 minutes."""
+    """50 MB can't hold more than ~3:30 of a stream; with 🚀 Big files (2 GB) a live can run 45 minutes."""
     from pochi.bot.parsing import LIVE_BIG_MAX_S, LIVE_MAX_S, live_max_text, parse_live
     assert (LIVE_MAX_S, LIVE_BIG_MAX_S) == (210, 2700)
     assert parse_live("https://twitch.tv/x") == ("https://twitch.tv/x", 210)
