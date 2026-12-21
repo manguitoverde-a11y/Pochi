@@ -14,6 +14,7 @@ from .giveaway_glue import Giveaways, giveaway_commands
 from .corner_glue import Corner, corner_commands
 from .modlog import SettingsStore
 from .guard_glue import Guard
+from .members_glue import Members, members_commands
 from .mod_glue import Moderation, mod_commands
 from .modlog_glue import modlog_commands
 from .token import DiscordToken
@@ -32,17 +33,19 @@ def quiet_library() -> None:
     logging.getLogger("discord.gateway").setLevel(logging.WARNING)
 
 
-def _intents() -> discord.Intents:
+def _intents(members: bool = True) -> discord.Intents:
     intents = discord.Intents.none()
     intents.guilds = True
     intents.guild_messages = True
     intents.message_content = True   # to see the links (the "Message Content Intent" switch on the Bot tab)
+    intents.members = members        # welcome, raid guard, corner rejoins ("Server Members Intent" switch)
     return intents
 
 
 class _Client(discord.Client):
     def __init__(self, front: "DiscordFront"):
-        super().__init__(intents=_intents(), allowed_mentions=discord.AllowedMentions.none(), max_messages=2000)
+        super().__init__(intents=_intents(front.want_members), allowed_mentions=discord.AllowedMentions.none(),
+                         max_messages=2000)
         self.front = front
         self.tree = discord.app_commands.CommandTree(self)
         if front.giveaways is not None:
@@ -55,6 +58,9 @@ class _Client(discord.Client):
                 self.tree.add_command(command)
         if front.mod is not None:
             for command in mod_commands(front.mod):
+                self.tree.add_command(command)
+        if front.members is not None:
+            for command in members_commands(front.members):
                 self.tree.add_command(command)
 
     async def setup_hook(self) -> None:
@@ -78,6 +84,13 @@ class _Client(discord.Client):
         if self.front.guard is not None:
             await self.front.guard.on_delete(payload.cached_message)
 
+    async def on_member_join(self, member: discord.Member) -> None:
+        if self.front.members is not None:
+            try:
+                await self.front.members.on_join(member)
+            except Exception:
+                log.exception("Discord: handling a new member failed")
+
     async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
         if self.front.guard is not None:
             await self.front.guard.on_edit(before, after)
@@ -91,7 +104,7 @@ class DiscordFront:
     def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None,
                  giveaways: Giveaways | None = None, corner: Corner | None = None,
                  settings: SettingsStore | None = None, mod: Moderation | None = None,
-                 guard: Guard | None = None):
+                 guard: Guard | None = None, members: Members | None = None):
         """notify: async callable(text) for the boss on Telegram (a bad token, a missing switch)."""
         self.store, self.watcher, self.notify = store, watcher, notify
         self.replies = replies or Replies()
@@ -100,6 +113,8 @@ class DiscordFront:
         self.settings = settings
         self.mod = mod
         self.guard = guard
+        self.members = members
+        self.want_members = True   # dropped if the Server Members Intent switch is off
         self.timer: asyncio.Task | None = None
         self.client: _Client | None = None
         self.task: asyncio.Task | None = None
@@ -116,6 +131,7 @@ class DiscordFront:
         token = self.store.get()
         if not token:
             return False
+        self.want_members = True   # try again with everything
         await self.connect(token)
         return True
 
@@ -171,6 +187,17 @@ class DiscordFront:
         try:
             await client.connect(reconnect=True)
         except discord.PrivilegedIntentsRequired:
+            if client.intents.members:   # maybe only the Members switch is off: carry on without it
+                log.warning("Discord: the Server Members Intent switch is off, going on without it")
+                self.want_members = False
+                with contextlib.suppress(Exception):
+                    await self.notify("🎮 Discord: the Server Members Intent switch is off, so welcome messages, "
+                                      "the raid guard and corner rejoins are paused. Turn it on (Bot tab, Save "
+                                      "Changes), then send /discord.")
+                token = self.store.get()
+                if token:
+                    asyncio.create_task(self.connect(token), name="discord-again")
+                return
             log.warning("Discord: the Message Content Intent switch is off")
             with contextlib.suppress(Exception):
                 await self.notify("🎮 On Discord's Bot tab, turn on Message Content Intent and tap Save Changes. "
