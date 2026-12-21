@@ -95,3 +95,44 @@ async def test_stop_and_send_keeps_what_was_recorded(tmp_path):
     stop.set()
     rec = await asyncio.wait_for(task, 5)
     assert rec.path.read_bytes() == b"ts data"
+
+
+# --- plan C: the page scan (V1's way): the stream's .m3u8 written in the page itself -----------------------
+from pochi.engines.live_ytdlp import record_from_page
+
+
+class Http:
+    def __init__(self, page):
+        self.page, self.asked = page, []
+
+    async def get_text(self, url, *, timeout=15, headers=None, max_bytes=None):
+        self.asked.append(url)
+        return self.page
+
+
+PAGE = """<html><video src="https://cdn.example/clip.mp4"></video>
+<script>var hls = "https:\\/\\/edge.example\\/live\\/room_720p.m3u8?token=abc";</script></html>"""
+
+
+async def test_page_scan_records_the_m3u8_written_in_the_page(tmp_path):
+    r = Runner(None)
+    rec = await record_from_page(r, Http(PAGE), "https://cams.example/room", tmp_path, 90)
+    a = r.argv
+    assert a[a.index("-i") + 1] == "https://edge.example/live/room_720p.m3u8?token=abc"   # never the mp4
+    assert "Referer: https://cams.example/room" in a[a.index("-headers") + 1]
+    assert a[a.index("-t") + 1] == "90" and rec.path.read_bytes() == b"ts data"
+
+
+async def test_page_scan_without_a_stream_gives_up(tmp_path):
+    r = Runner(None)
+    assert await record_from_page(r, Http('<video src="/a.mp4">'), "https://cams.example/x", tmp_path, 60) is None
+    assert r.calls == []
+
+
+async def test_page_scan_checks_the_stream_address(tmp_path):
+    async def check(url):
+        raise InvalidInput(M.PRIVATE_NETWORK)
+    r = Runner(None)
+    with pytest.raises(InvalidInput):
+        await record_from_page(r, Http(PAGE), "https://cams.example/room", tmp_path, 60, check=check)
+    assert r.calls == []

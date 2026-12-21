@@ -1229,3 +1229,49 @@ async def test_cam_site_links_point_to_live(env, url):
     deps, src, tmp = env
     await run(deps, link(url, site="generic"))
     assert deps.status.events[-1] == ("failed", M.TRY_LIVE) and src.calls == []
+
+
+async def test_live_tries_the_page_scan_when_both_tools_fail(env, monkeypatch):
+    import subprocess
+    import pochi.core.pipeline as pl
+    from pochi.core.errors import ToolFailed, Unsupported
+    from pochi.engines.streamlink import LiveRecording
+    deps, src, tmp = env
+    seen = []
+
+    async def no_plugin(runner, url, workdir, seconds, stop=None):
+        raise Unsupported("streamlink: no plugin")
+
+    async def ytdlp_fails(runner, url, workdir, seconds, stop=None, check=None):
+        raise ToolFailed("yt-dlp", "nope")
+
+    async def scan(runner, http, url, workdir, seconds, stop=None, check=None):
+        seen.append((url, check is not None))
+        out = workdir / "live.ts"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
+                        "-c:v", "libx264", "-f", "mpegts", str(out)], check=True)
+        return LiveRecording(out, None, None)
+    monkeypatch.setattr(pl, "record_live", no_plugin)
+    monkeypatch.setattr(pl, "record_live_ytdlp", ytdlp_fails)
+    monkeypatch.setattr(pl, "record_from_page", scan)
+    job = live_job(60); job.payload["url"] = "https://cams.example/room"
+    await run(deps, job)
+    assert seen == [("https://cams.example/room", True)] and deps.status.events[-1] == ("done",)
+
+
+async def test_live_says_unsupported_when_nothing_finds_a_stream(env, monkeypatch):
+    import pochi.core.pipeline as pl
+    from pochi.core.errors import Unsupported
+    deps, src, tmp = env
+
+    async def no(*a, **k):
+        raise Unsupported("no")
+
+    async def nothing(*a, **k):
+        return None
+    monkeypatch.setattr(pl, "record_live", no)
+    monkeypatch.setattr(pl, "record_live_ytdlp", no)
+    monkeypatch.setattr(pl, "record_from_page", nothing)
+    job = live_job(60); job.payload["url"] = "https://cams.example/room"
+    await run(deps, job)
+    assert deps.status.events[-1] == ("failed", M.UNSUPPORTED)

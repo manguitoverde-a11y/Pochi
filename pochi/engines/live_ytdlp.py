@@ -1,5 +1,6 @@
-"""/live, plan B: sites streamlink has no plugin for (cam sites and others). yt-dlp finds the stream's address,
-ffmpeg records it for the time asked. Experimental: these sites change often."""
+"""/live, plans B and C, for sites streamlink has no plugin for (cam sites and others). B: yt-dlp finds the stream's
+address. C (the V1 way): the address is read from the page itself. Either way ffmpeg records it for the time asked.
+Experimental: these sites change often."""
 from __future__ import annotations
 
 import asyncio
@@ -12,11 +13,13 @@ from pathlib import Path
 
 from ..core.errors import InvalidInput, ToolFailed, Unsupported
 from ..text import messages as M
+from ..sources.sniff import find_media
 from .streamlink import STARTUP_S, TARGET_HEIGHT, LiveRecording
 
 log = logging.getLogger(__name__)
 
 PROTOCOLS = "http,https,tls,tcp,crypto"   # network only: a stream's playlist can never open files on the Pi
+PAGE_MAX_BYTES = 3_000_000   # the page scan reads at most this much of a page
 _OFFLINE = ("offline", "not currently live", "not live", "is private", "away")
 
 
@@ -71,9 +74,31 @@ async def record_live_ytdlp(runner, url: str, workdir: Path, seconds: int, stop:
         await check(stream)
     log.info("Live stream found by yt-dlp: recording %sp", fmt.get("height") or "?")
     headers = fmt.get("http_headers") or info.get("http_headers") or {}
+    return await _record(runner, stream, headers, workdir, seconds, stop,
+                         info.get("uploader") or info.get("channel") or None, info.get("title") or None)
+
+
+async def record_from_page(runner, http, url: str, workdir: Path, seconds: int, stop: asyncio.Event | None = None,
+                           check=None) -> LiveRecording | None:
+    """Plan C, the V1 way: read the page and record the first .m3u8 stream written in it. None if there's none."""
+    try:
+        page = await http.get_text(url, timeout=15, max_bytes=PAGE_MAX_BYTES)
+    except Exception as e:
+        log.info("Live page scan: couldn't read the page (%s)", type(e).__name__)
+        return None
+    streams = [u for u in find_media(page, url, limit=10) if ".m3u8" in u.lower()]
+    if not streams:
+        log.info("Live page scan: no stream address in the page")
+        return None
+    log.info("Live page scan: found %d stream address(es), recording the first", len(streams))
+    if check is not None:
+        await check(streams[0])
+    return await _record(runner, streams[0], {"Referer": url}, workdir, seconds, stop, None, None)
+
+
+async def _record(runner, stream: str, headers: dict, workdir: Path, seconds: int, stop, author, title) -> LiveRecording:
+    """ffmpeg copies the stream for the time asked. ⏹ Stop and send keeps what's there."""
     out = workdir / "live.ts"
-    author = info.get("uploader") or info.get("channel") or None
-    title = info.get("title") or None
 
     def kept(max_seconds: float) -> LiveRecording:
         if not out.exists() or out.stat().st_size == 0:

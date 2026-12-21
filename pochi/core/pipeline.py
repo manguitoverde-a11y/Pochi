@@ -14,7 +14,7 @@ from ..delivery.telegram import (PermanentSendError, SentFile, TelegramApi, deli
 from ..engines.common import DiskFull
 from ..logging import job_id_var, user_var
 from ..delivery.naming import pochi_names
-from ..engines.live_ytdlp import record_live_ytdlp
+from ..engines.live_ytdlp import record_from_page, record_live_ytdlp
 from ..engines.streamlink import is_cam_site, is_live_channel, live_caption, record_live
 from ..bot.buttons import BRIEF_S, brief, stay
 from ..bot.status import sending_stage
@@ -410,14 +410,7 @@ class Pipeline:
         ticker = asyncio.create_task(tick())
         stop = self.live_stops.start(job.id, job.user_id)   # ⏹ Stop and send / /livestop
         try:
-            try:
-                rec = await record_live(ctx.runner, url, ctx.workdir, seconds, stop=stop)
-            except Unsupported:   # streamlink doesn't know the site: plan B, yt-dlp finds the stream
-                log.info("streamlink can't record this site: trying yt-dlp")
-
-                async def check(stream: str) -> None:
-                    await ensure_public(stream, self.d.resolve or system_resolve)
-                rec = await record_live_ytdlp(ctx.runner, url, ctx.workdir, seconds, stop=stop, check=check)
+            rec = await self._record_any(ctx, url, seconds, stop)
         finally:
             ticker.cancel()
             self.live_stops.done(job.id)
@@ -431,6 +424,24 @@ class Pipeline:
         sent = await self._send(job, FetchResult(items, caption, "live"), report, ctx)
         await self._count(job, [i.kind for i in items], src.stat().st_size if src.exists() else 0)
         await self._after_delivery(job, sent, caption, [f.message_id for f in sent if f.message_id])
+
+    async def _record_any(self, ctx: JobContext, url: str, seconds: int, stop):
+        """🔴 Every way to record a live, in order: streamlink, then yt-dlp (plan B), then the page scan (plan C)."""
+        async def check(stream: str) -> None:   # a stream address gets the same home-network check as the link
+            await ensure_public(stream, self.d.resolve or system_resolve)
+        try:
+            return await record_live(ctx.runner, url, ctx.workdir, seconds, stop=stop)
+        except Unsupported:
+            log.info("streamlink can't record this site: trying yt-dlp")
+        try:
+            return await record_live_ytdlp(ctx.runner, url, ctx.workdir, seconds, stop=stop, check=check)
+        except (Unsupported, ToolFailed) as e:
+            log.info("yt-dlp can't record it either (%s): reading the page", type(e).__name__)
+            first = e
+        rec = await record_from_page(ctx.runner, ctx.http, url, ctx.workdir, seconds, stop=stop, check=check)
+        if rec is None:
+            raise Unsupported("no recorder found a stream") from first
+        return rec
 
     async def _media(self, job: Job, ctx: JobContext, report) -> None:
         if job.kind == "subs" and job.payload.get("sub_style") == "attach":
