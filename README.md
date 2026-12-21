@@ -96,6 +96,7 @@ In any Telegram chat, even a group Pochi isn't part of, type `@`, her username a
 | **YouTube** | Videos and Shorts |
 | **Facebook** | Videos and reels |
 | **Twitch and Kick** | Clips, and live streams with `/live` |
+| **Other live sites** | `/live` tries them too, through a second recorder *(experimental)* |
 | **4chan** | Thread media *(she downloads it with visible disgust)* |
 | **Everything else** | Hundreds of other sites; for unknown pages she reads the page herself and finds the video |
 

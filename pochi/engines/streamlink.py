@@ -150,6 +150,15 @@ _NOT_CHANNELS = {"videos", "directory", "settings", "search", "downloads", "p", 
                  "categories", "browse", "following"}
 
 
+CAM_SITES = ("chaturbate.com", "stripchat.com", "bongacams.com", "cam4.com", "camsoda.com")
+
+
+def is_cam_site(url: str) -> bool:
+    """Cam sites only have live streams: a plain link can never work, only /live (with yt-dlp, see live_ytdlp)."""
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == d or host.endswith("." + d) for d in CAM_SITES)
+
+
 def is_live_channel(url: str) -> bool:
     """twitch.tv/<name>, kick.com/<name> or tiktok.com/@<name>/live: a live page, which only /live can record."""
     u = urlparse(url)

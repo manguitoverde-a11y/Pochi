@@ -1194,3 +1194,38 @@ async def test_the_slow_line_works_on_the_sd_card_not_in_ram(env):
     await run(deps, Job(id="FAST01", user_id=5, chat_id=5, message_id=1, kind="link", payload={"url": "https://y/2"},
                         site="youtube"))
     assert deps.settings.ram_scratch in src.calls[-1].parents      # everyday links stay fast, in RAM
+
+
+async def test_live_falls_back_to_ytdlp_when_streamlink_has_no_plugin(env, monkeypatch):
+    """Cam sites and others streamlink doesn't know: plan B records them with yt-dlp + ffmpeg."""
+    import subprocess
+    import pochi.core.pipeline as pl
+    from pochi.core.errors import Unsupported
+    from pochi.engines.streamlink import LiveRecording
+    deps, src, tmp = env
+    seen = {}
+
+    async def no_plugin(runner, url, workdir, seconds, stop=None):
+        raise Unsupported("streamlink: no plugin")
+
+    async def plan_b(runner, url, workdir, seconds, stop=None, check=None):
+        seen.update(url=url, seconds=seconds, check=check is not None)
+        out = workdir / "live.ts"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
+                        "-c:v", "libx264", "-f", "mpegts", str(out)], check=True)
+        return LiveRecording(out, "somebody", None)
+    monkeypatch.setattr(pl, "record_live", no_plugin)
+    monkeypatch.setattr(pl, "record_live_ytdlp", plan_b)
+    job = live_job(60); job.payload["url"] = "https://chaturbate.com/somebody/"
+    await run(deps, job)
+    assert seen == {"url": "https://chaturbate.com/somebody/", "seconds": 60, "check": True}
+    assert deps.status.events[-1] == ("done",)
+
+
+@pytest.mark.parametrize("url", ["https://es.chaturbate.com/somebody/", "https://stripchat.com/somebody",
+                                 "https://bongacams.com/somebody", "https://www.cam4.com/somebody",
+                                 "https://www.camsoda.com/somebody"])
+async def test_cam_site_links_point_to_live(env, url):
+    deps, src, tmp = env
+    await run(deps, link(url, site="generic"))
+    assert deps.status.events[-1] == ("failed", M.TRY_LIVE) and src.calls == []

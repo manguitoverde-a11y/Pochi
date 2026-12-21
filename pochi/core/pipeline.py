@@ -14,7 +14,8 @@ from ..delivery.telegram import (PermanentSendError, SentFile, TelegramApi, deli
 from ..engines.common import DiskFull
 from ..logging import job_id_var, user_var
 from ..delivery.naming import pochi_names
-from ..engines.streamlink import is_live_channel, live_caption, record_live
+from ..engines.live_ytdlp import record_live_ytdlp
+from ..engines.streamlink import is_cam_site, is_live_channel, live_caption, record_live
 from ..bot.buttons import BRIEF_S, brief, stay
 from ..bot.status import sending_stage
 from ..bot.sharing import SHOW_S as SHARE_S
@@ -28,7 +29,8 @@ from ..processors.details import add_details
 from ..processors.subtitles import as_file, burn, is_subtitle, language_of
 from ..processors.telegram_ready import make_telegram_ready
 from ..processors.trim import TrimSpec, trim
-from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, UserFacingError,
+from .errors import (InvalidInput, SessionExpired, SiteCoolingDown, TimedOut, ToolFailed, Unsupported,
+                     UserFacingError,
                      bug_message, display)
 from .livestop import LiveStops
 from .models import FetchResult, Job, JobContext, MediaItem, lane_of  # noqa: F401 (lane_of re-exported)
@@ -327,8 +329,8 @@ class Pipeline:
         url = job.payload["url"]
         await report("checking")
         await ensure_public(url, self.d.resolve or system_resolve)
-        if is_live_channel(url):
-            raise InvalidInput(M.TRY_LIVE)   # a channel page: only /live can record it
+        if is_live_channel(url) or is_cam_site(url):
+            raise InvalidInput(M.TRY_LIVE)   # a channel page or a cam site: only /live can record it
         source = self.d.router.route(url)
         if source.name == "generic":
             self._fact(job, domain=host_of(url))   # sites without their own downloader: remember the domain
@@ -408,7 +410,14 @@ class Pipeline:
         ticker = asyncio.create_task(tick())
         stop = self.live_stops.start(job.id, job.user_id)   # ⏹ Stop and send / /livestop
         try:
-            rec = await record_live(ctx.runner, url, ctx.workdir, seconds, stop=stop)
+            try:
+                rec = await record_live(ctx.runner, url, ctx.workdir, seconds, stop=stop)
+            except Unsupported:   # streamlink doesn't know the site: plan B, yt-dlp finds the stream
+                log.info("streamlink can't record this site: trying yt-dlp")
+
+                async def check(stream: str) -> None:
+                    await ensure_public(stream, self.d.resolve or system_resolve)
+                rec = await record_live_ytdlp(ctx.runner, url, ctx.workdir, seconds, stop=stop, check=check)
         finally:
             ticker.cancel()
             self.live_stops.done(job.id)
