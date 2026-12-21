@@ -17,6 +17,8 @@ from .. import browsers
 from ..findsubs import NOT_CONNECTED, NOT_YOURS
 from ..opensubs import CONSUMERS_PAGE
 from ..opensubs import SubsError as OpenSubsError
+from ..discord.token import parse_token as parse_discord_token
+from ..discord.errors import BadToken
 from ..seedr import TOKENS_PAGE, NotConnected, SeedrError, parse_token
 from ..core.errors import human_size
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
@@ -502,6 +504,61 @@ async def seedr_cmd(message: Message, app: AppState) -> None:
     await message.answer(f"🏴‍☠️ To connect Seedr (once):\n1. Open {TOKENS_PAGE} and log in\n"
                          "2. Make a new token and copy it\n3. Send me: /seedr token PASTE-IT-HERE\n\n"
                          "I delete that message right away. No password needed.")
+
+
+DISCORD_STEPS = ("🎮 To put me on Discord (once):\n"
+                 "1. discord.com/developers/applications → New Application\n"
+                 "2. Bot tab: turn on Message Content Intent, then Reset Token and copy it\n"
+                 "3. Send me: /discord token PASTE-IT-HERE\n\n"
+                 "I delete that message right away. I only fix link previews there, I never download.")
+
+
+@router.message(Command("discord"))
+async def discord_cmd(message: Message, app: AppState) -> None:
+    """🎮 Discord: connect the silent link fixer with the bot's token (/discord token ...), or see how it's doing."""
+    if not is_admin(message.from_user.id, app.settings) or app.discord is None:
+        await message.answer(M.NO_LINK)
+        return
+    text = message.text or ""
+    if " token" in text.lower():
+        with contextlib.suppress(Exception):   # the token leaves the chat first, whatever happens next
+            await app.api.delete(message.chat.id, message.message_id)
+        token = parse_discord_token(text)
+        if token is None:
+            await message.answer("🎮 Send it all in one message:\n/discord token PASTE-YOUR-TOKEN")
+            return
+        if app.redactor is not None:
+            app.redactor.add([token])
+        try:
+            await app.discord.connect(token)
+        except BadToken:
+            log.info("Discord: the token was refused")
+            await message.answer("🎮 Discord didn't accept that token. Reset it on the Bot tab and send the new one.")
+            return
+        except Exception:
+            log.warning("Discord: couldn't reach Discord to check the token")
+            await message.answer("🎮 Couldn't reach Discord right now, try again in a bit.")
+            return
+        log.info("Discord: connected")
+        await message.answer("✅ Discord connected! I deleted your message. Invite me to a server and I'll "
+                             "quietly fix link previews there 🎮")
+        return
+    if app.discord.connected():
+        await message.answer(f"🎮 Discord: {app.discord.status()}",
+                             reply_markup=keyboard([[("🔌 Disconnect", "discord:off")]]))
+        return
+    await message.answer(DISCORD_STEPS)
+
+
+@router.callback_query(F.data == "discord:off")
+async def discord_off(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings) or app.discord is None:
+        await cb.answer()
+        return
+    await app.discord.disconnect()
+    log.info("Discord: disconnected by the boss")
+    await cb.message.edit_text("🔌 Discord disconnected (its token is deleted). Send /discord to connect it again.")
+    await cb.answer()
 
 
 @router.callback_query(F.data == "seedr:off")

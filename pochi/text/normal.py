@@ -153,8 +153,7 @@ HELP_PAGES = {
     "upkeep": "🔧 Upkeep\n"
               "/update — get the newest version (running downloads finish first)\n"
               "/cookies — site logins\n"
-              "/seedr — connect torrents 🏴‍☠️\n"
-              "/opensubs — connect subtitles 💬\n"
+              "/seedr · /opensubs · /discord — connect torrents 🏴‍☠️, subtitles 💬, Discord 🎮\n"
               "/backup — a copy of the data (send it back to restore)\n"
               "/perf — how each site is doing · /report — the week\n"
               "/phrases · /aimodel — the 🧠 AI: its phrases, and which model writes them",
