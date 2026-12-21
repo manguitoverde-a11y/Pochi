@@ -1,6 +1,6 @@
 # Pochi 💕
 
-[![tests](https://github.com/manguitoverde-a11y/Pochi/actions/workflows/tests.yml/badge.svg)](https://github.com/manguitoverde-a11y/Pochi/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-pink.svg)](LICENSE) [![tests](https://github.com/manguitoverde-a11y/Pochi/actions/workflows/tests.yml/badge.svg)](https://github.com/manguitoverde-a11y/Pochi/actions/workflows/tests.yml)
 
 > *omg hi, i'm pochi 🥺 send me any link and i'll bring it right back to u 💕*
 
@@ -199,5 +199,7 @@ What has been built, what has been fixed, and what comes next lives in **[ROADMA
 **Mango** ([manguitoverde-a11y](https://github.com/manguitoverde-a11y)) created Pochi: her look, her personality and every feature. Mango tests every change on the real Pi, with real friends, before it is called done. The code was written together with Claude.
 
 Pochi is a personal project, shared in the hope that it inspires others to bring something fun and personal to their own Raspberry Pi. Take what you like, make her yours, and give her a personality of your own.
+
+Pochi is released under the [MIT License](LICENSE): free to use, change and share, as long as the copyright notice stays.
 
 *Please use Pochi responsibly: respect the terms of the sites you download from, the people who made what you save, and the copyright laws where you live.*
