@@ -45,6 +45,11 @@ class Perms:
 class Channel:
     def __init__(self, cid, name, category_id=None):
         self.id, self.name, self.category_id, self.perms, self.sent = cid, name, category_id, {}, []
+        self.overwrites = {}
+
+    @property
+    def channels(self):   # for a category: what's inside it
+        return [c for c in self.guild.channels if c.category_id == self.id]
 
     async def set_permissions(self, target, overwrite="unset", reason=None, **kw):
         self.perms[target.id] = None if overwrite is None else kw
@@ -104,7 +109,9 @@ class Guild:
         return self._role(1)
 
     async def create_category(self, name, overwrites, reason=None):
-        return self._channel(name)
+        ch = self._channel(name)
+        ch.overwrites = overwrites
+        return ch
 
     async def create_text_channel(self, name, category, reason=None):
         return self._channel(name, category.id)
@@ -198,3 +205,19 @@ async def test_new_channels_are_hidden_from_jailed_people():
 def test_commands():
     names = {c.name for c in jail_commands(Jail(JailStore(Db())))}
     assert names == {"jail", "release", "jailmods"}
+
+
+async def test_a_full_jail_opens_jail_2_with_the_same_permissions():
+    """A Discord category holds 50 channels: 25 cells. The 26th person goes to '🔒 Jail 2'."""
+    guild, member, vip, booster = server()
+    jail = Jail(JailStore(Db()), rng=random.Random(0))
+    for i in range(26):
+        m = Member(1000 + i, [guild.default_role, vip]); m.guild = guild
+        await jail.jail(Interaction(guild), m, None)
+    gj = await jail.store.get(1)
+    first, second = (guild.get_channel(c) for c in gj.categories())
+    assert len(first.channels) == 50 and len(second.channels) == 2
+    assert second.name == "🔒 Jail 2" and second.overwrites == first.overwrites
+    new = guild._channel("later")
+    await jail.on_new_channel(second)          # a jail category is never hidden from its own inmates
+    assert gj.jailed_role not in second.perms

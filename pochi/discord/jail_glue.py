@@ -14,6 +14,7 @@ from .jail import Cell, GuildJail, JailStore, cell_names, jail_text, pick_animal
 log = logging.getLogger(__name__)
 
 CATEGORY = "🔒 Jail"
+CATEGORY_MAX = 50   # Discord's limit of channels in one category
 ROLE = "Jailed"
 REASON = "Pochi jail"
 NO_PINGS = discord.AllowedMentions.none()
@@ -29,10 +30,15 @@ class Jail:
         self._lock = asyncio.Lock()
 
     # ---- building it --------------------------------------------------------------------------------
-    async def _hide_everything(self, guild: discord.Guild, role: discord.Role, category_id: int | None) -> None:
+    @staticmethod
+    def _in_jail(channel, gj: GuildJail) -> bool:
+        cats = gj.categories()
+        return channel.id in cats or getattr(channel, "category_id", None) in cats
+
+    async def _hide_everything(self, guild: discord.Guild, role: discord.Role, gj: GuildJail) -> None:
         """'Jailed can't see this' on every channel outside the jail."""
         for ch in guild.channels:
-            if ch.id == category_id or getattr(ch, "category_id", None) == category_id:
+            if self._in_jail(ch, gj):
                 continue
             with contextlib.suppress(discord.HTTPException):
                 await ch.set_permissions(role, view_channel=False, reason=REASON)
@@ -53,9 +59,22 @@ class Jail:
         if role is None:
             role = await guild.create_role(name=ROLE, permissions=discord.Permissions.none(), reason=REASON)
             gj.jailed_role = role.id
-            await self._hide_everything(guild, role, gj.category)
+            await self._hide_everything(guild, role, gj)
             log.info("Discord: jail set up in a server")
         return role, category
+
+    async def _room(self, guild: discord.Guild, gj: GuildJail, main):
+        """A jail category with space for one more channel; a full jail opens '🔒 Jail 2', '🔒 Jail 3'..."""
+        for cid in gj.categories():
+            cat = guild.get_channel(cid)
+            if cat is not None and len(cat.channels) < CATEGORY_MAX:
+                return cat
+        cat = await guild.create_category(f"{CATEGORY} {len(gj.categories()) + 1}", overwrites=dict(main.overwrites),
+                                          reason=REASON)
+        gj.more.append(cat.id)
+        await self.store.save(guild.id, gj)
+        log.info("Discord: the jail was full, opened another jail category")
+        return cat
 
     async def _cell(self, guild: discord.Guild, gj: GuildJail, member: discord.Member, category):
         cell = gj.cells.get(member.id)
@@ -65,11 +84,13 @@ class Jail:
         text_name, voice_name = cell_names(cell)
         text = guild.get_channel(cell.text_id) if cell.text_id else None
         if text is None:
-            text = await guild.create_text_channel(text_name, category=category, reason=REASON)
+            text = await guild.create_text_channel(text_name, category=await self._room(guild, gj, category),
+                                                   reason=REASON)
             cell.text_id = text.id
         voice = guild.get_channel(cell.voice_id) if cell.voice_id else None
         if voice is None:
-            voice = await guild.create_voice_channel(voice_name, category=category, reason=REASON)
+            voice = await guild.create_voice_channel(voice_name, category=await self._room(guild, gj, category),
+                                                     reason=REASON)
             cell.voice_id = voice.id
         return cell, text, voice
 
@@ -77,7 +98,7 @@ class Jail:
         """A channel made later is hidden from Jailed too."""
         guild = channel.guild
         gj = await self.store.get(guild.id)
-        if not gj.jailed_role or channel.id == gj.category or getattr(channel, "category_id", None) == gj.category:
+        if not gj.jailed_role or self._in_jail(channel, gj):
             return
         role = guild.get_role(gj.jailed_role)
         if role is not None:
@@ -156,7 +177,7 @@ class Jail:
 
     # ---- moderators ---------------------------------------------------------------------------------
     async def _apply_mod(self, guild: discord.Guild, gj: GuildJail, role: discord.Role, allow: bool) -> None:
-        channels = [guild.get_channel(gj.category)] if gj.category else []
+        channels = [guild.get_channel(c) for c in gj.categories()]
         for cell in gj.cells.values():
             channels += [guild.get_channel(cell.text_id), guild.get_channel(cell.voice_id)]
         for ch in channels:

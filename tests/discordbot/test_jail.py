@@ -64,10 +64,12 @@ async def test_cells_roles_and_mods_are_saved_per_server():
     store = JailStore(db)
     gj = await store.get(1)
     gj.mods.add(77)
+    gj.category, gj.more = 50, [51, 52]
     gj.cells[5] = Cell("🦆", "duck", text_id=10, voice_id=11)
     gj.saved_roles[5] = [3, 4]
     await store.save(1, gj)
     again = await JailStore(db).get(1)
+    assert again.categories() == [50, 51, 52]
     assert again.mods == {77} and again.cells[5].name == "duck" and again.saved_roles[5] == [3, 4]
     assert (await JailStore(db).get(2)).cells == {}   # another server starts empty
     assert again.used_animals() == {"duck"}

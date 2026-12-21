@@ -34,9 +34,13 @@ class Cell:
 class GuildJail:
     jailed_role: int | None = None
     category: int | None = None
+    more: list[int] = field(default_factory=list)                 # 🔒 Jail 2, 3...: a category holds 25 cells
     mods: set[int] = field(default_factory=set)
     cells: dict[int, Cell] = field(default_factory=dict)          # user ID -> their cell, forever
     saved_roles: dict[int, list[int]] = field(default_factory=dict)  # user ID -> roles to give back
+
+    def categories(self) -> list[int]:
+        return ([self.category] if self.category else []) + list(self.more)
 
     def used_animals(self) -> set[str]:
         return {c.name for c in self.cells.values()}
@@ -99,7 +103,7 @@ class JailStore:
         raw = (await self._all()).get(str(guild_id)) or {}
         try:
             return GuildJail(
-                jailed_role=raw.get("jailed_role"), category=raw.get("category"),
+                jailed_role=raw.get("jailed_role"), category=raw.get("category"), more=list(raw.get("more", [])),
                 mods=set(raw.get("mods", [])),
                 cells={int(k): Cell(**v) for k, v in raw.get("cells", {}).items()},
                 saved_roles={int(k): list(v) for k, v in raw.get("saved_roles", {}).items()})
@@ -109,7 +113,7 @@ class JailStore:
     async def save(self, guild_id: int, gj: GuildJail) -> None:
         data = await self._all()
         data[str(guild_id)] = {
-            "jailed_role": gj.jailed_role, "category": gj.category, "mods": sorted(gj.mods),
+            "jailed_role": gj.jailed_role, "category": gj.category, "more": gj.more, "mods": sorted(gj.mods),
             "cells": {str(k): asdict(v) for k, v in gj.cells.items()},
             "saved_roles": {str(k): v for k, v in gj.saved_roles.items()}}
         await self.db.kv_set(KV_KEY, json.dumps(data))
