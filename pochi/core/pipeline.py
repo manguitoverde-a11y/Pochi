@@ -579,6 +579,8 @@ class Pipeline:
             pos = await self.d.queue.position(job.id) or 1
             with M.speaking(await self._persona(job)):
                 text = M.queue_message(pos, wait, self.d.clock())
+            if (job.payload or {}).get("moment"):   # 💕 Pochi's moment line stays on top
+                text = f"{job.payload['moment']}\n{text}"
             if self._eta_shown.get(job.id) == text or not await self.d.queue.is_queued(job.id):
                 continue
             self._eta_shown[job.id] = text

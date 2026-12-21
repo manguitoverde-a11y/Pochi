@@ -205,12 +205,18 @@ class ChatStatusReporter:
             log.info("Status message for %s is gone; the job goes on without it", job.id)
             job.status_message_id = None
 
+    @staticmethod
+    def _top(job: Job, text: str) -> str:
+        """💕 Pochi's moment line (when the job has one) stays on top of every step."""
+        moment = (job.payload or {}).get("moment")
+        return f"{moment}\n{text}" if moment else text
+
     async def stage(self, job: Job, stage: str) -> None:
         self._set_action(job, stage)
         if self._inline(job):
             await self.api.edit_inline_text(self._inline(job), stage_text(stage, seed=job.id))
         elif job.status_message_id:
-            await self._edit_status(job, stage_text(stage, seed=job.id), **self._buttons(job, stage))
+            await self._edit_status(job, self._top(job, stage_text(stage, seed=job.id)), **self._buttons(job, stage))
 
     def _left(self, job: Job, stage: str, pct: float) -> str:
         """⏳ 'about 35 min left' from how fast it's gone so far ('' while it's too early to tell)."""
@@ -227,7 +233,7 @@ class ChatStatusReporter:
         if self._inline(job):
             await self.api.edit_inline_text(self._inline(job), text)
         elif job.status_message_id:
-            await self._edit_status(job, text, **self._buttons(job, stage))
+            await self._edit_status(job, self._top(job, text), **self._buttons(job, stage))
 
     async def waiting(self, job: Job, text: str) -> None:
         """Back in line (Instagram is resting): show when it should come."""
@@ -237,7 +243,7 @@ class ChatStatusReporter:
         if self._inline(job):
             await self.api.edit_inline_text(self._inline(job), text)
         elif job.status_message_id:
-            await self.api.edit_text(job.chat_id, job.status_message_id, text)
+            await self.api.edit_text(job.chat_id, job.status_message_id, self._top(job, text))
 
     async def done(self, job: Job) -> None:
         self._forget(job)

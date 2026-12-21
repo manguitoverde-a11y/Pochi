@@ -50,9 +50,12 @@ async def live(message: Message, app: AppState, command: CommandObject) -> None:
         await message.reply(str(e))
         return
     job = Job(id=new_job_id(), user_id=message.from_user.id, chat_id=message.chat.id,
-              message_id=message.message_id, kind="live", payload={"url": url, "seconds": seconds}, site="live")
+              message_id=message.message_id, kind="live", site="live",
+              payload={"url": url, "seconds": seconds})
     queued, running = await app.queue.counts()
     moment = await _moment(app, message, url)
+    if moment:   # 💕 stays on top of every step, not just this first message
+        job.payload["moment"] = moment
     status = await message.reply(_with(moment, queued_text(queued + running + 1, None)))
     job.status_message_id = status.message_id
     await app.queue.enqueue(job)
@@ -143,6 +146,8 @@ async def enqueue_links(message: Message, app: AppState, urls: list[str], audio:
                 with contextlib.suppress(Exception):
                     repeated = await app.db.cache_get(source.normalize(url) + ("#audio" if audio else "")) is not None
             moment = await _moment(app, message, url, repeated)
+            if moment:   # 💕 stays on top of every step, not just this first message
+                job.payload["moment"] = moment
         status = await message.reply(_with(moment, queued_text(queued + running + 1, wait)))
         job.status_message_id = status.message_id
         await app.queue.enqueue(job)

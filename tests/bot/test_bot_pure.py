@@ -360,3 +360,20 @@ def test_time_left_reads_nicely():
     assert time_left(30) == "about 1 min"
     assert time_left(3600 + 20 * 60) == "about 1 h 20 min"
     assert time_left(2 * 3600) == "about 2 h"
+
+
+@pytest.mark.anyio
+async def test_the_moment_line_stays_on_top_the_whole_time():
+    """💕 '4chan?? ew…' used to vanish the second the download started. It stays above every step now."""
+    api, now = EditApi(), {"t": 0.0}
+    r = ChatStatusReporter(api, action_interval=10, busy=False, clock=lambda: now["t"])
+    j = Job(id="M", user_id=1, chat_id=1, message_id=9, kind="link", site="generic", status_message_id=5,
+            payload={"url": "https://boards.4chan.org/g/1", "moment": "4chan?? ew… i'm wearing gloves 🫪"})
+    await r.stage(j, "downloading")
+    await r.progress(j, "downloading", 40)
+    await r.stage(j, "sending")
+    assert len(api.texts) == 3 and all(t.startswith("4chan?? ew… i'm wearing gloves 🫪\n") for t in api.texts)
+    j.payload.pop("moment")
+    await r.stage(j, "sending")
+    assert not api.texts[-1].startswith("4chan")                    # most jobs: no extra line
+    await r.done(j)
