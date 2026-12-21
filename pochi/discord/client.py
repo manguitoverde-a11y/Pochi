@@ -14,6 +14,7 @@ from .giveaway_glue import Giveaways, giveaway_commands
 from .corner_glue import Corner, corner_commands
 from .modlog import SettingsStore
 from .guard_glue import Guard
+from .lives_glue import Lives, lives_commands
 from .members_glue import Members, members_commands
 from .mod_glue import Moderation, mod_commands
 from .modlog_glue import modlog_commands
@@ -62,6 +63,9 @@ class _Client(discord.Client):
         if front.members is not None:
             for command in members_commands(front.members):
                 self.tree.add_command(command)
+        if front.lives is not None:
+            for command in lives_commands(front.lives):
+                self.tree.add_command(command)
 
     async def setup_hook(self) -> None:
         """Once per login: the slash commands, and the giveaway timer."""
@@ -69,9 +73,10 @@ class _Client(discord.Client):
             await self.tree.sync()
         except discord.HTTPException:
             log.warning("Discord: couldn't publish the slash commands")
-        if self.front.giveaways is not None:
-            self.front.giveaways.client = self
-            self.front.timer = asyncio.create_task(self.front.giveaways.loop(), name="discord-giveaways")
+        for name, part in (("giveaways", self.front.giveaways), ("lives", self.front.lives)):
+            if part is not None:   # background checks: giveaway timers, live channels
+                part.client = self
+                self.front.timers.append(asyncio.create_task(part.loop(), name=f"discord-{name}"))
 
     async def on_ready(self) -> None:
         log.info("Discord: online in %d server(s)", len(self.guilds))
@@ -104,7 +109,7 @@ class DiscordFront:
     def __init__(self, store: DiscordToken, watcher: Watcher, notify, replies: Replies | None = None,
                  giveaways: Giveaways | None = None, corner: Corner | None = None,
                  settings: SettingsStore | None = None, mod: Moderation | None = None,
-                 guard: Guard | None = None, members: Members | None = None):
+                 guard: Guard | None = None, members: Members | None = None, lives: Lives | None = None):
         """notify: async callable(text) for the boss on Telegram (a bad token, a missing switch)."""
         self.store, self.watcher, self.notify = store, watcher, notify
         self.replies = replies or Replies()
@@ -114,8 +119,9 @@ class DiscordFront:
         self.mod = mod
         self.guard = guard
         self.members = members
+        self.lives = lives
         self.want_members = True   # dropped if the Server Members Intent switch is off
-        self.timer: asyncio.Task | None = None
+        self.timers: list[asyncio.Task] = []
         self.client: _Client | None = None
         self.task: asyncio.Task | None = None
 
@@ -208,9 +214,10 @@ class DiscordFront:
             log.exception("Discord: stopped")
 
     async def stop(self) -> None:
-        client, task, timer = self.client, self.task, self.timer
-        self.client = self.task = self.timer = None
-        if timer is not None:
+        client, task, timers = self.client, self.task, self.timers
+        self.client = self.task = None
+        self.timers = []
+        for timer in timers:
             timer.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await timer
