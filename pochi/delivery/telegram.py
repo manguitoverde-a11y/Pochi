@@ -165,5 +165,8 @@ async def deliver_cached(api: TelegramApi, chat_id: int, files: list[SentFile], 
             got = await with_retries(lambda s=step: api.send_cached_group(chat_id, s.items, s.caption))
         else:
             got = await with_retries(lambda s=step: api.send_cached_one(chat_id, s.items[0], s.caption))
-        ids += list(got or [])
+        got = list(got or [])
+        for file, message_id in zip(step.items, got):   # where each one landed: blur, audio and share need it
+            file.message_id = message_id
+        ids += got
     return ids

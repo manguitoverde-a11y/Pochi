@@ -3,7 +3,7 @@ import pytest
 from pochi.text import messages as M
 from pochi.core.models import FetchResult, MediaItem
 from pochi.delivery.telegram import (PermanentSendError, SentFile, TransientSendError, deliver,
-                                        plan_cached, plan_sends, with_retries)
+                                        deliver_cached, plan_cached, plan_sends, with_retries)
 
 
 def item(tmp_path, name, kind, size=10):
@@ -159,3 +159,25 @@ def test_spoiler_only_on_photos_videos_and_gifs():
         assert spoiler_kwargs("document") == {} and spoiler_kwargs("audio") == {}
     finally:
         spoiler_var.reset(token)
+
+
+@pytest.mark.anyio
+async def test_cached_resends_know_where_each_file_landed():
+    """🕵️‍♀️ Blur, 🎧 audio and 📢 share need each file's new message: cached re-sends must fill it in too."""
+    class Api:
+        n = 100
+
+        async def send_cached_one(self, chat_id, file, caption):
+            self.n += 1
+            return [self.n]
+
+        async def send_cached_group(self, chat_id, files, caption):
+            ids = list(range(self.n + 1, self.n + 1 + len(files)))
+            self.n += len(files)
+            return ids
+
+    one = [SentFile("video", "A")]
+    assert await deliver_cached(Api(), 1, one, "cap") == [101] and one[0].message_id == 101
+    album = [SentFile("photo", f"P{i}") for i in range(3)]
+    ids = await deliver_cached(Api(), 1, album, "cap")
+    assert [f.message_id for f in album] == ids == [101, 102, 103]
