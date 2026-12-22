@@ -19,6 +19,7 @@ This page records what has been built, what has been fixed along the way, and wh
 - `/live` recordings: 3:30, or 45 minutes with Big files; copied rather than re-encoded, and split into parts past 2 GB.
 - `/live` tries three recorders in turn: streamlink, then yt-dlp, then a scan of the page for the stream (V1's trick) *(experimental)*. Cam-site links point to `/live`.
 - 🚀 Big files: files up to 2 GB through Telegram's own server, built on the Pi.
+- 🎁 Pochi Wrapped: on Dec 25 every friend gets a picture card of their year with her (downloads, favourite sites, days together, best streak), with a 🙈 button to skip it next year. `/wrapped` shows the boss's card any day.
 - 🎮 Discord: moved to her own home, [Pochi-Discord](https://github.com/manguitoverde-a11y/Pochi-Discord), with her giveaways, corner, moderation, guards and live alerts.
 - 📲 Inline mode: Pochi in any chat with `@` and a link.
 
@@ -96,7 +97,6 @@ This page records what has been built, what has been fixed along the way, and wh
 
 Not planned yet, but worth considering:
 
-- **Pochi Wrapped.** An opt-in yearly card for each friend: favourite sites, busiest month, longest streak.
 - **Length reactions.** *"a two-hour video?? we're basically moving in together"*.
 - **A friendly status page.** A small page on the home network showing the queue and the Pi's health, never the content.
 - **More holidays.** Days that matter to each friend, added by the boss.

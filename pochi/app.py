@@ -380,6 +380,8 @@ async def amain() -> None:
     etas = asyncio.create_task(pipeline.eta_loop(stop), name="instagram-eta")
     maint = asyncio.create_task(daily(settings, db, notifier, stop), name="daily")
     report = asyncio.create_task(weekly(settings, db, notifier, api, stop), name="weekly")
+    from .core import wrapped
+    gifts = asyncio.create_task(wrapped.loop(settings, db, deps.prefs, api, stop), name="wrapped")   # 🎁 Dec 25
     tools = asyncio.create_task(nightly_tools(settings, db, queue, deps.runner, notifier, stop, cleaner), name="tools")
     tidier = asyncio.create_task(cleaner.loop(stop), name="cleanup")
     pipeline.after_job = ai_switch.lines.poke   # 🧠 the AI writes only when Pochi is idle
@@ -394,7 +396,8 @@ async def amain() -> None:
         log.info("Shutting down...")
         stop.set()
         queue.wakeup.set()
-        tasks = (worker, live_worker, torrent_worker, etas, maint, report, tools, tidier, ai_writer, torrent_watch)
+        tasks = (worker, live_worker, torrent_worker, etas, maint, report, gifts, tools, tidier, ai_writer,
+                 torrent_watch)
         for t in tasks:
             t.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

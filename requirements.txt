@@ -1,4 +1,5 @@
 aiogram>=3.13,<4
+Pillow>=10
 yt-dlp[default,curl-cffi]
 gallery-dl
 colorlog

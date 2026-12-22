@@ -583,7 +583,7 @@ HELP_PAGES = {
               "/cookies — site logins\n"
               "/seedr · /opensubs — connect torrents 🏴‍☠️ and subtitles 💬\n"
               "/backup — a copy of my data (send it back to restore)\n"
-              "/perf — how each site is doing (/perf reddit: one up close) · /report — my week\n"
+              "/perf — how each site is doing (/perf reddit: one up close) · /report — my week · /wrapped — ur card 🎁\n"
               "/phrases · /aimodel — my 🧠 AI: my phrases, and which model writes them",
     "looks": "🎨 looks\n"
              "/label — give a site its own caption\n"
@@ -921,3 +921,27 @@ REDDIT_LINE_FULL = (
     "ur reddit spots are full (3) (╥﹏╥) after those, i'm all urs",
     "max 3 reddit links waiting, hun 💕 the others are coming",
 )
+
+# 🎁 Pochi Wrapped (Dec 25): the card's words, then the message it comes with
+WRAPPED_TITLE = "Your {year} with Pochi"
+WRAPPED_DOWNLOADS = "things I got for you"
+WRAPPED_VIDEOS = "videos"
+WRAPPED_PHOTOS = "photos"
+WRAPPED_SITES = "your favourite places"
+WRAPPED_DAYS = "days together"
+WRAPPED_STREAK = "days in a row, your best"
+WRAPPED_FOOTER = "thank u for this year, love u"
+WRAPPED_CAPTION = (
+    "merry christmas cutie 🎄💕 here's ur year with me, thank u for every single link",
+    "ur pochi wrapped is here ✨ we did THAT together bestie 🫶",
+    "a whole year of us 🥹🎁 look at all the things we saved",
+    "ho ho ho 🎅 i made u something, it's ur year with me 💕",
+    "ur pochi wrapped just dropped 💅 screenshot it, flex it, love u",
+    "i counted everything for u (˶ᵔ ᵕ ᵔ˶) merry christmas 🎄",
+    "this is us this year 🫶 thank u for keeping me busy, cutiepie",
+    "a lil christmas gift from me to u 🎁 ur year in numbers ✨",
+    "this year was cute bc of u 💕 here's the proof",
+    "merry christmas hun 🎄 can't wait to see what we save next year ε(´｡•᎑•`)っ 💕",
+)
+WRAPPED_OPT_OUT = "🙈 Don't send me this"
+WRAPPED_OPTED_OUT = "okiii, no wrapped for u next year 🙈 still love u tho"

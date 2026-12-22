@@ -158,7 +158,7 @@ HELP_PAGES = {
               "/cookies — site logins\n"
               "/seedr · /opensubs — connect torrents 🏴‍☠️ and subtitles 💬\n"
               "/backup — a copy of the data (send it back to restore)\n"
-              "/perf — how each site is doing (/perf reddit: one up close) · /report — the week\n"
+              "/perf — how each site is doing (/perf reddit: one up close) · /report — the week · /wrapped — your card 🎁\n"
               "/phrases · /aimodel — the 🧠 AI: its phrases, and which model writes them",
     "looks": "🎨 Looks\n"
              "/label — give a site its own caption\n"
@@ -363,3 +363,19 @@ REDDIT_LINE_FULL = (
     "You already have 3 Reddit links waiting. Please send this one once they arrive.",
     "Three of your Reddit links are already in line. Kindly wait for those first.",
 )
+
+# 🎁 Pochi Wrapped (Dec 25)
+WRAPPED_TITLE = "Your {year} with Pochi"
+WRAPPED_DOWNLOADS = "downloads delivered"
+WRAPPED_VIDEOS = "videos"
+WRAPPED_PHOTOS = "photos"
+WRAPPED_SITES = "your favourite sites"
+WRAPPED_DAYS = "days of service"
+WRAPPED_STREAK = "days in a row, your best"
+WRAPPED_FOOTER = "with my compliments, Pochi"
+WRAPPED_CAPTION = (
+    "🎄 Merry Christmas. With my compliments, your year with Pochi.",
+    "🎁 Your year in review. It has been a pleasure to serve you.",
+)
+WRAPPED_OPT_OUT = "🙈 Don't send me this"
+WRAPPED_OPTED_OUT = "Understood. I won't send it next year."

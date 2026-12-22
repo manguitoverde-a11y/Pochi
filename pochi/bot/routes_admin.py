@@ -393,6 +393,35 @@ async def report_cmd(message: Message, app: AppState) -> None:
     await message.answer(await build_weekly(app.settings, app.db, time.time()))
 
 
+@router.message(Command("wrapped"))
+async def wrapped_cmd(message: Message, app: AppState) -> None:
+    """👑 The boss: see your own Pochi Wrapped card now (everyone gets theirs on Dec 25 at 10 am)."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    from ..core import wrapped
+    card = await wrapped.preview(app.db, message.from_user.id, time.time(),
+                                 await app.prefs.persona(message.from_user.id))
+    if card is None:
+        await message.answer("🎁 No downloads yet, so no card to show.")
+        return
+    png, caption = card
+    await message.answer_photo(BufferedInputFile(png, "pochi-wrapped.png"),
+                               caption=f"{caption}\n\n👀 Preview: everyone gets theirs on Dec 25 at 10 am.")
+
+
+@router.callback_query(F.data == "wrapped:off")
+async def wrapped_off(cb: CallbackQuery, app: AppState) -> None:
+    """🙈 Under a Wrapped card: no card next year."""
+    from ..core import wrapped
+    await wrapped.opt_out(app.db, cb.from_user.id)
+    with M.speaking(await app.prefs.persona(cb.from_user.id)):
+        text = M.WRAPPED_OPTED_OUT
+    await cb.answer(text, show_alert=True)
+    with contextlib.suppress(Exception):
+        await cb.message.edit_reply_markup(reply_markup=None)
+
+
 @router.message(Command("label"))
 async def label_cmd(message: Message, app: AppState, command: CommandObject) -> None:
     """The boss: give a site its own caption emoji and name (/label vimeo.com 🟦 Vimeo)."""

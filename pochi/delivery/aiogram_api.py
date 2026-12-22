@@ -180,6 +180,15 @@ class AiogramApi:
             return await b.send_document(chat_id, document=ref, caption=cap, parse_mode=pm, **(extra or {}))
         return await self._with_caption(fn, caption)
 
+    async def send_card(self, chat_id: int, png: bytes, caption: str, buttons=None) -> None:
+        """🎁 A picture made by Pochi (Wrapped), with buttons under it."""
+        from aiogram.types import BufferedInputFile
+        try:
+            await self.bot.send_photo(chat_id, photo=BufferedInputFile(png, "pochi-wrapped.png"), caption=caption,
+                                      reply_markup=keyboard(buttons))
+        except TelegramAPIError as e:
+            raise translate(e) from None
+
     async def send_one(self, chat_id: int, item: MediaItem, caption: str | None,
                        as_document: bool = False) -> SentFile:
         kind = "document" if as_document else item.kind

@@ -581,7 +581,7 @@ HELP_PAGES = {
               "/cookies — las sesiones de las páginas\n"
               "/seedr · /opensubs — conectar torrents 🏴‍☠️ y subtítulos 💬\n"
               "/backup — una copia de mis datos (mándamela de vuelta para restaurar)\n"
-              "/perf — cómo va cada página (/perf reddit: una de cerca) · /report — mi semana\n"
+              "/perf — cómo va cada página (/perf reddit: una de cerca) · /report — mi semana · /wrapped — tu tarjeta 🎁\n"
               "/phrases · /aimodel — mi 🧠 IA: mis frases y qué modelo las escribe",
     "looks": "🎨 apariencia\n"
              "/label — dale a una página su propio texto\n"
@@ -916,3 +916,27 @@ REDDIT_LINE_FULL = (
     "tus lugares de Reddit están llenos (3) (╥﹏╥) después de esos, soy toda tuya",
     "máximo 3 links de Reddit esperando, corazón 💕 los otros ya vienen",
 )
+
+# 🎁 Pochi Wrapped (25 de diciembre)
+WRAPPED_TITLE = "Tu {year} con Pochi"
+WRAPPED_DOWNLOADS = "cositas que te conseguí"
+WRAPPED_VIDEOS = "videos"
+WRAPPED_PHOTOS = "fotos"
+WRAPPED_SITES = "tus lugares favoritos"
+WRAPPED_DAYS = "días juntos"
+WRAPPED_STREAK = "días seguidos, tu mejor racha"
+WRAPPED_FOOTER = "gracias por este año, te quiero"
+WRAPPED_CAPTION = (
+    "feliz navidad, lindura 🎄💕 aquí está tu año conmigo, gracias por cada link",
+    "llegó tu wrapped ✨ mira todo lo que hicimos juntos 🫶",
+    "un año entero de nosotros 🥹🎁 mira todo lo que guardamos",
+    "jo jo jo 🎅 te hice algo, es tu año conmigo 💕",
+    "salió tu pochi wrapped 💅 sácale captura y presúmelo",
+    "conté todo para ti (˶ᵔ ᵕ ᵔ˶) feliz navidad 🎄",
+    "así fuimos este año 🫶 gracias por tenerme ocupada, corazón",
+    "un regalito de navidad de mí para ti 🎁 tu año en números ✨",
+    "este año fue lindo gracias a ti 💕 aquí está la prueba",
+    "feliz navidad, corazón 🎄 ya quiero ver qué guardamos el otro año ε(´｡•᎑•`)っ 💕",
+)
+WRAPPED_OPT_OUT = "🙈 No me mandes esto"
+WRAPPED_OPTED_OUT = "vale, el otro año no te mando wrapped 🙈 igual te quiero"
