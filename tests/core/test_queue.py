@@ -118,20 +118,41 @@ async def test_nothing_new_means_back_to_work(q):
     assert not q.paused and (await q.claim_next(always)).id == "J1"
 
 
-async def test_a_download_that_never_ends_cancels_the_update(q):
+async def test_an_update_never_gives_up_it_waits_its_turn(q):
+    """/update goes next in line: however long the last download takes (every job has its own time limit),
+    nothing new starts and the update runs right after it."""
     from pochi.core.updater import update_when_idle
     await q.enqueue(job(1))
-    await q.claim_next(always)
-    called = []
+    running = await q.claim_next(always)
+    await q.enqueue(job(2))
+    ticks, called = {"n": 0}, []
 
     async def sleep(s):
-        pass
+        ticks["n"] += 1
+        if ticks["n"] == 500:   # 500 polls of 60 s: over 8 hours
+            await q.finish(running.id, ok=True)
 
     async def update():
-        called.append(1)
+        called.append([j.id for j in await q.waiting()])
         return True
-    assert await update_when_idle(q, update, sleep=sleep, poll=60, max_wait=120) == "gave_up"
-    assert called == [] and not q.paused
+    assert await update_when_idle(q, update, sleep=sleep, poll=60) == "updated"
+    assert called == [["J2"]]       # J2 never started: the update went first
+
+
+async def test_a_slow_job_hours_long_still_doesnt_cancel_the_update(q):
+    from pochi.core.updater import update_when_idle
+    await q.enqueue(slow(1))
+    burning = await q.claim_next(always)
+    ticks = {"n": 0}
+
+    async def sleep(s):
+        ticks["n"] += 1
+        if ticks["n"] == 400:   # 400 polls of 60 s: over 6 hours
+            await q.finish(burning.id, ok=True)
+
+    async def update():
+        return True
+    assert await update_when_idle(q, update, sleep=sleep, poll=60) == "updated"
 
 
 def slow(n):

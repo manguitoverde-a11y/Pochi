@@ -109,8 +109,8 @@ async def update_cmd(message: Message, app: AppState) -> None:
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
-    if app.queue.paused:
-        await message.answer("⏳ An update is already waiting for the current download.")
+    if app.queue.paused or app.queue.hold_slow or _UPDATES:
+        await message.answer("⏳ An update is already next in line: it runs as soon as the current work is done.")
         return
     chat = message.chat.id
     _, running = await app.queue.counts()
@@ -147,9 +147,7 @@ async def update_cmd(message: Message, app: AppState) -> None:
 
     async def later() -> None:
         try:
-            if await update_when_idle(app.queue, update) == "gave_up":
-                await app.api.send_text(chat, "⚠️ Something was still running after a long wait, so I skipped "
-                                              "the update and went back to work. Send /update again later.")
+            await update_when_idle(app.queue, update)   # next in line: it never gives up
         except Exception:
             log.exception("waiting update failed")
             app.queue.paused = app.queue.hold_slow = False
