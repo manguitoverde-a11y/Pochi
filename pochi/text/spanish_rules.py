@@ -7,7 +7,9 @@ import re
 
 REGIONAL = r"\b(neta|chido|g[üu]ey|mae|pura vida|diay|pana|chamo|boludo|pa')(?!\w)"
 MORE_REGIONAL = r"\b(tantito|de plano|porras|manita de gato|qué onda|apachurr\w*|al toque)\b|\bde una(?=$|[\n,.!?])"
-GENDERED_AT_USER = r"\b(est[áa]s|eres|qued[óo]|quedaste|te ves)\s+(list|lind|bonit|guap|cansad|precios)[oa]s?\b"
+GENDERED_AT_USER = (r"\b(est[áa]s|est[ée]s|eres|seas|quedaste|quedes|qu[ée]date|te quedas|te ves|te veas|te sientes|"
+                    r"te sientas)\s+(?:muy\s+|tan\s+|bien\s+)?((?!demasiad)\w{2,}(?:ad|id)[oa]s?|list[oa]s?|lind[oa]s?|bonit[oa]s?|"
+                    r"guap[oa]s?|precios[oa]s?|nervios[oa]s?|tranquil[oa]s?|t[íi]mid[oa]s?|solit[oa]s?)\b")
 MASCULINE_AT_USER = r"\b(tranquilito|desconocido|lo atiendo|atendiéndolo|atenderlo|listo ~|bienvenido|querid[oa]s?|guap[oa]s?)\b"
 ENGLISH_PET_NAMES = r"\b(hun|bae|sweetie|cutiepie|babe)\b"
 BROKEN = ("un graciecitas", "otro largo", "de tú y yo", "sacadora", "uno por uno")

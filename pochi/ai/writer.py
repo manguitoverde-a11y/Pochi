@@ -135,6 +135,8 @@ def check_line(line: str, persona: str, key: str, lang: str = "en") -> str | Non
         return "broken braces"
     if fields != _fields(pool[0]):
         return f"placeholders {sorted(fields)}"
+    if len(re.findall(r"[^\W\d_]{2,}", re.sub(r"\{\w+\}", "", line))) < 2:
+        return "no words, just emoji"
     missing = [t for t in must_keep(pool) if t not in line]
     if missing:
         return f"dropped {missing}"
@@ -217,6 +219,8 @@ def _language(line: str, latin_only: bool = False) -> str | None:
 def clean(text: str) -> str:
     """The model's first line, without quotes, 'Message:' labels or any thinking out loud."""
     text = re.sub(r"<think>.*?(</think>|$)", "", text or "", flags=re.S)
+    text = re.sub(r"[\u200b\u200c\u2060\ufeff]", "", text)   # invisible characters (emoji joiners stay)
+    text = re.sub(r"\u200d{2,}", "\u200d", text)
     for line in text.splitlines():
         line = line.strip().strip("\"'`“”").strip()
         line = re.sub(r"^(?:[-*•]|\d+[.)])\s*", "", line)

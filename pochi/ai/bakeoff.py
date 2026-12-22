@@ -8,6 +8,7 @@ import json
 import logging
 import random
 import time
+import urllib.error
 from dataclasses import asdict, dataclass, field
 
 from ..text import messages as M
@@ -40,6 +41,17 @@ class Result:
     error: str | None = None
 
 
+def why_stopped(e: Exception) -> str:
+    """Why a model stopped, in Ollama's own words when it gave them (no memory, a model it can't run...)."""
+    if isinstance(e, urllib.error.HTTPError):
+        try:
+            said = json.loads(e.read() or b"{}").get("error", "")
+        except (ValueError, OSError, AttributeError):
+            said = ""
+        return f"Ollama said: {said[:120]}" if said else f"Ollama said: HTTP {e.code}"
+    return f"stopped ({type(e).__name__})"
+
+
 def usable(t: Tried) -> bool:
     return bool(t.text) and (t.why is None or not t.why.startswith(UNUSABLE))
 
@@ -68,7 +80,7 @@ async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic,
                     result.lines.append(Tried(lang, key, out, why))
             result.seconds = total / max(1, len(result.lines))
         except Exception as e:
-            result.error = f"stopped ({type(e).__name__})"
+            result.error = why_stopped(e)
             log.info("AI test: %s stopped (%s)", short_model(model), type(e).__name__)
         finally:
             try:

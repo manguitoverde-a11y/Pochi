@@ -167,3 +167,26 @@ async def test_keepers_come_back_after_a_restart(db, monkeypatch):
 async def test_a_line_that_breaks_placeholders_can_never_be_starred(db):
     await B.save_results(db, [B.Result("a", 1.0, [B.Tried("en", "QUEUED", "ur in line", "placeholders []")])])
     assert await B.star(db, 0, 0) is None
+
+
+# --- gaps found in the first real bake-off -----------------------------------------------------------------
+
+def test_a_line_of_only_emoji_or_kaomoji_is_thrown_away():
+    from pochi.ai.writer import check_line
+    assert "no words" in check_line("(｡•ᴗ-)✧", "pochi", "THANKED", "en")
+    assert "no words" in check_line("(˘ᴗ˘)✨ 💖", "pochi", "THANKED", "es")
+
+
+def test_invisible_characters_are_cleaned_out():
+    from pochi.ai.writer import clean
+    assert clean("(˘\u200c\u200c\u200cᴗ˘\u200c)✨ hola\u200b") == "(˘ᴗ˘)✨ hola"
+    assert clean("👩\u200d💻 listo") == "👩\u200d💻 listo"                   # emoji joiners stay
+
+
+def test_ollamas_reason_shows_in_the_report():
+    import io
+    import urllib.error
+    err = urllib.error.HTTPError("http://x/api/generate", 500, "Internal Server Error", {},
+                                 io.BytesIO(b'{"error":"model requires more system memory (5.2 GiB)"}'))
+    assert B.why_stopped(err) == "Ollama said: model requires more system memory (5.2 GiB)"
+    assert B.why_stopped(TimeoutError()) == "stopped (TimeoutError)"

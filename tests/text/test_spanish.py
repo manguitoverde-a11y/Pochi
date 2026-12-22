@@ -138,3 +138,11 @@ def test_pet_names_with_a_gender_are_caught():
     """'querida' or 'guapo' at the user: the boss keeps gender out of it (her AI wrote 'de nada querida')."""
     assert problem("de nada querida 💖") == "gendered at the user"
     assert problem("hola guapo") == "gendered at the user"
+
+
+def test_more_ways_of_gendering_the_user_are_caught():
+    """'no te quedes callada' (her AI wrote it): adjectives after estar/quedarse/sentirse/ser."""
+    for line in ("no te quedes callada", "¿estás preocupado?", "quédate tranquila", "no seas tímido",
+                 "te sientes cansada"):
+        assert problem(line) == "gendered at the user", line
+    assert problem("el video quedó listo para ti") is None              # things, not the user
