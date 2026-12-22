@@ -30,6 +30,8 @@ This page records what has been built, what has been fixed along the way, and wh
 
 ### Personality
 - Two voices: Pochi, a playful and flirty online friend, and the 🎩 Concierge.
+- 🌐 English or Spanish for everyone, chosen by the boss; Spanish Pochi *de tú*, the Concierge *de usted*.
+- 🗂️ `/settings` as three vibes (Clean, Collector, Private), or one question at a time.
 - Moments: Costa Rican holidays, coming back after a while, streaks, the site, the time of day, repeated links, rare lines, and a blush when thanked.
 - Names: each person's own, or its *tico* cute version (saul → saulito), with a switch to turn it off.
 - 🧠 Optional AI phrases, written on the Pi and checked line by line: her style, her emoji, English only, nothing crude.
@@ -82,6 +84,7 @@ This page records what has been built, what has been fixed along the way, and wh
 - [ ] **A sample-video test matrix.** Real clips in every codec and container, checked on GitHub.
 
 ### Features
+- [ ] **🧠 Spanish AI phrases.** A Spanish word list for the spelling check, so her AI can write fresh Spanish lines too.
 - [ ] **🔊 Audio track choice.** Keep the dub in your language when a video carries several, and say which languages were inside when yours isn't.
 - [ ] **Debrid services.** Optional Real-Debrid or TorBox support: true file selection and instant cached torrents, as an alternative to Seedr.
 - [ ] **Twitch clip names.** The channel name from the link, as live recordings already do.
