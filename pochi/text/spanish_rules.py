@@ -1,0 +1,41 @@
+"""🇪🇸 The boss's rules for Pochi's Spanish, in one place: her saved lines are tested against them, and every
+Spanish line her AI writes has to pass them too. Neutral Latin American Spanish, tú (the Concierge: usted),
+no regional slang, nothing gendered at the user, no English pet names."""
+from __future__ import annotations
+
+import re
+
+REGIONAL = r"\b(neta|chido|g[üu]ey|mae|pura vida|diay|pana|chamo|boludo|pa')(?!\w)"
+MORE_REGIONAL = r"\b(tantito|de plano|porras|manita de gato|qué onda|apachurr\w*|al toque)\b|\bde una(?=$|[\n,.!?])"
+GENDERED_AT_USER = r"\b(est[áa]s|eres|qued[óo]|quedaste|te ves)\s+(list|lind|bonit|guap|cansad|precios)[oa]s?\b"
+MASCULINE_AT_USER = r"\b(tranquilito|desconocido|lo atiendo|atendiéndolo|atenderlo|listo ~|bienvenido)\b"
+ENGLISH_PET_NAMES = r"\b(hun|bae|sweetie|cutiepie|babe)\b"
+BROKEN = ("un graciecitas", "otro largo", "de tú y yo", "sacadora", "uno por uno")
+OK_X = {"máx", "max", "amix", "x", "mix", "relax"}
+_ENGLISH = set("the you your you're is are it it's and my to of for this that what with just so i'm i'll "
+               "can't don't".split())
+_SPANISH = set("el la los las tu tus te es un una de del que en y por para con lo ya me mi no se está "
+               "aquí eso esto como pero".split())
+
+
+def problem(line: str) -> str | None:
+    """None if a Spanish line follows the rules, else why not (in a few words)."""
+    low = line.lower()
+    words = re.findall(r"[a-záéíóúñü@']+", re.sub(r"\{\w+\}|/\w+", "", low))
+    if re.search(REGIONAL, low) or re.search(MORE_REGIONAL, low):
+        return "regional slang"
+    if [w for w in words if "@" in w.strip("@")] or [w for w in words if w.endswith(("x", "xs")) and w not in OK_X]:
+        return "x or @ endings"
+    if re.search(GENDERED_AT_USER, low) or re.search(MASCULINE_AT_USER, low):
+        return "gendered at the user"
+    if re.search(ENGLISH_PET_NAMES, low):
+        return "english pet name"
+    if any(b in low for b in BROKEN):
+        return "broken spanish"
+    return None
+
+
+def looks_english(line: str) -> bool:
+    """More English little words than Spanish ones: the model forgot which language it was writing."""
+    words = re.findall(r"[a-záéíóúñü']+", line.lower())
+    return sum(w in _ENGLISH for w in words) > sum(w in _SPANISH for w in words)

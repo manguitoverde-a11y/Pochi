@@ -7,10 +7,9 @@ import pytest
 
 from pochi.ai.writer import NEVER, emoji_count, must_keep
 from pochi.text import menus, normal, normal_es, pochi, pochi_es
+from pochi.text.spanish_rules import (BROKEN, ENGLISH_PET_NAMES, GENDERED_AT_USER, MASCULINE_AT_USER, MORE_REGIONAL, OK_X,
+                                      REGIONAL, problem)
 
-REGIONAL = r"\b(neta|chido|g[üu]ey|mae|pura vida|diay|pana|chamo|boludo|pa')(?!\w)"
-GENDERED_AT_USER = r"\b(est[áa]s|eres|qued[óo]|quedaste|te ves)\s+(list|lind|bonit|guap|cansad|precios)[oa]s?\b"
-OK_X = {"máx", "max", "amix", "x", "mix", "relax"}
 BRANDS = r"TikTok|Instagram|YouTube|Reddit|Twitch|Kick|Seedr|Telegram|WhatsApp|OpenSubtitles|VLC|MX Player|Discord|X\b"
 
 
@@ -110,10 +109,6 @@ def test_the_settings_menus_have_spanish_too():
     assert "usted" not in home and "tu " in home or "tus " in home
 
 
-MASCULINE_AT_USER = r"\b(tranquilito|desconocido|lo atiendo|atendiéndolo|atenderlo|listo ~|bienvenido)\b"
-MORE_REGIONAL = r"\b(tantito|de plano|porras|manita de gato|qué onda|apachurr\w*|al toque)\b|\bde una(?=$|[\n,.!?])"
-ENGLISH_PET_NAMES = r"\b(hun|bae|sweetie|cutiepie|babe)\b"
-BROKEN = ("un graciecitas", "otro largo", "de tú y yo", "sacadora", "uno por uno")
 
 
 def test_no_masculine_words_aimed_at_the_user_or_mixed_regions_or_english_pet_names():
@@ -131,3 +126,9 @@ def test_no_masculine_words_aimed_at_the_user_or_mixed_regions_or_english_pet_na
 def test_the_concierge_says_difuminar_not_blur():
     for name in ("BLURRED", "UNBLURRED", "BLUR_TOO_LATE", "BLUR_ALBUM"):
         assert "blur" not in getattr(normal_es, name).lower(), name
+
+
+def test_every_saved_spanish_line_passes_the_rules_her_ai_must_follow():
+    for mod in (pochi_es, normal_es):
+        for line in all_lines(mod):
+            assert problem(line) is None, line

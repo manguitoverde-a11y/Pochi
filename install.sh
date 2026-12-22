@@ -135,6 +135,11 @@ else
   esac
 fi
 
+if command -v ollama >/dev/null && ! ls /usr/share/hunspell/es*.dic >/dev/null 2>&1; then
+  step "Spanish spelling check for her AI lines"
+  apt_install hunspell hunspell-es || true
+fi
+
 say "8/9 Starting Pochi (she'll start by herself at every boot)…"
 mkdir -p "$UNIT_DIR"
 cp "$APP/deploy/pochi.service" "$UNIT_DIR/pochi.service"

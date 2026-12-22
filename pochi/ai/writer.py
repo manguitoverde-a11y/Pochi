@@ -17,7 +17,10 @@ import time
 from dataclasses import dataclass
 
 from ..text import messages as M
+from ..text.spanish_rules import looks_english
+from ..text.spanish_rules import problem as spanish_problem
 from .perf import AiPerf, cpu_percent, read_cpu
+from .spelling import spanish_speller
 from .words import unknown
 
 log = logging.getLogger(__name__)
@@ -36,6 +39,7 @@ BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bar
           # flirty, never sexual (a less-censored model can drift)
           "sex", "nude", "naked", "horny", "boob", "daddy", "lick", "moan", "bed with", "🍆", "🍑", "💦", "👅")
 NEVER = ("😳", "💋")                       # the boss's call: these two aren't her
+BRANDS = r"TikTok|Instagram|YouTube|Reddit|Twitch|Kick|Seedr|Telegram|WhatsApp|OpenSubtitles|VLC|MX Player|Discord|X\b"
 MAX_EMOJI = 3                              # so it never looks like confetti soup
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF]")
 _JOINED = re.compile("\u200d[\U0001F000-\U0001FAFF\u2600-\u27BF\u2640\u2642]\ufe0f?")
@@ -70,6 +74,22 @@ PROFILES = {
     "normal": ("Your style: a refined hotel concierge. Calm, courteous, understated and a little dry. Short, "
                "complete sentences with proper capitalization. No emojis, no slang, no exclamation marks."),
 }
+PROFILES_ES = {
+    "pochi": ("Eres Pochi: una amiga virtual dulce y coqueta, como un crush juguetón que se alegra cada vez que la "
+              "persona aparece. Bromeas un poquito, usas apodos cariñosos (lindura, corazón, tesorito, cielito, "
+              "bestie), te pones nerviosa cuando te dan las gracias y haces drama gracioso por cosas pequeñitas. "
+              "Siempre honesta y clara cuando algo sale mal. Solo minúsculas. Hablas de tú, en español neutro "
+              "latinoamericano: nada de modismos de un solo país (ni neta, ni mae, ni pa'). Nunca usas palabras "
+              "con género para la persona (ni listo ni lista): habla de las cosas, no de ella. Al admin le dices "
+              "patrón. Emojis de 😭 💀 🫠 🫶 🥹 💅 🔥 🤭 😌 🥺 💕 ✨ 🎀 (máximo 3) y kaomoji como (˶ᵔ ᵕ ᵔ˶) "
+              "( ˘͈ ᵕ ˘͈♡) ε(´｡•᎑•`)っ. Coqueta pero nunca sexual, nunca celosa, nunca grosera. Nunca 😳 ni 💋. "
+              "Nunca menciones mascotas ni perros. Escribe solo en español."),
+    "normal": ("Tu estilo: un conserje de hotel refinado. Tranquilo, cortés, discreto. Hablas de usted, con "
+               "oraciones cortas y completas, con mayúsculas normales. Sin emojis, sin modismos, sin signos de "
+               "exclamación. Escribe solo en español."),
+}
+BOT_ES = ("Eres un bot privado de Telegram que descarga videos, fotos y audios de los links que te mandan "
+          "(TikTok, Instagram, X, Reddit, YouTube y más).")
 BOT = ("You are a private Telegram bot that downloads videos, photos and sounds from links people send you "
        "(TikTok, Instagram, X, Reddit, YouTube and more).")
 
@@ -87,14 +107,26 @@ def must_keep(lines) -> set[str]:
     return set.intersection(*sets) if sets else set()
 
 
-def _pool(persona: str, key: str) -> tuple:
-    value = getattr(M.PERSONAS[persona], key)
+def _module(persona: str, lang: str):
+    return M.VOICES.get((persona, lang)) or M.PERSONAS[persona]
+
+
+def _pool(persona: str, key: str, lang: str = "en") -> tuple:
+    value = getattr(_module(persona, lang), key)
     return value if isinstance(value, tuple) else (value,)
 
 
-def check_line(line: str, persona: str, key: str) -> str | None:
+def has_pool(persona: str, key: str, lang: str) -> bool:
+    """This message has saved lines to learn from in that language."""
+    return isinstance(getattr(_module(persona, lang), key, None), tuple)
+
+
+spell_es = spanish_speller()   # None without hunspell + a Spanish dictionary (sudo apt install hunspell-es)
+
+
+def check_line(line: str, persona: str, key: str, lang: str = "en") -> str | None:
     """None if the line may be used, else why not."""
-    pool = _pool(persona, key)
+    pool = _pool(persona, key, lang)
     if not line or "\n" in line:
         return "empty or several lines"
     try:
@@ -117,12 +149,15 @@ def check_line(line: str, persona: str, key: str) -> str | None:
         return "babe"   # the boss's call: cutie, pookie, bae or bby instead
     if emoji_count(line) > MAX_EMOJI:
         return "too many emojis"
-    if persona == "pochi" and re.search(r"[A-Z]", re.sub(r"\{\w+\}|[KMG]B|/\w+", "", line)):
+    names = r"\{\w+\}|[KMG]B|/\w+" + ("|" + BRANDS if lang == "es" else "")   # Spanish lines may say TikTok
+    if persona == "pochi" and re.search(r"[A-ZÁÉÍÓÚÑ]", re.sub(names, "", line)):
         return "pochi writes in lowercase"
     if line in pool:
         return "a copy of a saved line"
     if _GARBLED.search(line):
         return "garbled text"
+    if lang == "es":
+        return _spanish(line)
     if persona == "pochi":
         if len(re.findall(r"\brn\b", low)) > 1:
             return "too many rn"
@@ -138,6 +173,22 @@ def check_line(line: str, persona: str, key: str) -> str | None:
     return why
 
 
+def _spanish(line: str) -> str | None:
+    why = _language(line, latin_only=True)
+    if why:
+        return why
+    if looks_english(line):
+        return "not spanish"
+    why = spanish_problem(line)
+    if why:
+        return why
+    if spell_es is not None:
+        wrong = spell_es(line)
+        if wrong:
+            return f"misspelled {wrong[:3]}"
+    return None
+
+
 _SLANG = re.compile(r"\b(?:fr|ngl|lowkey|highkey|no cap|sus|delulu|slay|bussin|periodt|rizz|iykyk|istg|"
                     r"it's giving|ate|bestie vibes)\b")
 _GARBLED = re.compile("ðŸ|Ã.|Â.|â€")   # an emoji or accent that went through the wrong encoding
@@ -147,7 +198,7 @@ _OTHER_SCRIPTS = re.compile("[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0600-\u06
                             "\u0e00-\u0e7f\uac00-\ud7af]")
 
 
-def _language(line: str) -> str | None:
+def _language(line: str, latin_only: bool = False) -> str | None:
     """English, with at most a little Japanese (kana) and kaomoji. The model once answered in Chinese."""
     words = re.sub(r"\{\w+\}|/\w+", "", _no_kaomoji(line))   # ε(´｡•᎑•`)っ isn't Greek
     latin = len(re.findall(r"[A-Za-z]", words))
@@ -156,6 +207,8 @@ def _language(line: str) -> str | None:
     others = len(_OTHER_SCRIPTS.findall(words))   # kaomoji bits (ᴗ ᗜ ˶) aren't in any of these
     if han and not kana:
         return "chinese"
+    if latin_only:
+        return "not spanish" if others or kana or latin < 0.6 * (latin + han) else None
     if others or latin < 0.6 * (latin + kana + han):
         return "not english"
     return None
@@ -171,6 +224,30 @@ def clean(text: str) -> str:
         if line:
             return re.sub(r"\bpa'(?=\s)", "para", line, flags=re.I)   # never "pa'": not her style
     return ""
+
+
+def build_prompt(persona: str, key: str, lang: str = "en", rng=random) -> tuple[str, str]:
+    """(system, prompt) asking for one new line for a message, in a language, from her saved ones."""
+    pool = _pool(persona, key, lang)
+    plain = _pool("normal", key, lang)[0]
+    examples = rng.sample(pool, min(4, len(pool)))
+    keep = sorted(_fields(pool[0])) + sorted(must_keep(pool))
+    longest = max(len(l) for l in pool)
+    if lang == "es":
+        prompt = (f"Lo que significa el mensaje: {plain}\n"
+                  "Cómo lo dijiste antes:\n" + "\n".join(f"- {e}" for e in examples) + "\n\n"
+                  "Escribe UN mensaje nuevo en español con el mismo significado, en el mismo estilo, distinto de "
+                  f"los ejemplos, de {longest} caracteres como máximo."
+                  + (f" Copia esto tal cual: {', '.join(keep)}." if keep else "")
+                  + " Responde solo con el mensaje.")
+        return f"{BOT_ES} {PROFILES_ES[persona]}", prompt
+    prompt = (f"What the message means: {plain}\n"
+              "How you said it before:\n" + "\n".join(f"- {e}" for e in examples) + "\n\n"
+              "Write ONE new message with the same meaning, in the same style, different from the examples, "
+              f"at most {longest} characters."
+              + (f" Keep these exactly as written: {', '.join(keep)}." if keep else "")
+              + " Reply with the message only.")
+    return f"{BOT} {PROFILES[persona]}", prompt
 
 
 @dataclass
@@ -194,6 +271,8 @@ class AiLines:
         self.engine, self.personas, self.clock, self.cpu = engine, tuple(personas), clock, cpu
         self.today, self.store, self.rng = today, store, rng
         self.day = None                    # the day the lines in self.ready were written
+        self.lang = M.language             # 🌐 ...and their language (one language at a time, the boss's)
+        self.done_lang = None
         self.done_day = None               # the last day whose batch is finished
         self.perf = AiPerf()               # response time and CPU per answer, for pochi-logs
         self._batch: list[tuple[float, int, bool]] = []   # (seconds, cpu %, kept)
@@ -218,7 +297,7 @@ class AiLines:
     def take(self, persona: str, key: str) -> str | None:
         if not self.enabled or persona not in self.personas or key not in self.keys:
             return None
-        if M.language != "en":   # 🌐 her AI writes English only: Spanish chats get her hand-written lines
+        if self.lang != M.language:   # 🌐 lines only ever reach a chat in the language they were written in
             return None
         q = self.ready.get((persona, key))
         if not q or self.rng() >= MIX:     # today's lines mix with the saved ones, all day long
@@ -237,7 +316,8 @@ class AiLines:
         if self.store is not None:
             with contextlib.suppress(Exception):
                 await self.store.kv_set("ai_lines", json.dumps(
-                    {"day": self.day, "lines": [[p, k, list(q)] for (p, k), q in self.ready.items() if q]}))
+                    {"day": self.day, "lang": self.lang,
+                     "lines": [[p, k, list(q)] for (p, k), q in self.ready.items() if q]}))
 
     async def refresh(self) -> None:
         """🔄 The boss wants new ones: today's go, and the writer starts again as soon as Pochi is free."""
@@ -254,16 +334,18 @@ class AiLines:
         """🗑 Back to the saved lines until tomorrow."""
         self.ready.clear()
         self.done_day = self.day = self.today()
+        self.done_lang = self.lang = M.language
         self.rush = False
         await self._save()
         log.info("AI: the boss removed today's lines; saved lines only until tomorrow")
 
     def due(self) -> bool:
-        """Today's batch isn't finished yet (and Pochi speaks English: her AI writes English only)."""
-        return M.language == "en" and self.done_day != self.today()
+        """Today's batch, in Pochi's language, isn't finished yet."""
+        return (self.done_day, self.done_lang) != (self.today(), M.language)
 
     def _start_day(self) -> None:
-        if self.day != self.today():       # a new day: yesterday's lines make room for new ones
+        if self.day != self.today() or self.lang != M.language:   # a new day or language: a fresh batch
+            self.lang = M.language
             self.ready.clear()
             self._strikes.clear()
             self._resting.clear()
@@ -272,6 +354,7 @@ class AiLines:
     async def finish_day(self) -> None:
         """Every message has its lines for today: save them, then the model sleeps until tomorrow."""
         self.done_day = self.day = self.today()
+        self.done_lang = self.lang
         self.rush = False
         kept = self.count()
         await self._save()
@@ -289,9 +372,10 @@ class AiLines:
                 for p, k, lines in data.get("lines", []):
                     self.ready[(p, k)] = collections.deque(lines)
                 self.done_day = self.day = data["day"]
+                self.done_lang = self.lang = data.get("lang", "en")
 
     def _wanted(self) -> tuple[str, str] | None:
-        slots = [(p, k) for p in self.personas for k in self.keys]
+        slots = [(p, k) for p in self.personas for k in self.keys if has_pool(p, k, self.lang)]
         now = self.clock()
         for i in range(len(slots)):
             slot = slots[(self._next + i) % len(slots)]
@@ -309,22 +393,14 @@ class AiLines:
         if slot is None:
             return False
         persona, key = slot
-        pool = _pool(persona, key)
-        plain = _pool("normal", key)[0]
-        examples = random.sample(pool, min(4, len(pool)))
-        keep = sorted(_fields(pool[0])) + sorted(must_keep(pool))
-        prompt = (f"What the message means: {plain}\n"
-                  "How you said it before:\n" + "\n".join(f"- {e}" for e in examples) + "\n\n"
-                  "Write ONE new message with the same meaning, in the same style, different from the examples, "
-                  f"at most {max(len(l) for l in pool)} characters."
-                  + (f" Keep these exactly as written: {', '.join(keep)}." if keep else "")
-                  + " Reply with the message only.")
+        lang = self.lang
+        system, prompt = build_prompt(persona, key, lang)
         t0, c0 = self.clock(), self.cpu()
-        out = clean(await self.engine.generate(prompt, system=f"{BOT} {PROFILES[persona]}", max_tokens=60))
+        out = clean(await self.engine.generate(prompt, system=system, max_tokens=60))
         took, cpu = self.clock() - t0, cpu_percent(c0, self.cpu())
         self.stats.seconds += took
         self.perf.record("lines", took, cpu)
-        why = check_line(out, persona, key)
+        why = await asyncio.to_thread(check_line, out, persona, key, lang)   # hunspell runs outside the loop
         self._batch.append((took, cpu, why is None))
         if len(self._batch) >= LOG_EVERY:   # a summary now and then, not a line every few seconds
             secs, avg_cpu, n = self.perf.avg("lines")

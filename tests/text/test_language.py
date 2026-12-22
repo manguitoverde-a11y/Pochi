@@ -71,11 +71,13 @@ def test_help_follows_the_language(monkeypatch):
     assert text == "ayuda 💕"
 
 
-def test_the_ai_doesnt_even_write_while_she_speaks_spanish(monkeypatch):
+def test_the_ai_writes_in_spanish_too_once_english_is_done(monkeypatch):
+    """🧠🇪🇸 Her AI now writes in the boss's language: an English batch done today doesn't cover Spanish."""
     lines = AiLines(engine=None, today=lambda: "2026-12-21")
-    assert lines.due() is True
-    monkeypatch.setattr(M, "language", "es")
+    lines.done_day, lines.done_lang = "2026-12-21", "en"
     assert lines.due() is False
+    monkeypatch.setattr(M, "language", "es")
+    assert lines.due() is True
 
 
 def test_the_language_is_loaded_before_anything_is_sent_after_a_restart():
