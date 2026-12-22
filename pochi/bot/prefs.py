@@ -100,6 +100,15 @@ class Prefs:
         value = await self.db.pref_get(user_id, "delete_link")
         return {"0": "keep", "caption": "caption"}.get(value or "", "delete")
 
+    async def set_link_mode(self, user_id: int, mode: str) -> None:
+        await self.db.pref_set(user_id, "delete_link", {"delete": "1", "caption": "caption", "keep": "0"}[mode])
+
+    async def set_spoiler(self, user_id: int, mode: str) -> None:
+        await self.db.pref_set(user_id, "spoiler", {"off": "0", "always": "1", "ask": "ask"}[mode])
+
+    async def set_flag(self, user_id: int, key: str, on: bool) -> None:
+        await self.db.pref_set(user_id, key, "1" if on else "0")
+
     async def next_link_mode(self, user_id: int) -> str:
         """The 🧹 switch: delete → 🔗 caption → keep → delete."""
         new = {"delete": "caption", "caption": "keep", "keep": "delete"}[await self.link_mode(user_id)]
