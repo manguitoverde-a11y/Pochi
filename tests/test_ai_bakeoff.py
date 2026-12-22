@@ -238,3 +238,10 @@ async def test_ticking_is_remembered_while_choosing(db):
     models = ["a", "b"]
     assert await B.toggle(db, models, {}, 0) == {"b"}             # both new so both ticked, then a untick
     assert await B.chosen(db, models, {}) == {"b"}
+
+
+def test_a_placeholders_name_left_in_the_text_is_thrown_away():
+    """'pos. va #{pos}': the model copied the placeholder's name into the line."""
+    from pochi.ai.writer import check_line
+    assert "leftover" in check_line("pos. va #{pos}, ya te atiendo 💖", "pochi", "QUEUED", "es")
+    assert check_line("vas #{pos} en la fila, ya casi te toca 💕", "pochi", "QUEUED", "es") is None

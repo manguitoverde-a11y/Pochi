@@ -135,8 +135,14 @@ def check_line(line: str, persona: str, key: str, lang: str = "en") -> str | Non
         return "broken braces"
     if fields != _fields(pool[0]):
         return f"placeholders {sorted(fields)}"
-    if len(re.findall(r"[^\W\d_]{2,}", re.sub(r"\{\w+\}", "", line))) < 2:
+    bare = re.sub(r"\{\w+\}", "", line)
+    if len(re.findall(r"[^\W\d_]{2,}", bare)) < 2:
         return "no words, just emoji"
+    said = " ".join(re.sub(r"\{\w+\}", "", l) for l in pool)   # "(max {max})": a word her own lines use
+    leftover = [f for f in fields if re.search(rf"\b{re.escape(f)}\b", bare, re.I)
+                and not re.search(rf"\b{re.escape(f)}\b", said, re.I)]
+    if leftover:
+        return f"leftover placeholder name {leftover}"
     missing = [t for t in must_keep(pool) if t not in line]
     if missing:
         return f"dropped {missing}"
