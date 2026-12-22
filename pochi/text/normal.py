@@ -158,7 +158,7 @@ HELP_PAGES = {
               "/cookies — site logins\n"
               "/seedr · /opensubs · /discord — connect torrents 🏴‍☠️, subtitles 💬, Discord 🎮\n"
               "/backup — a copy of the data (send it back to restore)\n"
-              "/perf — how each site is doing · /report — the week\n"
+              "/perf — how each site is doing (/perf reddit: one up close) · /report — the week\n"
               "/phrases · /aimodel — the 🧠 AI: its phrases, and which model writes them",
     "looks": "🎨 Looks\n"
              "/label — give a site its own caption\n"

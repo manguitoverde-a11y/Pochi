@@ -45,7 +45,55 @@ def test_summary_per_site_sorted_by_use():
 
 def test_perf_text_is_readable():
     text = format_perf(summarize([row("x", 12), row("facebook", 41)]), days=7)
-    assert "last 7 days" in text and "X" in text and "12 s" in text and "Facebook" in text and "41 s" in text
+    assert text.startswith("📈 Last 7 days · 2 downloads") and "𝕏 X · 1 · 100% ✅" in text
+    assert "📘 Facebook · 1 · 100% ✅" in text
+
+
+def test_perf_groups_sites_by_how_they_are_doing():
+    rows = ([row("instagram", 30)] * 9 + [row("instagram", 30, ok=False)]
+            + [row("reddit", 10)] * 2 + [row("reddit", 10, ok=False)] * 2
+            + [row("local", 60)] * 3 + [row("torrent", 6180)])
+    text = format_perf(summarize(rows), days=30)
+    top, _, bad = text.partition("🚨 Needs a look")
+    assert "🏆 Most used" in top and "📸 Instagram · 10 · 90% ✅" in top and "✂️ Edits · 3 · 100% ✅" in top
+    assert "🟧 Reddit · 4 · 50% ❌" in bad
+    assert "🐢 Slowest: Torrents 1 h 43 min" in text
+
+
+def test_a_site_with_few_tries_is_not_called_out():
+    text = format_perf(summarize([row("x", 5)] * 5 + [row("tiktok", 5, ok=False)]), days=7)
+    assert "🚨" not in text and "🎵 TikTok · 1 · 0% ❌" in text
+
+
+def test_busiest_day_and_hour_come_from_when_jobs_finished():
+    import datetime as dt
+    base = dt.datetime(2026, 12, 20, 21, 0).timestamp()
+    rows = [row("x", 5, finished_at=base + i * 60) for i in range(5)] + [row("x", 5, finished_at=base + 86400)]
+    text = format_perf(summarize(rows), days=7, rows=rows)
+    assert "📅 Busiest: 5 in a day · 5 in an hour" in text
+
+
+def test_other_sites_get_plain_names_never_links():
+    rows = [row("generic", 5, domain="es.pinterest.com"), row("generic", 5, domain="bunkr.cr"),
+            row("generic", 5, ok=False, domain="hdthot.com"), row("generic", 5, ok=False, domain="www.njav.com")]
+    text = format_perf(summarize(rows), days=7, sites=new_sites(rows))
+    assert "🛸 Other sites she tried" in text and "✅ Bunkr, Pinterest" in text and "❌ Hdthot, Njav" in text
+    assert ".com" not in text and "http" not in text
+
+
+def test_one_sites_detail():
+    from pochi.core.metrics import format_site_perf, site_key
+    import datetime as dt
+    base = dt.datetime(2026, 12, 20, 21, 0).timestamp()
+    rows = ([row("reddit", 11, finished_at=base)] * 2
+            + [row("reddit", 18, ok=False, error="Reddit is cooling down", finished_at=base + 60)] * 2
+            + [row("x", 3)])
+    assert site_key("Reddit") == "reddit" and site_key("insta") == "instagram" and site_key("edits") == "local"
+    assert site_key("nope") is None
+    text = format_site_perf("reddit", rows, days=30)
+    assert text.startswith("🟧 Reddit · last 30 days")
+    assert "📊 4 tries · 2 worked (50%) ❌" in text and "📅 Busiest: 4 in a day · 4 in an hour" in text
+    assert "💬 Last problem: Reddit is cooling down" in text
 
 
 def test_new_sites_are_listed_by_domain():

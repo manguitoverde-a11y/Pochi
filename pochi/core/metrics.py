@@ -125,20 +125,142 @@ def overall(summary: list[SiteSummary]) -> tuple[int, int, float, float]:
     return jobs, ok, avg, max((s.slowest_s for s in summary), default=0.0)
 
 
-def format_perf(summary: list[SiteSummary], days: int, sites=None) -> str:
-    """Two short lines per site (a third for squished / cache), all sites together first. Fits a phone."""
+# --- /perf: grouped, one line per site, a mark for how it's doing (fits a phone) ----------------------
+SITES = {   # site key -> (emoji, name on /perf)
+    "instagram": ("📸", "Instagram"), "x": ("𝕏", "X"), "twitter": ("𝕏", "X"), "facebook": ("📘", "Facebook"),
+    "live": ("🔴", "Lives"), "youtube": ("▶️", "YouTube"), "tiktok": ("🎵", "TikTok"), "chan": ("🍀", "4chan"),
+    "local": ("✂️", "Edits"), "reddit": ("🟧", "Reddit"), "torrent": ("🏴‍☠️", "Torrents"),
+    "generic": ("🌐", "Other sites"), "erome": ("💗", "Erome"), "twitch_clips": ("🟪", "Twitch"),
+}
+ALIASES = {"insta": "instagram", "ig": "instagram", "twitter": "x", "lives": "live", "edit": "local",
+           "edits": "local", "trim": "local", "torrents": "torrent", "other": "generic", "others": "generic",
+           "4chan": "chan", "twitch": "twitch_clips", "yt": "youtube"}
+WATCH_BELOW, OK_FROM, CALL_OUT_FROM = 75, 90, 3   # ❌ under 75%, ✅ from 90%; called out from 3 tries
+
+
+def site_label(site: str) -> str:
+    emoji, name = SITES.get(site, ("🔹", display(site)))
+    return f"{emoji} {name}"
+
+
+def site_key(word: str) -> str | None:
+    """'/perf reddit', '/perf insta', '/perf edits' → the site's key (None if it isn't one)."""
+    w = word.strip().lower()
+    if w in SITES:
+        return w
+    if w in ALIASES:
+        return ALIASES[w]
+    return next((k for k, (_, name) in SITES.items() if name.lower() == w), None)
+
+
+def mark(pct: int) -> str:
+    return "✅" if pct >= OK_FROM else "⚠️" if pct >= WATCH_BELOW else "❌"
+
+
+def _long(s: float) -> str:
+    """64 → '64 s', 210 → '3.5 min', 6180 → '1 h 43 min'."""
+    if s >= 3600:
+        h, m = divmod(round(s / 60), 60)
+        return f"{h} h {m} min" if m else f"{h} h"
+    return _secs(s)
+
+
+def busiest(rows) -> tuple[int, int]:
+    """(most jobs in one day, most in one hour), by when they finished (the Pi's local time)."""
+    import collections
+    times = [time.localtime(r["finished_at"]) for r in rows if r.get("finished_at")]
+    if not times:
+        return 0, 0
+    days = collections.Counter(time.strftime("%Y-%m-%d", t) for t in times)
+    hours = collections.Counter(time.strftime("%Y-%m-%d %H", t) for t in times)
+    return max(days.values()), max(hours.values())
+
+
+def plain_name(domain: str) -> str:
+    """es.pinterest.com → 'Pinterest', www.njav.com → 'Njav': just the site's name, never a link."""
+    parts = [p for p in domain.lower().split(".") if p]
+    if len(parts) > 2 and (len(parts[0]) <= 3 or parts[0] in ("www", "mobile")):
+        parts = parts[1:]
+    return (parts[-2] if len(parts) >= 2 else parts[0]).capitalize()
+
+
+def _names_lines(prefix: str, names: list[str]) -> list[str]:
+    """'✅ Bunkr, Pinterest, …' wrapped to a phone, the next lines indented under the names."""
+    lines, line = [], prefix
+    for n in names:
+        piece = (", " if line != prefix else " ") + n
+        if len(line) + len(piece) > PHONE and line != prefix:
+            lines.append(line + ",")
+            line = "   " + n
+        else:
+            line += piece
+    return lines + [line]
+
+
+def format_perf(summary: list[SiteSummary], days: int, sites=None, rows=None) -> str:
     if not summary:
-        return f"📈 Performance · last {days} days\n\nNo jobs yet."
-    lines = [f"📈 Performance · last {days} days", ""]
-    lines += _block("🌐 All sites", *overall(summary), [])
-    for s in summary:
-        extra = ([f"{s.compressed} squished"] if s.compressed else []) + \
-                ([f"{s.cache_hits} from cache"] if s.cache_hits else [])
-        lines.append("")
-        lines += _block("Other sites" if s.site == "generic" else display(s.site), s.jobs, s.ok, s.avg_s,
-                        s.slowest_s, extra)
+        return f"📈 Last {days} days\n\nNo downloads yet."
+    jobs, ok, avg, slowest = overall(summary)
+    pct = round(100 * ok / jobs) if jobs else 0
+    lines = [f"📈 Last {days} days · {jobs} download{'s' if jobs != 1 else ''}",
+             f"{mark(pct)} {pct}% worked · ⏱️ {_secs(avg)} average"]
+    if rows:
+        day, hour = busiest(rows)
+        if day:
+            lines.append(f"📅 Busiest: {day} in a day · {hour} in an hour")
+    def line(s: SiteSummary) -> str:
+        return clip(f"{site_label(s.site)} · {s.jobs} · {s.success_pct}% {mark(s.success_pct)}")
+    bad = [s for s in summary if s.success_pct < WATCH_BELOW and s.jobs >= CALL_OUT_FROM]
+    good = [s for s in summary if s not in bad]
+    if good:
+        lines += ["", "🏆 Most used"] + [line(s) for s in good]
+    if bad:
+        lines += ["", "🚨 Needs a look"] + [line(s) for s in bad]
+    worst = max(summary, key=lambda s: s.slowest_s)
+    extras = []
+    if worst.slowest_s:
+        extras.append(f"🐢 Slowest: {SITES.get(worst.site, ('', display(worst.site)))[1]} {_long(worst.slowest_s)}")
+    squished, cached = sum(s.compressed for s in summary), sum(s.cache_hits for s in summary)
+    if squished or cached:
+        extras.append(" · ".join(([f"🗜️ {squished} squished"] if squished else [])
+                                 + ([f"♻️ {cached} reused"] if cached else [])))
+    if extras:
+        lines += [""] + [clip(e) for e in extras]
     if sites:
-        lines += ["", "🛸 Other sites seen"] + [clip(f"  {d} · {n}× ({ok} ok)") for d, n, ok in sites[:10]]
+        worked, failed = {}, {}
+        for domain, n, n_ok in sites:
+            (worked if n_ok else failed)[plain_name(domain)] = True
+        lines += ["", "🛸 Other sites she tried"]
+        if worked:
+            lines += _names_lines("✅", sorted(worked)[:10])
+        if failed:
+            lines += _names_lines("❌", sorted(failed)[:10])
+    return "\n".join(lines)
+
+
+def format_site_perf(site: str, rows, days: int) -> str:
+    """/perf reddit: one site up close (how often, how well, busiest moments, the last problem)."""
+    rs = [r for r in rows if r["site"] == site or (site == "x" and r["site"] == "twitter")]
+    head = f"{site_label(site)} · last {days} days"
+    if not rs:
+        return f"{head}\n\nNo downloads yet."
+    jobs, ok = len(rs), sum(1 for r in rs if r["ok"])
+    pct = round(100 * ok / jobs)
+    lines = [head, "", f"📊 {jobs} tries · {ok} worked ({pct}%) {mark(pct)}"]
+    times = [r["total_s"] for r in rs if r["ok"]]
+    if times:
+        lines.append(f"⏱️ {_secs(statistics.fmean(times))} average · 🐢 {_long(max(times))} slowest")
+    day, hour = busiest(rs)
+    if day:
+        lines.append(f"📅 Busiest: {day} in a day · {hour} in an hour")
+    squished, cached = sum(1 for r in rs if r["compressed"]), sum(1 for r in rs if r["cache_hit"])
+    if squished or cached:
+        lines.append(" · ".join(([f"🗜️ {squished} squished"] if squished else [])
+                                + ([f"♻️ {cached} reused"] if cached else [])))
+    failed = [r for r in rs if not r["ok"] and r.get("error")]
+    if failed:
+        last = max(failed, key=lambda r: r.get("finished_at") or 0)
+        lines.append(clip(f"💬 Last problem: {last['error']}", PHONE * 2))
     return "\n".join(lines)
 
 

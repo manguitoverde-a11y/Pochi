@@ -34,13 +34,13 @@ def test_perf_fits_a_phone():
 def test_perf_starts_with_all_sites_together():
     text = format_perf(summarize([row("x", 10), row("x", 30), row("facebook", 20, ok=False)]), 7)
     lines = text.splitlines()
-    assert lines[2] == "🌐 All sites · 3 jobs · 67% ok"
-    assert lines[3] == "  avg 20 s · slowest 30 s"        # average over every job that worked
+    assert lines[0] == "📈 Last 7 days · 3 downloads"
+    assert lines[1] == "❌ 67% worked · ⏱️ 20 s average"   # average over every job that worked
 
 
 def test_perf_site_lines():
     text = format_perf(summarize([row("twitter", 15), row("twitter", 84, compressed=True)]), 7)
-    assert "X · 2 jobs · 100% ok\n  avg 50 s · slowest 84 s\n  1 squished" in text
+    assert "𝕏 X · 2 · 100% ✅" in text and "🐢 Slowest: X 84 s" in text and "🗜️ 1 squished" in text
 
 
 def test_slow_sites_still_fit():

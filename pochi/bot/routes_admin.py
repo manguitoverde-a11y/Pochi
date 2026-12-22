@@ -22,7 +22,7 @@ from ..seedr import TOKENS_PAGE, NotConnected, SeedrError, parse_token
 from ..core.errors import human_size
 from ..guards.cookies import CookieFileError, install_cookie_file, parse_cookie_file, session_cookie_values
 from ..core.errors import display
-from ..core.metrics import RETENTION_DAYS, format_perf, new_sites, summarize
+from ..core.metrics import RETENTION_DAYS, format_perf, format_site_perf, new_sites, site_key, summarize
 from ..core.backup import backup_summary, send_backup, stage_restore, validate_backup
 from ..core.report import build_weekly
 from ..core.updater import self_update, update_reply, update_when_idle
@@ -254,14 +254,24 @@ async def v1_stats_doc(message: Message, app: AppState) -> None:
 
 @router.message(Command("perf"))
 async def perf_cmd(message: Message, app: AppState, command: CommandObject) -> None:
-    """The boss: how each site has been doing (default last 7 days, '/perf 30' for 30)."""
+    """The boss: how each site has been doing (7 days; '/perf 30' for 30; '/perf reddit' for one site up close)."""
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
-    arg = (command.args or "").strip()
-    days = min(int(arg), RETENTION_DAYS) if arg.isdigit() and int(arg) > 0 else 7
+    days, site = 7, None
+    for word in (command.args or "").split():
+        if word.isdigit() and int(word) > 0:
+            days = min(int(word), RETENTION_DAYS)
+        elif (key := site_key(word)) is not None:
+            site = key
+        else:
+            await message.answer(f"📈 I don't know \"{word[:30]}\". Try /perf reddit, /perf insta, /perf edits or /perf 30.")
+            return
     rows = await app.db.metrics_since(time.time() - days * 86400)
-    await message.answer(format_perf(summarize(rows), days, new_sites(rows)))
+    if site:
+        await message.answer(format_site_perf(site, rows, days))
+    else:
+        await message.answer(format_perf(summarize(rows), days, new_sites(rows), rows=rows))
 
 
 @router.message(Command("backup"))

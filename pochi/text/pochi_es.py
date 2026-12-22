@@ -581,7 +581,7 @@ HELP_PAGES = {
               "/cookies — las sesiones de las páginas\n"
               "/seedr · /opensubs · /discord — conectar torrents 🏴‍☠️, subtítulos 💬, Discord 🎮\n"
               "/backup — una copia de mis datos (mándamela de vuelta para restaurar)\n"
-              "/perf — cómo va cada página · /report — mi semana\n"
+              "/perf — cómo va cada página (/perf reddit: una de cerca) · /report — mi semana\n"
               "/phrases · /aimodel — mi 🧠 IA: mis frases y qué modelo las escribe",
     "looks": "🎨 apariencia\n"
              "/label — dale a una página su propio texto\n"
