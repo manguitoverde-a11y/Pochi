@@ -7,11 +7,17 @@ from pochi.text import messages as M, normal, pochi
 ROOT = Path(__file__).resolve().parents[2] / "pochi"
 LOOSE = {   # friend-facing words that used to be written right in the code
     "bot/blur.py": ["🕵️‍♀️ Blur"],
-    "bot/audio_button.py": ["🎧 Just the audio", "🎧 Already on it.", "🎧 Getting the audio"],
     "findsubs.py": ["💬 Find subtitles", "That button is too old", "That video is not yours", "💬 Already on it",
                     "OpenSubtitles isn't connected", "💬 Looking for", "💬 No ", "💬 Found", "Found ", "Couldn't get"],
     "bot/status.py": ["⏹ Stop and send"],
     "text/messages.py": ["🔗 Links", "✂️ Edit videos", "‹ Back"],
+    "bot/audio_button.py": ["🎧 Just the audio", "🎧 Already on it.", "🎧 Getting the audio", "That button is too old"],
+    "bot/routes_admin.py": ["🔎 Looking"],
+    "torrents.py": ["🏴‍☠️ Seedr isn't connected", "What should I get?", "Ready at Seedr", "📦 Zips", "🎬 Just the videos",
+                    "📥 Get selected", "📥 Send selected", "🗑 Cancel", "Sending ", "Everything in it is too big",
+                    "This torrent is ", "Got it!", "Cancelled", "🏴‍☠️ You already have", "Looking inside",
+                    "Sending it to Seedr", "Waiting for space", "At Seedr", "Nothing was ticked",
+                    "Seedr couldn't", "Stuck at", "Seedr dropped", "I already have"],
 }
 NAMES = ["BLUR_BUTTON", "AUDIO_BUTTON", "AUDIO_ALREADY", "AUDIO_GETTING", "NOT_YOURS", "SUBS_BUTTON", "SUBS_PICK",
          "SUBS_OLD_BUTTON", "SUBS_ALREADY", "SUBS_NOT_CONNECTED", "SUBS_LOOKING", "SUBS_NONE", "SUBS_NONE_SHORT",
@@ -48,3 +54,11 @@ def test_her_profile_and_menu_words_live_in_her_voice_file():
     assert identity.DESCRIPTION == pochi.BOT_DESCRIPTION and identity.SHORT_DESCRIPTION == pochi.BOT_SHORT_DESCRIPTION
     assert identity.USER_COMMANDS == list(pochi.MENU_COMMANDS)
     assert identity.ADMIN_COMMANDS[:len(pochi.MENU_COMMANDS)] == list(pochi.MENU_COMMANDS)
+
+
+def test_time_left_follows_the_language(monkeypatch):
+    from pochi.bot.status import time_left
+    from pochi.text import messages as M
+    assert time_left(90) == "about 2 min" and time_left(4800) == "about 1 h 20 min"
+    monkeypatch.setattr(M, "language", "es")
+    assert time_left(90) == "unos 2 min" and time_left(4800) == "como 1 h 20 min"

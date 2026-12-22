@@ -302,3 +302,49 @@ SUBS_LANGS = {"en": "English", "es": "Spanish", "pt": "Portuguese"}
 HELP_TOPICS = [[("🔗 Links", "links"), ("✂️ Edit videos", "edit")], [("💬 Subtitles", "subs"), ("🏴‍☠️ Torrents", "torrents")],
                [("🎀 Your stuff", "you")]]
 BACK = "‹ Back"
+
+# --- 🏴‍☠️ torrents (the picker and its updates; plain words) ------------------------------------
+TORRENT = {
+    'not_connected': "🏴\u200d☠️ Seedr isn't connected yet. Send /seedr to see how (once, with a token from Seedr's site).",
+    'picker_pre': "What should I get? You're choosing before downloading, so only the ticked files use Seedr space.\nTap files to tick them.",
+    'picker_ready': 'Ready at Seedr ✅ What should I send?\nTap files to tick them.',
+    'picker_zips': '📦 Zips (and rar/7z) get unpacked: I send the videos inside.',
+    'picker_auto_subs': '💬 I ticked {lang} subtitles for {n} video(s).',
+    'picker_subs': '💬 Ticked subtitles go with their video: burned in, or as a file (/settings → 💬 Style).',
+    'picker_showing': '(showing {shown} of {total} files)',
+    'just_videos': '🎬 Just the videos',
+    'get_selected': '📥 Get selected ({n} · {size})',
+    'send_selected': '📥 Send selected ({n})',
+    'cancel': '🗑 Cancel',
+    'sending_files': 'Sending {n} file(s)… ⏳',
+    'too_big_all': 'Everything in it is too big to send on Telegram, so I deleted it from Seedr.',
+    'too_big_whole': "This torrent is {whole} in total, and your Seedr has {free} free.\nSeedr always takes the whole torrent, even if you pick fewer files, so it won't fit.\n💡 Look for a smaller one (a single episode instead of the season), or more Seedr space.",
+    'got_it_seedr': 'Got it! Sending it to Seedr…',
+    'got_it_cached': 'Got it! I already have these, sending them now…',
+    'have_it': 'I already have this one, sending it now…',
+    'cancelled': 'Cancelled.',
+    'cancelled_deleted': 'Cancelled, and deleted from Seedr.',
+    'too_many': '🏴\u200d☠️ You already have {n} torrents in line. Send this one when one of them is done.',
+    'looking_inside': 'Looking inside the torrent…',
+    'to_seedr': 'Sending it to Seedr…',
+    'line_pos': "#{pos} in the torrent line (I'll update this)",
+    'waiting_space': "Waiting for space on Seedr (another torrent is still there). I'll send it as soon as there's room.",
+    'at_seedr_start': "At Seedr: starting… (I'll update this)",
+    'at_seedr_pct': 'At Seedr: {pct}%',
+    'nothing_ticked': 'Nothing was ticked, so I let it go.',
+    'nothing_ticked_deleted': 'Nothing was ticked, so I deleted it from Seedr.',
+    'seedr_failed': "Seedr couldn't download it ({why}).",
+    'stuck': 'Stuck at {pct}% for 3 hours (not enough people sharing it), so I removed it from Seedr.',
+    'dropped': 'Seedr dropped it (removed there, or the link was bad).',
+    'tick_first': 'Tick at least one file first.',
+    'getting_them': 'Getting them!',
+    'sending_videos': 'Sending the videos',
+    'sending_short': 'Sending!',
+    'cancelled_short': 'Cancelled',
+    'old_button': 'That button is old.',
+}
+TIME_ABOUT_MIN = "about {m} min"
+TIME_ABOUT_H = "about {h} h"
+TIME_ABOUT_HM = "about {h} h {m} min"
+LOOKING = "🔎 Looking…"
+OLD_BUTTON = "That button is too old, sorry."

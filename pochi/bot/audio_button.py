@@ -47,7 +47,7 @@ class AudioButton:
         entries = await self._all()
         entry = entries.get(tok)
         if entry is None:
-            return "That button is too old, sorry."
+            return M.OLD_BUTTON
         if entry["user"] != user_id:
             return M.NOT_YOURS
         if entry.get("used") or tok in self.claimed:

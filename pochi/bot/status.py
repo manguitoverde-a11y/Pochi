@@ -66,12 +66,12 @@ def progress_bar(pct: float, cells: int = 10) -> str:
 
 
 def time_left(seconds: float) -> str:
-    """90 -> 'about 2 min', 4800 -> 'about 1 h 20 min'."""
+    """90 -> 'about 2 min', 4800 -> 'about 1 h 20 min' (in the boss's language)."""
     mins = max(1, round(seconds / 60))
     if mins < 60:
-        return f"about {mins} min"
+        return M.TIME_ABOUT_MIN.format(m=mins)
     h, m = divmod(mins, 60)
-    return f"about {h} h" + (f" {m} min" if m else "")
+    return M.TIME_ABOUT_HM.format(h=h, m=m) if m else M.TIME_ABOUT_H.format(h=h)
 
 
 def stage_text(stage: str, seed: str | None = None) -> str:

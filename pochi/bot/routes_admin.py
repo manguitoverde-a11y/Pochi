@@ -666,7 +666,7 @@ async def find_subtitles(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer(problem, show_alert=True)
         return
     lang = await app.prefs.sub_lang(cb.from_user.id) if app.prefs is not None else "es"
-    await cb.answer("🔎 Looking…")   # right away: Telegram gives up on slow answers to a tap
+    await cb.answer(M.LOOKING)   # right away: Telegram gives up on slow answers to a tap
     if app.buttons is not None:      # used once: the button goes
         await app.buttons.tapped(cb.message, cb.data)
     await app.findsubs.tap(cb.data, cb.from_user.id, lang)
