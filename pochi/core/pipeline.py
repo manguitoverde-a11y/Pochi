@@ -97,6 +97,7 @@ class Deps:
     cleaner: Any = None   # bot.autodelete.Cleaner (saved to-do list: survives a restart)
     buttons: Any = None   # bot.buttons.Buttons (🔘 every button under a download: stays or brief)
     audio: Any = None     # bot.audio_button.AudioButton (🎧 Just the audio under YouTube videos); None = off
+    reddit_line: Any = None   # guards.reddit.RedditLine (🟧 Reddit links wait out a pause, spaced); None = off
 
 
 IG_MAX_TRIES = 6   # Instagram jobs put back in line at most this many times
@@ -171,7 +172,9 @@ class Pipeline:
                     await self._safe(self.d.notifier.admin(
                         f"⚠️ {display(e.site)} session expired. Send a new cookies.txt with /cookies "
                         f"(as a document)."))
-                await self._safe(self.d.status.failed(job, e.user_message))
+                if isinstance(e, SiteCoolingDown) and job.site == "reddit":   # 🟧 friends never see the pause
+                    err_text = M.DOWNLOAD_FAILED
+                await self._safe(self.d.status.failed(job, err_text))
         except asyncio.CancelledError:
             cancelled = True  # shutdown: leave the job "running" so recover() requeues it once
             log.info("job interrupted by shutdown")
@@ -198,18 +201,40 @@ class Pipeline:
             job_id_var.reset(token)
 
     def _can_wait(self, job: Job) -> bool:
-        return job.site == "instagram" and job.kind == "link" and job.attempts < IG_MAX_TRIES
+        if job.kind != "link":
+            return False
+        if job.site == "reddit" and self.d.reddit_line is not None:   # 🟧 waits out Reddit's pause
+            from ..guards.reddit import MAX_TRIES
+            return job.attempts < MAX_TRIES
+        return job.site == "instagram" and job.attempts < IG_MAX_TRIES
+
+    async def _tell_boss_reddit_paused(self) -> None:
+        """⚠️ One note to the boss per Reddit pause (friends only ever see 'arriving around …')."""
+        until = await self.d.sessions.resting("reddit")
+        if not until or await self.d.db.kv_get("reddit_pause_told") == f"{until:.0f}":
+            return
+        await self.d.db.kv_set("reddit_pause_told", f"{until:.0f}")
+        waiting = await self.d.queue.waiting_for_site("reddit")
+        await self.d.notifier.admin(f"⚠️ Reddit asked for a pause until {time.strftime('%H:%M', time.localtime(until))}. "
+                                    f"{waiting} Reddit link(s) wait in line; they go out one at a time after.")
+
+    async def _wait_for(self, job: Job, ahead: int) -> float | None:
+        if job.site == "reddit" and self.d.reddit_line is not None:
+            return await self.d.reddit_line.wait_s(ahead=ahead)
+        return await self.d.ig_guard.estimated_wait(ahead=ahead)
 
     async def _back_in_line(self, job: Job, started: float) -> None:
         await self.d.queue.requeue(job.id)
         pos = await self.d.queue.position(job.id) or 1
-        ahead = max(0, await self.d.queue.waiting_for_site("instagram") - 1)
-        wait = await self.d.ig_guard.estimated_wait(ahead=ahead)
-        log.info("<== Instagram needs a rest: back in line after %.0f s (try %d of %d)",
-                 time.monotonic() - started, job.attempts, IG_MAX_TRIES)
+        ahead = max(0, await self.d.queue.waiting_for_site(job.site) - 1)
+        wait = await self._wait_for(job, ahead)
+        if job.site == "reddit":
+            await self._safe(self._tell_boss_reddit_paused())
+        log.info("<== %s needs a rest: back in line after %.0f s (try %d)", display(job.site),
+                 time.monotonic() - started, job.attempts)
         waiting = getattr(self.d.status, "waiting", None)
         if waiting is not None:
-            await self._safe(waiting(job, M.queue_message(pos, wait, self.d.clock())))
+            await self._safe(waiting(job, M.queue_message(pos, wait, self.d.clock(), site=job.site)))
 
     async def _who(self, job: Job) -> str:
         try:
@@ -352,6 +377,8 @@ class Pipeline:
 
     async def _link(self, job: Job, ctx: JobContext, report) -> None:
         url = job.payload["url"]
+        if job.site == "reddit" and self.d.reddit_line is not None:   # 🟧 the next Reddit link waits its turn
+            await self._safe(self.d.reddit_line.started())
         await report("checking")
         await ensure_public(url, self.d.resolve or system_resolve)
         if is_live_channel(url) or is_cam_site(url):
@@ -617,29 +644,36 @@ class Pipeline:
     async def _is_ready(self, job: Job) -> bool:
         if job.site == "instagram":
             return await self.d.ig_guard.is_ready()
+        if job.site == "reddit" and self.d.reddit_line is not None:   # 🟧 not during a pause, and spaced
+            return await self.d.reddit_line.is_ready()
         return True
 
     async def refresh_ig_waits(self) -> int:
-        """Keep every waiting Instagram link's 'should arrive around …' message current. Returns edits made."""
+        """Keep every waiting Instagram (and 🟧 Reddit) link's 'should arrive around …' current. Returns edits."""
         edits = 0
-        jobs = await self.d.queue.queued_for_site("instagram")
-        running = await self.d.queue.waiting_for_site("instagram") - len(jobs)
-        alive = {j.id for j in jobs}
+        sites = ["instagram"] + (["reddit"] if self.d.reddit_line is not None else [])
+        alive = set()
+        for site in sites:
+            jobs = await self.d.queue.queued_for_site(site)
+            running = await self.d.queue.waiting_for_site(site) - len(jobs)
+            alive |= {j.id for j in jobs}
+            for i, job in enumerate(jobs):
+                if not job.status_message_id:
+                    continue
+                wait = await self._wait_for(job, i + running)
+                if site == "reddit" and not wait:
+                    continue   # it goes now: its own status takes over
+                pos = await self.d.queue.position(job.id) or 1
+                with M.speaking(await self._persona(job)):
+                    text = M.queue_message(pos, wait, self.d.clock(), site=site)
+                if (job.payload or {}).get("moment"):   # 💕 Pochi's moment line stays on top
+                    text = f"{job.payload['moment']}\n{text}"
+                if self._eta_shown.get(job.id) == text or not await self.d.queue.is_queued(job.id):
+                    continue
+                self._eta_shown[job.id] = text
+                await self._safe(self.d.api.edit_text(job.chat_id, job.status_message_id, text))
+                edits += 1
         self._eta_shown = {k: v for k, v in self._eta_shown.items() if k in alive}
-        for i, job in enumerate(jobs):
-            if not job.status_message_id:
-                continue
-            wait = await self.d.ig_guard.estimated_wait(ahead=i + running)
-            pos = await self.d.queue.position(job.id) or 1
-            with M.speaking(await self._persona(job)):
-                text = M.queue_message(pos, wait, self.d.clock())
-            if (job.payload or {}).get("moment"):   # 💕 Pochi's moment line stays on top
-                text = f"{job.payload['moment']}\n{text}"
-            if self._eta_shown.get(job.id) == text or not await self.d.queue.is_queued(job.id):
-                continue
-            self._eta_shown[job.id] = text
-            await self._safe(self.d.api.edit_text(job.chat_id, job.status_message_id, text))
-            edits += 1
         return edits
 
     async def eta_loop(self, stop: asyncio.Event, every_s: float = 120) -> None:

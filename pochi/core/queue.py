@@ -124,6 +124,12 @@ class JobQueue:
         row = await self.db.fetchone("SELECT status FROM jobs WHERE id=?", (job_id,))
         return bool(row) and row["status"] == "queued"
 
+    async def waiting_jobs_for(self, user_id: int, site: str) -> list[Job]:
+        """This person's jobs for a site that haven't finished (waiting or running)."""
+        rows = await self.db.fetchall("SELECT * FROM jobs WHERE user_id=? AND site=? AND status IN ('queued','running') "
+                                      "ORDER BY seq", (user_id, site))
+        return [_row_to_job(r) for r in rows]
+
     async def waiting_for_site(self, site: str) -> int:
         row = await self.db.fetchone("SELECT COUNT(*) n FROM jobs WHERE site=? AND status IN ('queued','running')",
                                      (site,))

@@ -203,6 +203,8 @@ async def amain() -> None:
     api = AiogramApi(bot, local=start.local)
     sessions = SessionState(db)
     ig_guard = InstagramGuard(db, sessions, settings)
+    from .guards.reddit import RedditLine
+    reddit_line = RedditLine(sessions, db)   # 🟧 Reddit links wait out a pause instead of failing
     queue = JobQueue(db)
     seedr = Seedr(settings.secrets_dir / "seedr.json")   # 🏴‍☠️ torrents run on Seedr, never from the home IP
     opensubs = OpenSubs(settings.secrets_dir / "opensubtitles.json")   # 💬 Find subtitles
@@ -227,7 +229,7 @@ async def amain() -> None:
     big = BF.BigFiles(db, server, config_path(), log_out=bot.log_out, restart=lambda: app.request_restart(),
                       notify=tell_boss, local=start.local)
     deps = Deps(db=db, queue=queue, router=source_router, runner=SubprocessRunner(), http=HttpClient(),
-                ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
+                ig_guard=ig_guard, reddit_line=reddit_line, sessions=sessions, api=api, status=status, notifier=notifier,
                 scratch=scratch, settings=settings)
     deps.prefs = Prefs(db)
     status.link_mode = deps.prefs.link_mode   # 🧱 a failed link: tucked in the note, gone from the chat
@@ -274,7 +276,7 @@ async def amain() -> None:
     dp.callback_query.middleware(PersonaMiddleware(deps.prefs))
     dp.include_routers(routes_basic.router, routes_admin.router, routes_users.router, routes_settings.router,
                        routes_big.router, routes_inline.router, routes_media.router, routes_links.router)
-    app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard,
+    app = AppState(settings=settings, db=db, queue=queue, source_router=source_router, ig_guard=ig_guard, reddit_line=reddit_line,
                    sessions=sessions, api=api, versions=versions(), redactor=redactor,
                    access=access, prefs=deps.prefs, sharing=deps.sharing, runner=deps.runner,
                    pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,

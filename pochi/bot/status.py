@@ -52,8 +52,8 @@ STAGES = {"downloading": "DOWNLOADING", "processing": "PROCESSING", "sending": "
           "sending_document": "SENDING", "checking": "WORKING"}   # message names, looked up in the person's personality
 
 
-def queued_text(position: int, ig_wait_s: float | None) -> str:
-    return M.queue_message(position, ig_wait_s, time.time())
+def queued_text(position: int, ig_wait_s: float | None, site: str = "instagram") -> str:
+    return M.queue_message(position, ig_wait_s, time.time(), site=site)
 
 
 

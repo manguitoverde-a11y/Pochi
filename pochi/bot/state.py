@@ -38,5 +38,6 @@ class AppState:
     findsubs: Any = None     # findsubs.FindSubs (the 💬 Find subtitles button)
     buttons: Any = None      # bot.buttons.Buttons (🔘 the one rule for buttons under downloads)
     audio: Any = None        # bot.audio_button.AudioButton (🎧 Just the audio under YouTube videos)
+    reddit_line: Any = None  # guards.reddit.RedditLine (🟧 Reddit links wait out a pause, spaced)
     request_restart: Any = None   # callable: stop polling and exit so systemd restarts the bot
     started_at: float = field(default_factory=time.time)

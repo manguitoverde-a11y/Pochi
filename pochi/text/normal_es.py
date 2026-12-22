@@ -349,3 +349,17 @@ TIME_ABOUT_H = "como {h} h"
 TIME_ABOUT_HM = "como {h} h {m} min"
 LOOKING = "🔎 Buscando…"
 OLD_BUTTON = "Ese botón ya es muy antiguo, disculpe."
+
+# 🟧 la fila de Reddit (nunca mencionar una pausa ni un bloqueo)
+QUEUED_LATER = (
+    "🕒 #{pos} en la fila. Su link de Reddit está a salvo conmigo y debería llegar alrededor de las {time}.",
+    "🕒 Su link de Reddit va #{pos} en la fila. Llegará alrededor de las {time}.",
+)
+ALREADY_IN_LINE = (
+    "Ese link ya está en la fila. Va en camino.",
+    "Ese ya lo tengo. No hace falta enviarlo otra vez.",
+)
+REDDIT_LINE_FULL = (
+    "Ya tiene 3 links de Reddit esperando. Por favor envíe este cuando lleguen.",
+    "Tres de sus links de Reddit ya están en la fila. Le ruego esperar esos primero.",
+)

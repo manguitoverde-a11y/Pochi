@@ -878,3 +878,41 @@ TIME_ABOUT_H = "como {h} h"
 TIME_ABOUT_HM = "como {h} h {m} min"
 LOOKING = "🔎 Buscando…"
 OLD_BUTTON = "Ese botón ya es muy viejito, perdón."
+
+# 🟧 la fila de Reddit (nunca mencionar una pausa ni un bloqueo)
+QUEUED_LATER = (
+    "guardé tu link de Reddit, te lo mando como a las {time} ✨ (#{pos})",
+    "#{pos} en la fila, tu link de Reddit llega como a las {time} 💕",
+    "listo 🫶 tu link de Reddit está en el #{pos}, te lo mando ~{time}",
+    "tu link de Reddit está a salvo conmigo (#{pos}) ⋆˙⟡ llega ~{time}",
+    "anotado, lindura 📝 #{pos} en la fila, llega como a las {time}",
+    "link de Reddit asegurado en el #{pos} 🔒 nos vemos ~{time} (˶ᵔ ᵕ ᵔ˶)",
+    "va en el #{pos} y es tuyo como a las {time} 💅",
+    "te guardo tu link de Reddit en el #{pos}, sale como a las {time} 🎀",
+    "modo paciencia 🧘‍♀️ #{pos} en la fila, lo tengo ~{time}",
+    "tu link de Reddit está en mi filita, #{pos}, llega ~{time} ε(´｡•᎑•`)っ 💕",
+)
+ALREADY_IN_LINE = (
+    "ese ya está en la fila 💕 no hace falta mandarlo otra vez",
+    "ese ya lo tengo guardado ✨ ya viene, te lo prometo",
+    "ya lo tengo, corazón 🫶 mandarlo dos veces no lo hace más rápido",
+    "ese link ya está en mi fila (˶ᵔ ᵕ ᵔ˶) tranqui",
+    "ese ya lo guardé 📝 va en camino",
+    "sí, ese ya está en la fila 💅 no se me olvidó",
+    "mismo link, mismo lugar 🫶 todavía viene",
+    "te entendí a la primera, lindura 💕 ya está en la fila",
+    "ese ya está guardadito conmigo ⋆˙⟡ espera un poquito",
+    "ya estoy en eso 🔒 reenviarlo no salta la fila",
+)
+REDDIT_LINE_FULL = (
+    "ya tienes 3 links de Reddit esperando 😭 deja que lleguen primero",
+    "tu fila de Reddit está llena (3) 🫠 manda más cuando lleguen esos",
+    "ya hay 3 links de Reddit esperando por ti 💕 uno a la vez",
+    "espera, lindura, tienes 3 de Reddit en la fila 🧘‍♀️ primero esos",
+    "fila de Reddit llena para ti (3 esperando) 😭 intenta cuando lleguen",
+    "ya son 3 links de Reddit esperando 💅 déjame ponerme al día",
+    "no hay más espacio en tu fila de Reddit (3) 🎀 pronto sí",
+    "ya guardé 3 links de Reddit 🫶 manda este cuando lleguen",
+    "tus lugares de Reddit están llenos (3) (╥﹏╥) después de esos, soy toda tuya",
+    "máximo 3 links de Reddit esperando, corazón 💕 los otros ya vienen",
+)

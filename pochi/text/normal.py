@@ -349,3 +349,17 @@ TIME_ABOUT_H = "about {h} h"
 TIME_ABOUT_HM = "about {h} h {m} min"
 LOOKING = "🔎 Looking…"
 OLD_BUTTON = "That button is too old, sorry."
+
+# 🟧 the Reddit line (never mention a pause or a block)
+QUEUED_LATER = (
+    "🕒 #{pos} in line. Your Reddit link is safe with me and should arrive around {time}.",
+    "🕒 Your Reddit link is #{pos} in line. Expect it around {time}.",
+)
+ALREADY_IN_LINE = (
+    "That link is already in line. It's on its way.",
+    "I have that one already. No need to send it again.",
+)
+REDDIT_LINE_FULL = (
+    "You already have 3 Reddit links waiting. Please send this one once they arrive.",
+    "Three of your Reddit links are already in line. Kindly wait for those first.",
+)

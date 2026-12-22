@@ -1390,3 +1390,73 @@ async def test_an_album_gets_one_note_with_share_and_blur_side_by_side(env):
     (text, buttons), = deps.api.notes
     assert "Pochi Cloud" in text and len(buttons) == 1
     assert [b[0] for b in buttons[0]] == [M.SHARE_BUTTON, "🕵️‍♀️ Blur"]
+
+
+# --- 🟧 the Reddit line -----------------------------------------------------------------------------
+
+def reddit_link(n=1):
+    j = link(f"https://www.reddit.com/r/a/comments/{n}x/", site="reddit")
+    j.id = f"RED{n:03d}"
+    return j
+
+
+async def test_reddit_links_wait_while_reddit_is_paused(env):
+    """⏸️ During a Reddit pause the link isn't even tried: it waits in line (hours if need be)."""
+    from pochi.guards.reddit import RedditLine
+    deps, src, tmp = env
+    deps.reddit_line = RedditLine(deps.sessions, deps.db, deps.clock)
+    await deps.sessions.rest("reddit")
+    await deps.queue.enqueue(reddit_link())
+    p = Pipeline(deps)
+    assert await deps.queue.claim_next(p.ready_for("main")) is None
+    deps.clock.t += 31 * 60                                     # the pause is over
+    assert (await deps.queue.claim_next(p.ready_for("main"))).id == "RED001"
+
+
+async def test_a_reddit_block_mid_download_puts_the_link_back_in_line(env):
+    """🟧 Reddit says 'too many requests' while she's on it: back in line with an arrival time, not a failure.
+    After MAX_TRIES she gives up, with a plain message that never mentions the block."""
+    from pochi.core.errors import SiteCoolingDown
+    from pochi.guards.reddit import MAX_TRIES, RedditLine
+    deps, src, tmp = env
+    deps.reddit_line = RedditLine(deps.sessions, deps.db, deps.clock)
+    src.behaviour = [SiteCoolingDown("reddit", deps.clock() + 1800, deps.clock())] * MAX_TRIES
+    p = Pipeline(deps)
+    await deps.queue.enqueue(reddit_link())
+    for n in range(MAX_TRIES):
+        deps.clock.t += 3 * 3600
+        job = await deps.queue.claim_next(p.ready_for("main"))
+        assert job is not None, n
+        await p.run(job)
+    waits = [e for e in deps.status.events if e[0] == "waiting"]
+    failed = [e for e in deps.status.events if e[0] == "failed"]
+    assert len(waits) == MAX_TRIES - 1 and len(failed) == 1
+    assert "reddit" not in failed[0][1].lower() and "límite" not in failed[0][1].lower()
+    assert failed[0][1] in M.pool("DOWNLOAD_FAILED")
+
+
+async def test_each_reddit_download_starts_the_spacing(env):
+    from pochi.guards.reddit import SPACING_S, RedditLine
+    deps, src, tmp = env
+    deps.reddit_line = RedditLine(deps.sessions, deps.db, deps.clock)
+    await run(deps, reddit_link(1))
+    await deps.queue.enqueue(reddit_link(2))
+    p = Pipeline(deps)
+    assert await deps.queue.claim_next(p.ready_for("main")) is None   # too soon after the first
+    deps.clock.t += SPACING_S
+    assert (await deps.queue.claim_next(p.ready_for("main"))).id == "RED002"
+
+
+async def test_the_boss_hears_about_a_reddit_pause_once(env):
+    """⚠️ Friends never see it; the boss gets one note per pause (not one per waiting link)."""
+    from pochi.core.errors import SiteCoolingDown
+    from pochi.guards.reddit import RedditLine
+    deps, src, tmp = env
+    deps.reddit_line = RedditLine(deps.sessions, deps.db, deps.clock)
+    until = await deps.sessions.rest("reddit")
+    src.behaviour = [SiteCoolingDown("reddit", until, deps.clock())] * 2
+    p = Pipeline(deps)
+    for n in (1, 2):
+        await p.run(reddit_link(n))
+    notes = [m for m in deps.notifier.msgs if "Reddit" in m]
+    assert len(notes) == 1 and "⚠️" in notes[0]

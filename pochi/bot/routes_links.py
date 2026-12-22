@@ -137,8 +137,15 @@ async def enqueue_links(message: Message, app: AppState, urls: list[str], audio:
                   message_id=message.message_id, kind="link", payload=payload, site=source.name)
         queued, running = await app.queue.counts()
         wait = None
+        line = getattr(app, "reddit_line", None)
         if source.name == "instagram":   # Instagram's rest + a pacing gap per Instagram link ahead
             wait = await app.ig_guard.estimated_wait(ahead=await app.queue.waiting_for_site("instagram"))
+        elif source.name == "reddit" and line is not None:   # 🟧 the Reddit line: no repeats, no flooding
+            verdict = await line.admit(app.queue, message.from_user.id, url, is_admin(message.from_user.id, app.settings))
+            if verdict:
+                await message.reply(M.ALREADY_IN_LINE if verdict == "already" else M.REDDIT_LINE_FULL)
+                continue
+            wait = await line.wait_s(ahead=await app.queue.waiting_for_site("reddit"))
         moment = None
         if i == 0:   # one moment per message at most
             repeated = False
@@ -148,7 +155,7 @@ async def enqueue_links(message: Message, app: AppState, urls: list[str], audio:
             moment = await _moment(app, message, url, repeated)
             if moment:   # 💕 stays on top of every step, not just this first message
                 job.payload["moment"] = moment
-        status = await message.reply(_with(moment, queued_text(queued + running + 1, wait)))
+        status = await message.reply(_with(moment, queued_text(queued + running + 1, wait, source.name)))
         job.status_message_id = status.message_id
         await app.queue.enqueue(job)
         keep()

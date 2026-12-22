@@ -883,3 +883,41 @@ TIME_ABOUT_H = "about {h} h"
 TIME_ABOUT_HM = "about {h} h {m} min"
 LOOKING = "🔎 Looking…"
 OLD_BUTTON = "That button is too old, sorry."
+
+# 🟧 the Reddit line (never mention a pause or a block: friends just see when it arrives)
+QUEUED_LATER = (
+    "saved ur reddit link at #{pos}, it's coming ~{time} ✨",
+    "#{pos} in line bestie, ur reddit thing lands around {time} 💕",
+    "got it 🫶 reddit link parked at #{pos}, i'll send it ~{time}",
+    "ur reddit link is safe with me (#{pos}) ⋆˙⟡ expect it ~{time}",
+    "noted cutie 📝 #{pos} in line, arriving around {time}",
+    "reddit link secured at #{pos} 🔒 see u ~{time} (˶ᵔ ᵕ ᵔ˶)",
+    "ok so it's #{pos} in line and it'll be urs ~{time} 💅",
+    "holding ur reddit link at #{pos}, it drops around {time} 🎀",
+    "patience era 🧘‍♀️ #{pos} in line, i'll have it ~{time}",
+    "ur reddit link is in my lil line at #{pos}, coming ~{time} ε(´｡•᎑•`)っ 💕",
+)
+ALREADY_IN_LINE = (
+    "that one's already in line hun 💕 no need to resend",
+    "already got that one saved ✨ it's coming, promise",
+    "i have it already bestie 🫶 sending it twice won't make it faster",
+    "that link is already in my line (˶ᵔ ᵕ ᵔ˶) chill",
+    "already saved that one 📝 it's on its way",
+    "yep that one's in line already 💅 i didn't forget",
+    "same link, same spot 🫶 it's still coming",
+    "i got u the first time cutie 💕 it's in line",
+    "that one's already parked with me ⋆˙⟡ hang tight",
+    "already on it 🔒 resending won't skip the line",
+)
+REDDIT_LINE_FULL = (
+    "u already have 3 reddit links waiting 😭 let those land first",
+    "my reddit line for u is full rn (3) 🫠 send more once those arrive",
+    "3 reddit links already waiting for u bestie 💕 one at a time",
+    "hold up cutie, u have 3 reddit ones in line 🧘‍♀️ wait for those",
+    "reddit line full for u (3 waiting) 😭 try again after they arrive",
+    "that's 3 reddit links waiting already 💅 let me catch up",
+    "no more room in ur reddit line rn (3) 🎀 soon tho",
+    "3 reddit links saved already 🫶 send this one when they land",
+    "ur reddit spots are full (3) (╥﹏╥) after those, i'm all urs",
+    "max 3 reddit links waiting, hun 💕 the others are coming",
+)

@@ -123,14 +123,16 @@ def help_text(is_admin: bool) -> str:
     return "\n\n".join(pages[k] for k in keys)
 
 
-def queue_message(pos: int, ig_wait_s: float | None, now: float) -> str:
-    """'#2 in line', or for Instagram the clock time it should arrive ('around 19:42')."""
+def queue_message(pos: int, ig_wait_s: float | None, now: float, site: str = "instagram") -> str:
+    """'#2 in line', or the clock time it should arrive ('around 19:42'): Instagram's rest, or 🟧 Reddit's
+    line (QUEUED_LATER never names the pause)."""
     import math
     import time as _time
     if not ig_wait_s:
         return _line("QUEUED").format(pos=pos)
     eta = math.ceil((now + ig_wait_s) / 60) * 60   # round up to the next minute
-    return _line("QUEUED_IG_AT").format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(eta)))
+    key = "QUEUED_LATER" if site == "reddit" else "QUEUED_IG_AT"
+    return _line(key).format(pos=pos, time=_time.strftime("%H:%M", _time.localtime(eta)))
 
 
 
