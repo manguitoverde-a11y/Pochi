@@ -36,10 +36,14 @@ async def test_an_unknown_language_is_refused(db):
 
 
 def test_a_name_missing_in_spanish_falls_back_to_english(monkeypatch):
+    from pochi.text import normal_es, pochi_es
     monkeypatch.setattr(M, "language", "es")
-    assert M.FAILED_PREFIX == "❌ "
+    assert M.STATUS_TITLE == "📋 qué está pasando"                 # written in Spanish: Spanish
+    monkeypatch.delattr(pochi_es, "STATUS_TITLE")
+    monkeypatch.delattr(normal_es, "STATUS_TITLE")
+    assert M.STATUS_TITLE == "📋 what's going on rn"               # a line not written yet: never an error
     with M.speaking("normal"):
-        assert M.STATUS_TITLE == "📋 Status"                 # the Concierge's English, not Pochi's
+        assert M.STATUS_TITLE == "📋 Status"                       # the Concierge's English, not Pochi's
 
 
 def test_ai_lines_never_reach_a_spanish_chat(monkeypatch):

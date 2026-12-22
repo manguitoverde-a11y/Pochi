@@ -45,3 +45,18 @@ def test_every_menu_command_exists():
 
 def test_old_v1_command_names_still_work():
     assert re.search(r'Command\("info", "stats"\)', ROUTES) and re.search(r'Command\("help", "commands"\)', ROUTES)
+
+
+def test_her_profile_and_menu_follow_the_bosss_language(monkeypatch):
+    from pochi.bot import identity
+    from pochi.text import messages as M
+    monkeypatch.setattr(M, "language", "es")
+    assert identity.DESCRIPTION.startswith("holiii, soy pochi") and len(identity.SHORT_DESCRIPTION) <= 120
+    assert ("trim", "cortar un video ✂️") in identity.USER_COMMANDS
+    assert [c for c, _ in identity.USER_COMMANDS] == [c for c, _ in USER_COMMANDS]   # same commands, new words
+    assert ("update", "get the newest me 🔄") in identity.ADMIN_COMMANDS                  # boss tools stay English
+
+
+def test_switching_the_language_republishes_the_profile():
+    src = Path("pochi/app.py").read_text()
+    assert "app.on_language" in src and "apply_identity" in src.split("app.on_language", 1)[1][:200]

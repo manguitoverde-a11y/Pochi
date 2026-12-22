@@ -343,6 +343,7 @@ async def amain() -> None:
                                   channel[1] if channel else None):
             log.info("%s", line)
         await apply_identity(bot, settings.admin_id)
+        app.on_language = lambda lang: apply_identity(bot, settings.admin_id)   # 🌐 her profile follows
         for key, value in (await db.kv_prefix("label:")).items():   # the boss's /label captions
             emoji, _, name = value.partition("|")
             set_custom_label(key.removeprefix("label:"), emoji, name)
