@@ -179,6 +179,7 @@ async def amain() -> None:
     if restored:
         log.info("Backup restored; the replaced data is kept as %s", restored.name)
     db = await Database.open(settings.db_path)
+    await M.load_language(db)   # 🌐 the language the boss picked (English until switched), before anything is sent
     keys = BF.keys_from(config_path())
     if keys:
         redactor.add([keys[1]])
@@ -319,7 +320,6 @@ async def amain() -> None:
     app.findsubs = deps.findsubs = FindSubs(db, api, opensubs, burn_found, cleaner=cleaner,
                                                   boss_id=settings.admin_id)
     await app.torrents.load()
-    await M.load_language(db)   # 🌐 the language the boss picked (English until switched)
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True

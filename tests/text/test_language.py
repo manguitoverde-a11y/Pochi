@@ -76,3 +76,10 @@ def test_the_ai_doesnt_even_write_while_she_speaks_spanish(monkeypatch):
     assert lines.due() is True
     monkeypatch.setattr(M, "language", "es")
     assert lines.due() is False
+
+
+def test_the_language_is_loaded_before_anything_is_sent_after_a_restart():
+    """🔄 Restart notices (RESUMED, INTERRUPTED) go out right after the queue recovers: in the boss's language."""
+    from pathlib import Path
+    src = Path("pochi/app.py").read_text()
+    assert src.index("await M.load_language(db)") < src.index("await queue.recover()")
