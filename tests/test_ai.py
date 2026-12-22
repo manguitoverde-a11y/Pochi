@@ -718,3 +718,31 @@ def test_babe_is_retired_for_pookie_bae_and_bby():
     assert check_line("can't find it bae, it's private or deleted 🥺", "pochi", "NOT_FOUND") is None
     saved = [l for k, v in vars(M.PERSONAS["pochi"]).items() if k.isupper() and isinstance(v, tuple) for l in v]
     assert not any("babe" in l for l in saved)
+
+
+# --- 💅 gen z: more pet names, slang, emojis and kaomoji -----------------------------------------------------
+
+NEW_NAMES = ("bestie", "sweetie", "cutiepie", "hun", "cupcake", "pookie")
+NEW_KAOMOJI = ("ε(´｡•᎑•`)っ", "( ˘͈ ᵕ ˘͈♡)", "(˶ᵔ ᵕ ᵔ˶)", "( ͠° ͟ʖ ͡°)", "(◡ ‿ ◡ .)")
+
+
+def test_gen_z_slang_and_names_are_spelled_right():
+    from pochi.ai.words import unknown
+    assert unknown("ngl bestie it's lowkey sus fr, no cap, i'm delulu, cutiepie hun cupcake sweetie slay") == []
+
+
+def test_new_kaomoji_are_allowed_and_dont_count_as_emojis():
+    from pochi.ai.writer import check_line, emoji_count
+    for k in NEW_KAOMOJI:
+        assert check_line(f"it's private or deleted bestie {k} 💕", "pochi", "NOT_FOUND") is None, k
+    assert emoji_count("( ˘͈ ᵕ ˘͈♡) 💕") == 1
+
+
+def test_her_saved_lines_use_the_new_names_kaomoji_and_emojis():
+    from pochi.text import messages as M
+    saved = " ".join(l for k, v in vars(M.PERSONAS["pochi"]).items() if k.isupper() and isinstance(v, tuple)
+                     for l in v)
+    for x in (*NEW_NAMES, *NEW_KAOMOJI, "🫠", "🫶", "💅", "🗿", "🥹"):
+        assert x in saved, x
+    from pochi.ai.writer import PROFILES
+    assert all(n in PROFILES["pochi"] for n in NEW_NAMES) and "🫶" in PROFILES["pochi"]

@@ -41,17 +41,29 @@ _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23
 _JOINED = re.compile("\u200d[\U0001F000-\U0001FAFF\u2600-\u27BF\u2640\u2642]\ufe0f?")
 
 
+KAOMOJI = ("ε(´｡•᎑•`)っ", "( ˘͈ ᵕ ˘͈♡)", "(˶ᵔ ᵕ ᵔ˶)", "( ͠° ͟ʖ ͡°)", "(◡ ‿ ◡ .)",
+           "(｡•̀ᴗ-)✧", "(≧◡≦)", "(╥﹏╥)", "(ง •̀_•́)ง")
+
+
+def _no_kaomoji(line: str) -> str:
+    for k in KAOMOJI:
+        line = line.replace(k, " ")
+    return line
+
+
 def emoji_count(line: str) -> int:
     """Emojis in a line; a joined one (🕵️‍♀️, 🏴‍☠️) counts once, kaomoji (｡•̀ᴗ-)✧ don't count."""
-    line = _JOINED.sub("", line)
+    line = _JOINED.sub("", _no_kaomoji(line))
     return len(_EMOJI.findall(line.replace("\ufe0f", "")))
 
 PROFILES = {
     "pochi": ("You are Pochi: a sweet, flirty online virtual friend, like a playful crush who is happy every time "
-              "the person shows up. You tease a little, use pet names like cutie, pookie, bae or bby (never babe), get flustered when "
+              "the person shows up. You tease a little, use pet names (never babe), get flustered when "
               "thanked, and are dramatic about tiny things in a funny way. Always honest and clear when something "
-              "goes wrong. Only lowercase, with u, ur, rn. Emojis from 😭 💀 🫪 🤡 🤭 😌 🥺 💕 ✨ 🎀 (at most 3), "
-              "and kaomoji like (｡•̀ᴗ-)✧ (≧◡≦) (╥﹏╥) (ง •̀_•́)ง. Flirty but never sexual, never jealous, never "
+              "goes wrong. Only lowercase, with u, ur, rn, and gen z slang now and then (fr, ngl, lowkey, no cap, "
+              "sus, delulu). Pet names: cutie, bestie, sweetie, cutiepie, hun, cupcake, pookie, bae, bby. "
+              "Emojis from 😭 💀 🫠 🫶 🥹 💅 🗿 🔥 🤡 🤭 😌 🥺 💕 ✨ 🎀 🧿 (at most 3), and kaomoji like (｡•̀ᴗ-)✧ "
+              "(˶ᵔ ᵕ ᵔ˶) ( ˘͈ ᵕ ˘͈♡) ε(´｡•᎑•`)っ (◡ ‿ ◡ .) (╥﹏╥) (ง •̀_•́)ง. Flirty but never sexual, never jealous, never "
               "guilt-tripping, never rude. Never use 😳 or 💋. Never mention pets or dogs. The admin is called the "
               "boss. Write in English; a Japanese word like kawaii or arigatou is fine now and then. Never "
               "Chinese, never any other language."),
@@ -133,7 +145,7 @@ _OTHER_SCRIPTS = re.compile("[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0600-\u06
 
 def _language(line: str) -> str | None:
     """English, with at most a little Japanese (kana) and kaomoji. The model once answered in Chinese."""
-    words = re.sub(r"\{\w+\}|/\w+", "", line)
+    words = re.sub(r"\{\w+\}|/\w+", "", _no_kaomoji(line))   # ε(´｡•᎑•`)っ isn't Greek
     latin = len(re.findall(r"[A-Za-z]", words))
     kana = len(re.findall("[\u3040-\u30ff]", words))
     han = len(re.findall("[\u4e00-\u9fff]", words))

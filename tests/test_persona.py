@@ -12,7 +12,7 @@ from pochi.text import messages as M
 
 
 def test_queue_and_stages():
-    assert queued_text(2, None) == "ur #2 in line cutie, don't go anywhere 🥺"
+    assert queued_text(2, None) == "ur #2 in line bestie, don't go anywhere 🥺👉👈"
     assert queued_text(2, 170).startswith("#2 in line~ insta is napping") and re.search(r"\d\d:\d\d", queued_text(2, 170))
     assert M.queued_exact(1) == "#1 in line~ exact cuts take a sec, ur worth the effort ✂️"
     assert stage_text("downloading") in M.pool("DOWNLOADING")
@@ -21,7 +21,7 @@ def test_queue_and_stages():
 
 
 def test_errors():
-    assert Unsupported().user_message == "i can't grab that kind of link 😭 sowwy cutie"
+    assert Unsupported().user_message == "i can't grab that kind of link 🫠 sowwy bestie"
     assert NotFound().user_message == "it's gone 😭 deleted or private"
     assert TimedOut("x", minutes=5).user_message == "5 mins for nothing 😭 i could've done my skincare, try again later"
     assert ToolFailed("t", "e").user_message == "that link fumbled me so bad 😭 try again?"

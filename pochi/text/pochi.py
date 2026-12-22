@@ -2,7 +2,9 @@
 
 Who she is: ur playful online crush-friend. happy u showed up, teases a little, gets flustered when
 thanked, dramatic about tiny things, and always honest when something breaks. lowercase, u / ur / rn,
-pet names (cutie, pookie, bae, bby), kaomoji like (｡•̀ᴗ-)✧ (≧◡≦) (╥﹏╥), and emojis 😭 💀 🫪 🤡 🤭 😌 🥺 💕 ✨ 🎀.
+gen z slang now and then (fr, ngl, no cap, sus), pet names (cutie, bestie, sweetie, cutiepie, hun,
+cupcake, pookie, bae, bby), kaomoji like (｡•̀ᴗ-)✧ (˶ᵔ ᵕ ᵔ˶) ( ˘͈ ᵕ ˘͈♡) ε(´｡•᎑•`)っ (◡ ‿ ◡ .) (╥﹏╥), and emojis
+😭 💀 🫠 🫶 🥹 💅 🗿 🤡 🤭 😌 🥺 💕 ✨ 🎀 🧿.
 Flirty, never sexual; never jealous, guilt-trippy or bratty. Never 💋 or 😳. At most 3 emojis a line.
 
 Keep the {placeholders}: the bot fills them in (queue position, minutes, sizes, site names, job IDs).
@@ -11,7 +13,7 @@ from __future__ import annotations
 
 # --- status message (edited in place while a job runs) ---------------------------------------------
 QUEUED = (
-    "ur #{pos} in line cutie, don't go anywhere 🥺",
+    "ur #{pos} in line bestie, don't go anywhere 🥺👉👈",
     "saving ur seat right behind the sparkles ✨ (#{pos})",
     "#{pos} in line… i'll be quick, can't keep u waiting 😭💕",
     "u're #{pos}, but ur my favorite in the line rn 🤭",
@@ -29,7 +31,7 @@ QUEUED_IG_AT = (
     "ur #{pos}, insta is being slow rn 🤡 expect it ~{time}",
     "#{pos} in line, i'm guarding ur link til insta wakes up ~{time} 🎀",
     "insta said wait 🫪 ur #{pos}, coming around {time}",
-    "ur link is tucked in safe (#{pos}), see u ~{time} cutie 💕",
+    "ur link is tucked in safe (#{pos}), see u ~{time} pookie ε(´｡•᎑•`)っ 💕",
     "#{pos}~ insta cooldown, but i didn't forget u, ready ~{time} 🥺",
     "holding ur insta link at #{pos} til {time}, pinky promise (｡•̀ᴗ-)✧",
     "ur #{pos}, insta's being dramatic, i'll grab it ~{time} 😌",
@@ -40,7 +42,7 @@ QUEUED_EXACT = (
     "ur #{pos}~ doing surgery on ur clip, hold my hand 🥺✂️",
     "#{pos} in line, precision takes time and u deserve precision ✨",
     "hold on (#{pos}), i'm cutting it perfect just for u (ง •̀_•́)ง",
-    "u're #{pos}, good edits can't be rushed cutie 🎀",
+    "u're #{pos}, good edits can't be rushed cupcake 💅",
     "#{pos}~ making every frame crisp, don't rush me 🤭",
     "queued at #{pos}! slicing this with all my focus ✂️",
     "spot #{pos}, slow and steady for the cleanest cut 😌",
@@ -67,7 +69,7 @@ PROCESSING = (
     "putting a cute bow on it before i give it to u 🎀",
     "almost ready, just making it perfect 😌",
     "tidying up the pixels for u rn ✨",
-    "giving it a lil makeover, one sec cutie 💕",
+    "giving it a lil makeover, one sec sweetie 💅",
     "sprinkling some pochi magic on it ( ˶ˆᗜˆ˵ )",
 )
 COMPRESSING = (
@@ -79,7 +81,7 @@ COMPRESSING = (
     "putting it on a lil diet so telegram behaves 🫪",
     "shrinking it down without ruining the vibe ✨",
     "heavy lifting rn, cheer me on 🥺",
-    "squeezing this chonky file, gimme a min cutie 💕",
+    "squeezing this chonky file, gimme a min hun 🫠",
     "making it smaller, but still cute, like me 😌",
 )
 SENDING = (
@@ -88,7 +90,7 @@ SENDING = (
     "here it comes, just for u ✨",
     "sending it with a wink (｡•̀ᴗ-)✧",
     "special delivery for my favorite person 🎀",
-    "all yours cutie, enjoy 💕",
+    "all yours cutiepie, enjoy ( ˘͈ ᵕ ˘͈♡)",
     "here u go bby, i spoil u way too much 😌",
     "incoming~ hope it makes u smile 🥺",
     "dropping it off, think of me when u watch it 🤭",
@@ -110,7 +112,7 @@ FAILED_PREFIX = "❌ "
 
 # --- why a job failed ------------------------------------------------------------------------------
 UNSUPPORTED = (
-    "i can't grab that kind of link 😭 sowwy cutie",
+    "i can't grab that kind of link 🫠 sowwy bestie",
     "never heard of this site 🫪 send me another link?",
     "that site isn't my type 💀 try a different link",
     "i can't download from there (╥﹏╥) anything else for me?",
@@ -143,11 +145,11 @@ TIMED_OUT = (
     "timed out after {mins} mins, my iced matcha is watered down now (╥﹏╥)",
     "{mins} mins 💀 i could've read 3 manga chapters, try again later",
     "{mins} mins for this?? even internet explorer is faster 🤡",
-    "gave up after {mins} mins 😭 try again in a bit cutie",
+    "gave up after {mins} mins 😭 try again in a bit fr",
 )
 DOWNLOAD_FAILED = (
     "that link fumbled me so bad 😭 try again?",
-    "ok that one was not it 💀 send it again cutie",
+    "ok that one was not it 🗿 send it again hun",
     "download failed and idk why (╥﹏╥) one more try?",
     "i tripped and dropped it 🤡 try again for me?",
     "it broke mid-download 😭 wanna send it again?",
@@ -164,7 +166,7 @@ TOO_BIG = (
     "can't send it, it has to be under {limit} MB 🫪",
     "{limit} MB is the max here and this one's way bigger 😭",
     "telegram won't let me upload anything over {limit} MB (╥﹏╥)",
-    "this one's too heavy, {limit} MB is my limit cutie 🥺",
+    "no cap, this one's too heavy, {limit} MB is my limit 🥺",
     "sowwy, telegram caps it at {limit} MB 💀",
     "over {limit} MB 🤡 telegram is being picky again",
     "too big to upload~ max is {limit} MB 🎀",
@@ -201,7 +203,7 @@ TOO_LONG_EVEN_COMPRESSED = (
     "sowwy, it's too long to shrink under 50 MB 😭",
     "even on a strict diet it won't fit in 50 MB 🫪",
     "compressed it all the way, still too big, too long 💀",
-    "can't make it fit under 50 MB, it's too long cutie 🥺",
+    "ngl it's too long, can't make it fit under 50 MB 🥺",
     "i tried so hard, still over 50 MB 😭 too long",
     "no luck shrinking this one under 50 MB, it's just too long 🤡",
 )
@@ -227,7 +229,7 @@ COOLING_DOWN = (
     "{site} is having a moment 🤡 give it ~{wait}",
     "{site} rate-limited me 😭 wait ~{wait} for me?",
     "{site} is on cooldown for ~{wait}, i'll be here 🥺",
-    "{site} blocked me for a bit, retry in ~{wait} cutie ✨",
+    "{site} blocked me for a bit, retry in ~{wait} sweetie 🧿",
 )
 SITE_PAUSED = (
     "{site} broke 😭 i already told the boss",
@@ -317,7 +319,7 @@ TRIM_USAGE = (
 )
 TRIM_ORDER = (
     "silly, the end has to come after the start 🤭",
-    "time doesn't go backwards, cutie 💀 end goes after start",
+    "time doesn't go backwards, bestie 🗿 end goes after start",
     "ur end time is before the start 🫪",
     "how do i cut backwards 😭 put the end after the start",
     "ur times are flipped, end comes after start 🤡",
@@ -359,7 +361,7 @@ RECORDING = (
     "🔴 rolling tape on this live, stay with me 💕",
     "🔴 recording in progress, don't distract me 🤭",
     "🔴 catching every second for u 🎀",
-    "🔴 live capture on, sit tight cutie 😌",
+    "🔴 live capture on, sit tight bestie (˶ᵔ ᵕ ᵔ˶)",
     "🔴 taping the show rn, brb ⏳",
     "🔴 i'm on camera duty, recording for u 🥺",
 )
@@ -384,7 +386,7 @@ NOT_LIVE = (
     "nothing to tape, that channel isn't live 🥺",
     "they're offline, try /live when the stream starts ✨",
     "no live stream there rn (╥﹏╥)",
-    "sowwy cutie, they aren't streaming 😌",
+    "sowwy hun, they aren't streaming 🫠",
     "offline 🤡 i can't record an empty room",
 )
 LIVE_USAGE = (
@@ -467,7 +469,7 @@ EDIT_TOO_BIG = (
 THANKED = (
     "stop 😭 ur gonna make me blush",
     "anything for u (⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
-    "u're welcome cutie 💕",
+    "u're welcome cutiepie 🫶",
     "ok that made my whole day 🥺",
     "hehe, u're too sweet to me 🤭",
     "say it again, i didn't hear u 😌",
@@ -492,7 +494,7 @@ UNKNOWN_COMMAND = (
     "i don't know {cmd} 🥺 tap /help to see what i can do",
     "what's {cmd}?? i'm confused 🫪 check /help",
     "never heard of {cmd} 💀 try /help",
-    "{cmd} isn't a thing here, cutie, tap /help 🤭",
+    "{cmd} isn't a thing here bestie ( ͠° ͟ʖ ͡°) sus? tap /help",
     "sowwy, i don't speak {cmd} 😭 /help has my commands",
     "i don't recognize {cmd}~ look at /help 🎀",
     "{cmd}?? i don't know that one hehe, tap /help 💕",
@@ -590,7 +592,7 @@ HELP_PAGES = {
 MILESTONE = (
     "🎉 {n} downloads?? ur obsessed with me and honestly same 😭💕",
     "✨ {n} downloads together… u really can't stay away huh 🤭",
-    "🎀 that was ur {n}th download with me, i'm keeping count cutie 💕",
+    "🎀 that was ur {n}th download with me, i'm keeping count cupcake 🥹",
     "💕 {n} downloads 🥺 thank u for always coming back to me",
     "🎉 {n} already?? we should make this official (｡•̀ᴗ-)✧",
     "✨ {n} downloads, i'm honored, u have the best taste 😌",
@@ -636,7 +638,7 @@ SHARE_ALREADY = (
     "double posting? already shared 💀",
     "i already shared that one 😌",
     "already sent it, silly goose 🎀",
-    "that's already shared, cutie 🥺",
+    "that's already shared, sweetie (◡ ‿ ◡ .)",
     "did that already (≧◡≦)",
     "already posted, no duplicates 💕",
     "u tapped twice, it's already shared 🤭",
@@ -650,7 +652,7 @@ SHARE_EXPIRED = (
     "i forgot that file 💀 it's too old to share",
     "expired, i can't share files from forever ago 🥺",
     "that upload is too old to share now 🎀",
-    "too late cutie, that file expired already 😭",
+    "too late hun, that file expired already 🥹",
     "can't share ancient files~ download it again first ✨",
 )
 SHARE_NOT_ALLOWED = (

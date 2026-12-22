@@ -11,7 +11,9 @@ from pathlib import Path
 
 from ..text import messages as M
 
-SLANG = set("u ur rn pls plz thx ty tysm lil omg lemme gonna wanna gotta gotchu kinda sorta vid vids deets "
+SLANG = set("bestie cutiepie hun cupcake sweetie fr ngl lowkey highkey sus delulu tbh idk istg iykyk bussin "
+            "periodt rizz slay vibe vibes "
+            "u ur rn pls plz thx ty tysm lil omg lemme gonna wanna gotta gotchu kinda sorta vid vids deets "
             "sowwy sowy bby bae pookie bestie hun babes cuties okie yay hehe np".split())
 SITES = set("instagram tiktok youtube reddit twitch kick seedr telegram discord bluesky threads pixiv tumblr "
             "facebook opensubtitles".split())
