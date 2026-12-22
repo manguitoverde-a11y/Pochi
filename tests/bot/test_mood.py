@@ -80,3 +80,15 @@ class Named(Always):
     """Repeated-link lines don't use a name; make them name someone to be sure."""
     def choice(self, seq):
         return seq[0]
+
+
+async def test_her_english_moments_rest_while_she_speaks_spanish(db, monkeypatch):
+    """🌐 Holidays, streaks and welcome-backs are written in English only: Spanish chats don't get them yet."""
+    from pochi.text import messages as M
+    monkeypatch.setattr(M, "language", "es")
+    prefs = Prefs(db)
+    t = 1_800_000_000.0
+    await db.user_seen(5, t - 10 * DAY, request=True)
+    line = await moment_for(db, prefs, user_id=5, name="Saul", url="https://x.com/a/1", is_boss=False,
+                            persona="pochi", now=t, repeated=False, rng=Always())
+    assert line is None and await track_streak(db, 5, t + 60) == (1, False)   # the streak still counts

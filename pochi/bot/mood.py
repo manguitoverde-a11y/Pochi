@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import random
 
+from ..text import messages as M
 from ..text import moments as MO
 
 CR = dt.timezone(dt.timedelta(hours=-6))   # Costa Rica: no daylight saving
@@ -36,7 +37,7 @@ async def moment_for(db, prefs, *, user_id: int, name: str | None, url: str, is_
     profile = await db.user_profile(user_id)
     last_seen = (profile or {}).get("last_seen")
     streak, new = await track_streak(db, user_id, now)
-    if persona != "pochi":
+    if persona != "pochi" or M.language != "en":   # 🌐 her moments are written in English only (for now)
         return None
     use_name = await prefs.get(user_id, "use_name") if prefs is not None else True
     return MO.pick(MO.Moment(now=dt.datetime.fromtimestamp(now, CR), name=name, use_name=use_name,
