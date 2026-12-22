@@ -62,13 +62,15 @@ Each one works once: a second, impatient tap simply hears *"Already on it."*
 
 ### Your settings
 
-`/settings` opens a small menu by topic. Tap one, see only its switches, and `‹ Back` returns.
+`/settings` opens on three ready-made setups, so nobody has to understand a single switch:
 
-| Topic | What you choose |
+| Vibe | What it does |
 |---|---|
-| 📥 **Downloads** | The song on TikTok photo posts · deleting your link once the file arrives · spoiler blur (never, always, or a button per video) |
-| 💬 **Subtitles** | Your language (EN, ES or PT) · as a file (instant) or burned into the picture (slower, but plays everywhere) |
-| 🎀 **Pochi** | Her voice · whether she calls you by your name · a small celebration at your 10th, 50th, 100th download |
+| 🧼 **Clean** *(the default)* | Your link is deleted once the file arrives; videos arrive clear |
+| 🔗 **Collector** | Your link is deleted but kept in the caption; TikTok photo posts come with their song |
+| 🕵️ **Private** | Your link is deleted; everything arrives blurred until tapped |
+
+**🛠️ Choose things one by one** asks one plain question per screen: your link, blur (never, always, or a button per video), the TikTok song, subtitles (EN, ES or PT; a file or burned in), her voice, your name, and milestones. Settings that match no vibe show as 🛠️ Custom.
 
 ### Two voices
 
@@ -112,7 +114,7 @@ Albums arrive as albums. Each file carries a tidy caption, *who posted it, then 
 | `/trim` | Cuts a video you send or reply to | `/trim 0:10-0:45` · `/trim exact 0:10-0:45` |
 | `/convert` | Turns a video into an MP4 that plays everywhere | `/convert` |
 | `/subs` | Adds your own `.srt` file to a video | `/subs` · `/subs +2` · `/subs -1` |
-| `/settings` | Your options, by topic | |
+| `/settings` | Pick a vibe, or choose things one by one | |
 | `/info` · `/status` | Your statistics · the queue | |
 | `/help` | A short guide by topic | |
 
