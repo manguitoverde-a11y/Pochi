@@ -63,7 +63,7 @@ async def test_writes_lines_and_hands_them_out():
 
 
 async def test_bad_lines_are_thrown_away_and_counted():
-    ai = AiLines(Engine("ur next~", "I'M #{pos} OK"), personas=("pochi",), keys=("QUEUED",))
+    ai = AiLines(Engine("ur next~", "ur #{pos} in line 😳"), personas=("pochi",), keys=("QUEUED",))
     ai.enabled = True
     await ai.fill_once()
     await ai.fill_once()

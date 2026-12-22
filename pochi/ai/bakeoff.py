@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field
 
 from ..text import messages as M
 from .switch import short_model
-from .writer import build_prompt, check_line, clean
+from .writer import build_prompt, check_line, clean, lowercase
 
 log = logging.getLogger(__name__)
 KEYS = ("THANKED", "QUEUED", "WORKING", "DOWNLOAD_FAILED")   # a thank-you, a wait, a status and bad news
@@ -61,6 +61,8 @@ async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic,
                     system, prompt = build_prompt(PERSONA, key, lang, rng)
                     t0 = clock()
                     out = clean(await engine.generate(prompt, system=system, max_tokens=60, timeout=180))
+                    if PERSONA == "pochi":
+                        out = lowercase(out, lang)
                     total += clock() - t0
                     why = await asyncio.to_thread(check_line, out, PERSONA, key, lang) if out else "empty"
                     result.lines.append(Tried(lang, key, out, why))

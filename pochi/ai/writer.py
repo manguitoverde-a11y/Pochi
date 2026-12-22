@@ -226,6 +226,20 @@ def clean(text: str) -> str:
     return ""
 
 
+_KEEP_CASE = re.compile(r"\{\w+\}|/\w+|\b\d+\s?[KMG]B\b")
+_KEEP_CASE_ES = re.compile(_KEEP_CASE.pattern + r"|\b(?:" + BRANDS + r")")
+
+
+def lowercase(line: str, lang: str = "en") -> str:
+    """🔡 Pochi writes in lowercase: fix the model's capitals instead of throwing the line away. Placeholders,
+    commands and sizes (50 MB) stay exactly as written; in Spanish, site names (TikTok) too, as in her lines."""
+    out, last = [], 0
+    for m in (_KEEP_CASE_ES if lang == "es" else _KEEP_CASE).finditer(line):
+        out += [line[last:m.start()].lower(), m.group()]
+        last = m.end()
+    return "".join(out) + line[last:].lower()
+
+
 def build_prompt(persona: str, key: str, lang: str = "en", rng=random) -> tuple[str, str]:
     """(system, prompt) asking for one new line for a message, in a language, from her saved ones."""
     pool = _pool(persona, key, lang)
@@ -401,6 +415,8 @@ class AiLines:
         system, prompt = build_prompt(persona, key, lang)
         t0, c0 = self.clock(), self.cpu()
         out = clean(await self.engine.generate(prompt, system=system, max_tokens=60))
+        if persona == "pochi":
+            out = lowercase(out, lang)
         took, cpu = self.clock() - t0, cpu_percent(c0, self.cpu())
         self.stats.seconds += took
         self.perf.record("lines", took, cpu)

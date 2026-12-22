@@ -112,3 +112,37 @@ def test_no_hunspell_or_no_spanish_dictionary_means_no_speller(tmp_path):
     (tmp_path / "es_CR.dic").write_text("1\nhola\n")
     assert find_spanish(tmp_path, which=lambda name: None) is None
     assert find_spanish(tmp_path, which=lambda name: "/usr/bin/hunspell") == "es_CR"
+
+
+def test_her_lines_are_made_lowercase_instead_of_thrown_away():
+    """🔡 The model forgets she writes in lowercase: fixed, not thrown away. Placeholders, commands, sizes and
+    site names stay exactly as written."""
+    from pochi.ai.writer import lowercase
+    assert lowercase("🤗 Cualquier cosa por ti, Corazón! 🔥") == "🤗 cualquier cosa por ti, corazón! 🔥"
+    assert lowercase("Vas #{pos} En La Fila, Mira /Live") == "vas #{pos} en la fila, mira /Live"
+    assert lowercase("Your TikTok is 50 MB, {Name}") == "your tiktok is 50 MB, {Name}"     # her english style
+    assert lowercase("Tu TikTok Pesa 50 MB", "es") == "tu TikTok pesa 50 MB"               # her spanish style
+    assert lowercase("ÁNIMO, YA CASI") == "ánimo, ya casi"
+
+
+async def test_the_writer_lowercases_before_checking(spanish):
+    eng = Engine("Vas #{pos} En La Fila, Ya Casi Te Toca 💕")
+    ai = AiLines(eng, keys=("QUEUED",), rng=lambda: 0.0)
+    ai.enabled = True
+    await ai.fill_once()
+    assert ai.take("pochi", "QUEUED") == "vas #{pos} en la fila, ya casi te toca 💕"
+
+
+async def test_the_bakeoff_lowercases_too(spanish):
+    from pochi.ai import bakeoff
+
+    class E(Engine):
+        async def has_model(self):
+            return True
+
+        async def unload(self):
+            pass
+
+    [r] = await bakeoff.run(["m"], lambda m: E("Vas #{pos} En La Fila, Ya Casi Te Toca 💕"),
+                            keys=("QUEUED",), langs=("es",))
+    assert r.lines[0].text == "vas #{pos} en la fila, ya casi te toca 💕" and r.lines[0].why is None
