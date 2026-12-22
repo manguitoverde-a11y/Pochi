@@ -746,3 +746,9 @@ def test_her_saved_lines_use_the_new_names_kaomoji_and_emojis():
         assert x in saved, x
     from pochi.ai.writer import PROFILES
     assert all(n in PROFILES["pochi"] for n in NEW_NAMES) and "🫶" in PROFILES["pochi"]
+
+
+def test_one_slang_word_per_line_so_she_never_sounds_like_a_parody():
+    from pochi.ai.writer import check_line
+    assert check_line("ngl it's private or deleted fr, no cap 🥺", "pochi", "NOT_FOUND") == "too much slang"
+    assert check_line("ngl it's private or deleted 🥺", "pochi", "NOT_FOUND") is None

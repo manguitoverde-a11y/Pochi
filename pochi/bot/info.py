@@ -6,6 +6,7 @@ import time
 import unicodedata
 
 from ..core.errors import SITE_DISPLAY
+from ..text import messages as M
 
 # v1 grouped "universal" and the NSFW sites as "Other"; edits (/trim, /convert) aren't a service.
 SKIP = {"local"}
@@ -22,7 +23,7 @@ def format_storage(nbytes: float) -> str:
 
 
 def _when(ts: float | None) -> str:
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "N/A"
+    return time.strftime("%b %d, %Y · %H:%M", time.localtime(ts)) if ts else M.INFO_NEVER
 
 
 def format_info(profile: dict | None, services: dict[str, tuple[int, int]], is_admin: bool,
@@ -35,18 +36,19 @@ def format_info(profile: dict | None, services: dict[str, tuple[int, int]], is_a
         name = NAMES.get(site, site.capitalize())
         grouped[name] = grouped.get(name, 0) + ok
     top = sorted(((n, c) for n, c in grouped.items() if c > 0), key=lambda x: x[1], reverse=True)[:3]
-    services_txt = "\n".join(f"  🔹 {n}: {c}" for n, c in top) or "  🔹 No services used yet"
-    title = f"📊 <b>Stats for {html.escape(who)}</b>" if who else "📊 <b>User Statistics</b>"
+    services_txt = "\n".join(f"  🔹 {n}: {c}" for n, c in top) or f"  🔹 {M.INFO_NONE}"
+    title = M.INFO_TITLE_WHO.format(who=html.escape(who)) if who else M.INFO_TITLE
+    role = M.INFO_BOSS if is_admin else M.INFO_FRIEND
     return (
         f"{title}\n\n"
-        f"👤 <b>Account Type:</b> {'Admin' if is_admin else 'Friend'}\n"
-        f"🕓 <b>First Seen:</b> {_when(p.get('first_seen'))}\n"
-        f"🕒 <b>Last Interaction:</b> {_when(p.get('last_seen'))}\n\n"
-        f"📦 <b>Total Downloads:</b> {p.get('downloads') or 0}\n"
-        f"🎞️ <b>Videos Sent:</b> {p.get('videos') or 0}\n"
-        f"🖼️ <b>Images Sent:</b> {p.get('images') or 0}\n"
-        f"💾 <b>Total Downloaded:</b> {format_storage(p.get('bytes') or 0)}\n\n"
-        f"🌟 <b>Top Services:</b>\n{services_txt}"
+        f"{(M.INFO_ROLE_WHO if who else M.INFO_ROLE).format(role=role)}\n"
+        f"{M.INFO_FIRST.format(when=_when(p.get('first_seen')))}\n"
+        f"{M.INFO_LAST.format(when=_when(p.get('last_seen')))}\n\n"
+        f"{M.INFO_DOWNLOADS.format(n=p.get('downloads') or 0)}\n"
+        f"{M.INFO_VIDEOS.format(n=p.get('videos') or 0)}\n"
+        f"{M.INFO_IMAGES.format(n=p.get('images') or 0)}\n"
+        f"{M.INFO_BYTES.format(size=format_storage(p.get('bytes') or 0))}\n\n"
+        f"{M.INFO_TOP}\n{services_txt}"
     )
 
 

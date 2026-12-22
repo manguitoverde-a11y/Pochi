@@ -112,29 +112,30 @@ def _clock(ts: float, tz_offset_s: float | None) -> str:
 
 
 def _ig_lines(ig: IgStatus, tz: float | None, budget: int) -> list[str]:
-    used = f"{ig.used_today}/{budget} today"
+    n = {"used": ig.used_today, "budget": budget}
     if ig.state == "needs_cookies":
-        return ["Instagram: needs cookies (paused)"]
+        return [M.STATUS_IG_COOKIES]
     if ig.state == "cooling" and ig.until:
-        return ["Instagram: cooling down", f"  until {_clock(ig.until, tz)} · {used}"]
+        return [M.STATUS_IG_COOLING.format(time=_clock(ig.until, tz), **n)]
     if ig.state == "budget" and ig.until:
-        return ["Instagram: daily limit reached", f"  back at {_clock(ig.until, tz)} · {used}"]
-    return [f"Instagram: ok · {used}"]
+        return [M.STATUS_IG_BUDGET.format(time=_clock(ig.until, tz), **n)]
+    return [M.STATUS_IG_OK.format(**n)]
 
 
 def format_status(s: StatusSnapshot, is_admin: bool) -> str:
-    """Short lines so nothing wraps on a phone."""
-    lines = [f"Queue: {s.queued} waiting, {s.running} running"]
+    """Short lines so nothing wraps on a phone, in the person's voice (💅 Pochi or 🎩 the Concierge)."""
+    states = {"queued": M.STATUS_QUEUED, "running": M.STATUS_RUNNING}
+    lines = [M.STATUS_TITLE, M.STATUS_QUEUE.format(queued=s.queued, running=s.running)]
     if s.own_jobs:
-        lines += ["Your jobs:"] + [f"  {jid} · {st}" for jid, st in s.own_jobs]
+        lines += [M.STATUS_MINE] + [f"  {jid} · {states.get(st, st)}" for jid, st in s.own_jobs]
     else:
-        lines.append("Your jobs: none")
+        lines.append(M.STATUS_MINE_NONE)
     lines += _ig_lines(s.ig, s.tz_offset_s, s.ig_budget)
     if is_admin:
         h, rem = divmod(int(s.uptime_s), 3600)
-        lines.append(f"Uptime: {h}h {rem // 60}m")
+        lines.append(M.STATUS_UPTIME.format(h=h, m=rem // 60))
         if s.versions:
-            lines += ["Versions:"] + [f"  {k} {v}" for k, v in s.versions.items()]
+            lines += [M.STATUS_TOOLS] + [f"  {k} {v}" for k, v in s.versions.items()]
     return "\n".join(lines)
 
 

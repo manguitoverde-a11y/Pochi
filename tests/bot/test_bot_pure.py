@@ -44,13 +44,23 @@ def test_format_status_cooling_and_admin_only_fields():
     import calendar
     until = calendar.timegm((2026, 11, 25, 14, 5, 0))
     user = format_status(snap(IgStatus("cooling", until, 3)), is_admin=False)
-    assert "cooling down\n  until 14:05" in user and "ABC123" in user and "Uptime" not in user
+    assert "until 14:05" in user and "ABC123 · in line" in user and "awake" not in user
     admin = format_status(snap(IgStatus("ok", None, 3)), is_admin=True)
-    assert "Uptime" in admin and "yt-dlp 2026.11.01" in admin
+    assert "awake for 1h 1m" in admin and "yt-dlp 2026.11.01" in admin
 
 
 def test_format_status_needs_cookies():
-    assert "needs cookies" in format_status(snap(IgStatus("needs_cookies", None, 0)), is_admin=False)
+    assert "cookies" in format_status(snap(IgStatus("needs_cookies", None, 0)), is_admin=False)
+
+
+def test_status_speaks_in_her_voice_and_the_concierges():
+    """💅 /status sounds like Pochi (or the Concierge), not like a server log."""
+    from pochi.text import messages as M
+    cute = format_status(snap(IgStatus("ok", None, 3)), is_admin=False)
+    assert cute == cute.lower().replace("abc123", "ABC123") and "2 waiting" in cute and "insta" in cute
+    with M.speaking("normal"):
+        formal = format_status(snap(IgStatus("ok", None, 3)), is_admin=False)
+    assert formal.startswith("📋 Status") and "Your requests" in formal and "ABC123 · waiting" in formal
 
 
 def test_access():

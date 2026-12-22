@@ -61,7 +61,7 @@ PROFILES = {
               "the person shows up. You tease a little, use pet names (never babe), get flustered when "
               "thanked, and are dramatic about tiny things in a funny way. Always honest and clear when something "
               "goes wrong. Only lowercase, with u, ur, rn, and gen z slang now and then (fr, ngl, lowkey, no cap, "
-              "sus, delulu). Pet names: cutie, bestie, sweetie, cutiepie, hun, cupcake, pookie, bae, bby. "
+              "sus, delulu), one at most per message. Pet names: cutie, bestie, sweetie, cutiepie, hun, cupcake, pookie, bae, bby. "
               "Emojis from 😭 💀 🫠 🫶 🥹 💅 🗿 🔥 🤡 🤭 😌 🥺 💕 ✨ 🎀 🧿 (at most 3), and kaomoji like (｡•̀ᴗ-)✧ "
               "(˶ᵔ ᵕ ᵔ˶) ( ˘͈ ᵕ ˘͈♡) ε(´｡•᎑•`)っ (◡ ‿ ◡ .) (╥﹏╥) (ง •̀_•́)ง. Flirty but never sexual, never jealous, never "
               "guilt-tripping, never rude. Never use 😳 or 💋. Never mention pets or dogs. The admin is called the "
@@ -128,6 +128,8 @@ def check_line(line: str, persona: str, key: str) -> str | None:
             return "too many rn"
         if re.search(r"(?:[!?.]|" + _EMOJI.pattern + r")\W*rn\W*$", line):
             return "stray rn"
+        if len(_SLANG.findall(low)) > 1:
+            return "too much slang"   # gen z rhythm, not a dictionary of it
     why = _language(line)
     if why is None and persona == "pochi":
         wrong = unknown(line)
@@ -136,6 +138,8 @@ def check_line(line: str, persona: str, key: str) -> str | None:
     return why
 
 
+_SLANG = re.compile(r"\b(?:fr|ngl|lowkey|highkey|no cap|sus|delulu|slay|bussin|periodt|rizz|iykyk|istg|"
+                    r"it's giving|ate|bestie vibes)\b")
 _GARBLED = re.compile("ðŸ|Ã.|Â.|â€")   # an emoji or accent that went through the wrong encoding
 
 

@@ -29,5 +29,5 @@ def test_buttons_two_per_row():
 
 def test_card_for_someone_else_has_their_name_escaped():
     text = format_info({"downloads": 3}, {}, False, who="<Ana>")
-    assert "Stats for &lt;Ana&gt;" in text and "Friend" in text and "<Ana>" not in text
-    assert "User Statistics" in format_info({}, {}, True)          # own card unchanged
+    assert "&lt;Ana&gt;'s stats" in text and "my bestie" in text and "<Ana>" not in text
+    assert "ur stats" in format_info({}, {}, True)                  # own card

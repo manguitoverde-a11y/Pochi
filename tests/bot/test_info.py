@@ -13,21 +13,30 @@ SERVICES = {"instagram": (52, 1), "tiktok": (10, 0), "generic": (6, 2), "erome":
             "local": (3, 0)}
 
 
-def test_info_card_has_v1_fields():
+def test_info_card_is_pochis():
     text = format_info(PROFILE, SERVICES, is_admin=False)
-    for needle in ("📊 <b>User Statistics</b>", "👤 <b>Account Type:</b> Friend", "🕓 <b>First Seen:</b> ",
-                   "🕒 <b>Last Interaction:</b> ", "📦 <b>Total Downloads:</b> 7", "🎞️ <b>Videos Sent:</b> 4",
-                   "🖼️ <b>Images Sent:</b> 3", "💾 <b>Total Downloaded:</b> 4.58 GB", "🌟 <b>Top Services:</b>"):
+    for needle in ("📊 <b>ur stats</b>", "👤 <b>u're:</b> my bestie", "🕓 <b>we met:</b> Nov 14, 2023",
+                   "🕒 <b>last seen:</b> ", "📦 <b>downloads:</b> 7", "🎞️ <b>videos:</b> 4",
+                   "🖼️ <b>pics:</b> 3", "💾 <b>all together:</b> 4.58 GB", "🌟 <b>ur faves:</b>"):
         assert needle in text, needle
+
+
+def test_info_card_for_the_concierge_and_for_someone_else():
+    from pochi.text import messages as M
+    with M.speaking("normal"):
+        text = format_info(PROFILE, SERVICES, is_admin=True)
+    assert "📊 <b>Your statistics</b>" in text and "👤 <b>Account:</b> Administrator" in text
+    other = format_info(PROFILE, SERVICES, is_admin=False, who="Ana")
+    assert "📊 <b>Ana's stats</b>" in other and "<b>they're:</b>" in other
 
 
 def test_top_three_services_groups_other_and_skips_edits():
     text = format_info(PROFILE, SERVICES, is_admin=True)
     lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("🔹")]
     assert lines == ["🔹 Instagram: 52", "🔹 Other: 11", "🔹 TikTok: 10"]   # generic + erome → Other
-    assert "👤 <b>Account Type:</b> Admin" in text
+    assert "👤 <b>u're:</b> the boss 👑" in text
 
 
 def test_new_user_card():
     text = format_info(None, {}, is_admin=False)
-    assert "📦 <b>Total Downloads:</b> 0" in text and "No services used yet" in text
+    assert "📦 <b>downloads:</b> 0" in text and "send me a link" in text
