@@ -234,3 +234,79 @@ def big_confirm_off(mins: int) -> tuple[str, list]:
             "• Frees the Pi's RAM and CPU\n"
             "• Turn it on again anytime\n\n" + pause + "Videos already sent stay.",
             [[("⬇️ Yes, turn off", "big:off"), ("Keep it on", "big:cancel")]])
+
+
+# --- 🗂️ /settings: pick a vibe, or one question at a time (copy in text/menus.py) ---------------------
+from ..opensubs import FLAGS as _FLAGS   # noqa: E402
+from ..text.menus import t as _t         # noqa: E402
+
+# Each question: its answers as (stored value, callback key); subs has two groups on one screen.
+QUESTIONS = {
+    "link": [("link", ("delete", "caption", "keep"))],
+    "spoiler": [("spoiler", ("off", "always", "ask"))],
+    "music": [("music", ("on", "off"))],
+    "subs": [("lang", tuple(LANGS)), ("sstyle", ("attach", "burn"))],
+    "style": [("style", ("pochi", "normal"))],
+    "name": [("name", ("on", "off"))],
+    "milestones": [("milestones", ("on", "off"))],
+}
+KEYS = tuple(QUESTIONS)
+
+
+def _onoff(v) -> str:
+    return "on" if v else "off"
+
+
+def _current(group: str, state: dict) -> str:
+    return {"link": state["link"], "spoiler": state["spoiler"], "music": _onoff(state["music"]),
+            "lang": state["sub_lang"], "sstyle": state["sub_style"], "style": state["persona"],
+            "name": _onoff(state["use_name"]), "milestones": _onoff(state["milestones"])}[group]
+
+
+def _ticked(label: str) -> str:
+    """The answer that's on now: its emoji becomes ✅ (a flag, two symbols, goes whole)."""
+    head, _, rest = label.partition(" ")
+    return f"✅ {rest}" if rest else f"✅ {label}"
+
+
+def home_view(vibe: str, is_boss: bool) -> tuple[str, list]:
+    text = _t("home") + (f"\n\n{_t('home_custom')}" if vibe == "custom" else "")
+    rows = []
+    for name in ("clean", "collector", "private"):
+        label = _t(f"vibe_{name}")
+        rows.append([(f"✅ {label}" if name == vibe else label, f"vibe:{name}")])
+    rows.append([(_t("one_by_one"), "set:list")])
+    if is_boss:
+        rows.append([(_t("boss"), "boss:open")])
+    return text, rows
+
+
+def list_view(state: dict) -> tuple[str, list]:
+    subs = _t("short_subs", flag=_FLAGS.get(state["sub_lang"], ""), lang=_t(f"lang_{state['sub_lang']}"),
+              style=_t(f"short_style_{state['sub_style']}"))
+    values = {"link": _t(f"short_link_{state['link']}"), "spoiler": _t(f"short_spoiler_{state['spoiler']}"),
+              "music": _t(f"short_{_onoff(state['music'])}"), "subs": subs,
+              "style": _t(f"short_style_{state['persona']}"), "name": _t(f"short_{_onoff(state['use_name'])}"),
+              "milestones": _t(f"short_{_onoff(state['milestones'])}")}
+    rows = [[(_t(f"row_{k}", value=values[k]), f"q:{k}")] for k in KEYS]
+    rows.append([(_t("back"), "set:home")])
+    return _t("list"), rows
+
+
+def question_view(key: str, state: dict) -> tuple[str, list]:
+    rows = []
+    for group, answers in QUESTIONS[key]:
+        now = _current(group, state)
+        for value in answers:
+            label = _t(f"a_{group}_{value}")
+            rows.append([(_ticked(label) if value == now else label, f"a:{group}:{value}")])
+    rows.append([(_t("back"), "set:list")])
+    return _t(f"q_{key}"), rows
+
+
+def done_text(key: str, value: str) -> str:
+    """What changed, in a sentence (shown above the screen right after a tap)."""
+    if key == "vibe":
+        return _t(f"done_vibe_{value}")
+    label = _t(f"a_{key}_{value}")
+    return _t("done", answer=label.partition(" ")[2] or label)
