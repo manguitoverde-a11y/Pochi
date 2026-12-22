@@ -68,9 +68,9 @@ TABLE: dict[str, dict[str, str]] = {
     },
     "es": {
         "home": "⚙️ ¿Cómo te mando tus cosas?\nEscoge una, la puedes cambiar cuando quieras.\n\n"
-                "🧼 Limpio: tu link se borra, los videos llegan sin blur\n"
+                "🧼 Limpio: tu link se borra, los videos llegan nítidos\n"
                 "🔗 Coleccionista: tu link queda en el texto del video, los carruseles de TikTok traen su canción\n"
-                "🕵️ Privado: tu link se borra, todo llega con blur",
+                "🕵️ Privado: tu link se borra, todo llega borroso",
         "home_custom": "Ahora mismo: 🛠️ A tu manera (escogiste las cosas una por una)",
         "vibe_clean": "🧼 Limpio (el de siempre)",
         "vibe_collector": "🔗 Coleccionista",
@@ -78,10 +78,10 @@ TABLE: dict[str, dict[str, str]] = {
         "one_by_one": "🛠️ Escoger las cosas una por una",
         "boss": "👑 Patrón",
         "back": "‹ Atrás",
-        "done_vibe_clean": "🧼 Listo, Limpio. Tu link se borra y los videos llegan sin blur.",
-        "done_vibe_collector": "🔗 Listo, Coleccionista. Tu link queda en el texto de cada video, y los carruseles "
+        "done_vibe_clean": "🧼 Elegiste Limpio. Tu link se borra y los videos llegan nítidos.",
+        "done_vibe_collector": "🔗 Elegiste Coleccionista. Tu link queda en el texto de cada video, y los carruseles "
                                "de TikTok traen su canción.",
-        "done_vibe_private": "🕵️ Listo, Privado. Tu link se borra y todo llega con blur hasta que lo toques.",
+        "done_vibe_private": "🕵️ Elegiste Privado. Tu link se borra y todo llega borroso hasta que lo toques.",
         "done": "✅ Guardado: {answer}",
         "list": "🛠️ Una por una\nToca una para cambiarla.",
         "row_link": "🧹 Tu link · {value}",
@@ -96,7 +96,7 @@ TABLE: dict[str, dict[str, str]] = {
         "short_style_pochi": "Tierna", "short_style_normal": "Formal",
         "short_on": "Sí", "short_off": "No",
         "short_subs": "{flag} {lang}, {style}",
-        "short_style_attach": "archivo", "short_style_burn": "quemados",
+        "short_style_attach": "archivo", "short_style_burn": "incrustados",
         "lang_en": "Inglés", "lang_es": "Español", "lang_pt": "Portugués",
         "q_link": "🧹 Tu link\n\nCuando llegue tu video, ¿qué hago con el link que mandaste?",
         "a_link_delete": "🧹 Bórralo, deja el chat limpio",
@@ -112,7 +112,7 @@ TABLE: dict[str, dict[str, str]] = {
         "q_subs": "💬 Subtítulos\n\n¿En qué idioma los busco y cómo te los mando?",
         "a_lang_en": "🇺🇸 Inglés", "a_lang_es": "🇪🇸 Español", "a_lang_pt": "🇧🇷 Portugués",
         "a_sstyle_attach": "📎 En un archivo junto al video (al instante)",
-        "a_sstyle_burn": "🔥 Quemados en el video (más lento)",
+        "a_sstyle_burn": "🔥 Incrustados en el video (más lento)",
         "q_style": "💅 Estilo de Pochi\n\n¿Cómo quieres que te hable?",
         "a_style_pochi": "🌸 Tierna, como Pochi",
         "a_style_normal": "🎩 Formal, como un concierge",

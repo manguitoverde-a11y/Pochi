@@ -1,12 +1,12 @@
 """El Concierge en español (🎩 en /settings): tranquilo, cortés y discreto, de usted. Frases cortas y
 completas, sin jerga, sin exclamaciones, con alguna observación seca de vez en cuando. El jefe es "el
-patrón". Nada de adjetivos con género sobre la persona (por eso "le damos la bienvenida", no "bienvenido").
+patrón". Nada de adjetivos con género sobre la persona (por eso "le damos la bienvenida", con la persona sin género).
 Mismos nombres y {huecos} que normal.py (un test lo revisa)."""
 from __future__ import annotations
 
 # --- el mensaje de estado ------------------------------------------------------------------------
 QUEUED = (
-    "🕒 Usted va #{pos} en la fila. Enseguida lo atiendo.",
+    "🕒 Usted va #{pos} en la fila. Enseguida le atiendo.",
     "🕒 #{pos} en la fila. Gracias por su paciencia.",
     "🕒 Usted va #{pos} en la fila. No tardará.",
 )
@@ -34,7 +34,7 @@ SENDING = (
     "📤 Se lo estoy entregando ahora.",
 )
 WORKING = (
-    "⏳ Atendiéndolo ahora mismo.",
+    "⏳ Atendiendo su solicitud ahora mismo.",
     "⏳ Está en buenas manos.",
     "⏳ Me encargo personalmente.",
 )
@@ -139,7 +139,7 @@ HELP_PAGES = {
     "subs": "💬 Subtítulos\n"
             "/subs — responda a un video con el archivo .srt, y /subs como texto\n"
             "💬 Buscar subtítulos — un botón debajo de las películas de torrent que los busca por usted\n"
-            "Idioma, y 📎 archivo o 🔥 quemados: /settings → una por una → 💬 Subtítulos",
+            "Idioma, y 📎 archivo o 🔥 incrustados: /settings → una por una → 💬 Subtítulos",
     "torrents": "🏴‍☠️ Torrents\n"
                 "Envíe un link magnet. Lo traigo por Seedr, nunca desde la conexión de su casa.\n"
                 "¿Más de un archivo? Usted elige cuáles primero.\n"
@@ -213,10 +213,10 @@ INLINE_AUDIO_DESC = "En MP3"
 INLINE_EXPIRED = "⌛ Esa solicitud expiró. Le ruego intentarlo de nuevo."
 
 # 🕵️‍♀️ blur por video
-BLURRED = "Con blur."
-UNBLURRED = "Sin blur."
-BLUR_TOO_LATE = "Me temo que a ese ya no se le puede poner blur."
-BLUR_ALBUM = "🕵️‍♀️ ¿Desea ponerle blur a este álbum?"
+BLURRED = "Difuminado."
+UNBLURRED = "Sin difuminar."
+BLUR_TOO_LATE = "Me temo que ese ya no se puede difuminar."
+BLUR_ALBUM = "🕵️‍♀️ ¿Desea difuminar este álbum?"
 
 # --- /status -------------------------------------------------------------------------------------
 STATUS_TITLE = "📋 Estado"
@@ -250,9 +250,9 @@ INFO_NONE = "Ninguna todavía."
 INFO_NEVER = "Todavía no"
 
 # --- preguntas frecuentes ------------------------------------------------------------------------
-FAQ_TIKTOK_MUSIC = "🎵 Los carruseles de fotos de TikTok llegan sin su canción. Elija 🔗 Coleccionista en /settings, o active la canción una por una, y llegará con ella."
+FAQ_TIKTOK_MUSIC = "🎵 Los carruseles de fotos de TikTok llegan sin su canción. Elija 🔗 Coleccionista en /settings, o actívela en 🛠️ una por una, y llegará con ella."
 FAQ_TORRENTS = "🏴\u200d☠️ Envíe un link magnet y lo traigo por Seedr, de modo que la conexión de su casa queda fuera. Cuando esté listo, usted elige qué archivos enviar. Disponible si el patrón activó los torrents para todos."
-FAQ_SUBTITLES = "💬 Las películas de torrent traen un botón de Buscar subtítulos (elija su idioma en /settings). Con su propio .srt, envíelo como respuesta al video con /subs como texto y los quemo en el video. ¿Algo desfasados? /subs +2 o /subs -1."
+FAQ_SUBTITLES = "💬 Las películas de torrent traen un botón de Buscar subtítulos (elija su idioma en /settings). Con su propio .srt, envíelo como respuesta al video con /subs como texto y los incrusto en el video. ¿Algo desfasados? /subs +2 o /subs -1."
 FAQ_WHATSAPP = "📱 WhatsApp no reproduce videos grandes en el chat. En WhatsApp, toque 📎 Adjuntar → Documento y elija el video. Sus amigos lo descargan y luego se reproduce."
 FAQ_INSTAGRAM = "📸 A Instagram no le gustan las prisas, así que el patrón fija un límite diario y yo espacio los links. /status muestra cuántos quedan hoy."
 FAQ_DELETE_LINK = "🧹 Por supuesto. En /settings, 🧼 Limpio borra su link cuando llega el video (así viene), y 🔗 Coleccionista lo guarda en el texto del video. Si una descarga falla, su link queda dentro de mi nota para que pueda intentarlo de nuevo."

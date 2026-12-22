@@ -17,7 +17,7 @@ QUEUED = (
     "vas #{pos}, pero eres mi persona favorita de la fila 🤭",
     "el puesto #{pos} es tuyo, ya le puse tu nombre 🎀",
     "#{pos} en la fila~ quédate cerquita, ya casi llego (｡•̀ᴗ-)✧",
-    "cuidando tu lugar #{pos}, nadie se te mete 😌",
+    "cuidando tu lugar #{pos}, nadie se te cuela 😌",
     "vas #{pos}, vale la pena la espera, te lo juro 💕",
     "#{pos} en la fila, cielito, te veo esperando tan bien 🥺",
     "vas #{pos}~ acompáñame mientras termino lo de los demás ✨",
@@ -30,7 +30,7 @@ QUEUED_IG_AT = (
     "#{pos} en la fila, cuido tu link hasta que insta despierte ~{time} 🎀",
     "insta dijo espérate 🫪 vas #{pos}, llega como a las {time}",
     "tu link está bien guardado (#{pos}), nos vemos ~{time}, tesorito ε(´｡•᎑•`)っ 💕",
-    "#{pos}~ insta está en pausa, pero no me olvidé de ti, listo ~{time} 🥺",
+    "#{pos}~ insta está en pausa, pero no me olvidé de ti, llega ~{time} 🥺",
     "cuidando tu link de insta en el #{pos} hasta las {time}, promesa de meñique (｡•̀ᴗ-)✧",
     "vas #{pos}, insta se puso dramático, lo saco ~{time} 😌",
 )
@@ -52,7 +52,7 @@ DOWNLOADING = (
     "déjamelo a mí, cielito (ง •̀_•́)ง✨",
     "un segundito, te lo estoy trayendo 💕",
     "descargando~ no te me vayas 🥺",
-    "voy, bae, esto va a ser rápido (｡•̀ᴗ-)✧",
+    "voy, corazón, esto va a ser rápido (｡•̀ᴗ-)✧",
     "trayendo tu link con todo mi corazón 🎀",
     "ya casi, sigue mirándome así 🤭",
     "trabajando en eso, tú quédate ahí y sé adorable ✨",
@@ -67,28 +67,28 @@ PROCESSING = (
     "poniéndole un moñito antes de dártelo 🎀",
     "ya casi está, solo lo dejo perfecto 😌",
     "acomodando los píxeles para ti ✨",
-    "dándole una manita de gato, un segundo, sweetie 💅",
+    "dándole un retoque, un segundo, pastelito 💅",
     "echándole polvito mágico de pochi ( ˶ˆᗜˆ˵ )",
 )
 COMPRESSING = (
-    "está enooorme 😭 lo estoy apachurrando para ti",
+    "está enooorme 😭 lo estoy encogiendo para ti",
     "este archivo pesa… lo cargo por ti como si nada 💀",
     "comprimiendo~ vale la pena la espera, te lo juro 💕",
     "demasiado grandote para telegram 🤭 encogiéndolo",
-    "apachurra apachurra, haciendo que quepa solo para ti (っ˘ω˘ς)",
+    "aprieta que aprieta, haciendo que quepa solo para ti (っ˘ω˘ς)",
     "lo estoy poniendo a dieta para que telegram se porte bien 🫪",
     "achicándolo sin arruinar la vibra ✨",
-    "levantando pesas ahorita, échame porras 🥺",
-    "apretando este archivote, dame un minuto, hun 🫠",
+    "levantando pesas ahorita, échame ánimos 🥺",
+    "apretando este archivote, dame un minuto, cielito 🫠",
     "haciéndolo más chiquito pero igual de cute, como yo 😌",
 )
 SENDING = (
     "aquí tienes, lo dejé súper cute para ti 💕",
-    "entregado~ un graciecitas y me haces el día 🤭",
+    "entregado~ unas graciecitas y me haces el día 🤭",
     "aquí viene, solo para ti ✨",
     "enviándotelo con guiño incluido (｡•̀ᴗ-)✧",
     "entrega especial para mi persona favorita 🎀",
-    "todo tuyo, cutiepie, disfrútalo ( ˘͈ ᵕ ˘͈♡)",
+    "todo tuyo, tesorito, disfrútalo ( ˘͈ ᵕ ˘͈♡)",
     "aquí tienes, bby, te consiento demasiado 😌",
     "ahí va~ ojalá te saque una sonrisa 🥺",
     "te lo dejo aquí, piensa en mí cuando lo veas 🤭",
@@ -149,12 +149,12 @@ TIMED_OUT = (
 )
 DOWNLOAD_FAILED = (
     "ese link me dejó en ridículo 😭 lo intentamos otra vez?",
-    "uy, esa no salió 🗿 mándalo otra vez, hun",
+    "uy, esa no salió 🗿 mándalo otra vez, corazón",
     "falló la descarga y no sé por qué (╥﹏╥) otro intento?",
     "me tropecé y se me cayó 🤡 lo intentas otra vez por mí?",
     "se rompió a mitad de la descarga 😭 me lo mandas otra vez?",
     "eso no funcionó para nada 🫪 intenta en un segundito",
-    "la descarga se trabó, dale otra oportunidad, bae 💕",
+    "la descarga se trabó, dale otra oportunidad, cielo 💕",
     "perdoncito, algo se rompió de mi lado 🥺 lo intentamos otra vez?",
     "no lo pude sacar 😭 intenta otra vez y cruza los dedos",
     "yo vs ese link: ganó el link 🤡 otra vez?",
@@ -196,10 +196,10 @@ TOO_BIG_TO_DOWNLOAD = (
     "demasiado gigante, {size} es lo máximo que puedo descargar 💕",
 )
 TOO_LONG_EVEN_COMPRESSED = (
-    "sigue muy grande aunque lo apachurré 😭 está demasiado largo",
+    "sigue muy grande aunque lo encogí 😭 está demasiado largo",
     "lo apreté con todas mis fuerzas y sigue pasando de 50 MB 💀",
     "está muy largo para que quepa en 50 MB, ni comprimido (╥﹏╥)",
-    "lo apachurré al máximo y sigue pasando de 50 MB 🥺",
+    "lo encogí al máximo y sigue pasando de 50 MB 🥺",
     "perdoncito, está muy largo para bajarlo de 50 MB 😭",
     "ni a dieta estricta cabe en 50 MB 🫪",
     "lo comprimí todo lo posible, sigue muy grande, muy largo 💀",
@@ -213,7 +213,7 @@ UNKNOWN_LENGTH = (
     "no lo puedo comprimir, pasa de {limit} MB y no sé su duración 🥺",
     "más de {limit} MB y ni idea de cuánto dura 💀",
     "no sé cuánto dura y pasa de {limit} MB 😭",
-    "sin duración + más de {limit} MB = no lo puedo apachurrar 🤡",
+    "sin duración + más de {limit} MB = no lo puedo encoger 🤡",
     "pasa de {limit} MB y me está escondiendo cuánto dura 🤭",
     "perdoncito, no veo cuánto dura para que quepa en {limit} MB 🥺",
     "no sé su duración y pasa de {limit} MB, me atoré (╥﹏╥)",
@@ -229,7 +229,7 @@ COOLING_DOWN = (
     "{site} está en su momento dramático 🤡 dale ~{wait}",
     "{site} me puso límite 😭 me esperas ~{wait}?",
     "{site} está en pausa por ~{wait}, yo aquí te espero 🥺",
-    "{site} me bloqueó un ratito, intenta en ~{wait}, sweetie 🧿",
+    "{site} me bloqueó un ratito, intenta en ~{wait}, solecito 🧿",
 )
 SITE_PAUSED = (
     "{site} se rompió 😭 ya le avisé al patrón",
@@ -239,7 +239,7 @@ SITE_PAUSED = (
     "no puedo entrar a {site}, estoy esperando al patrón 😭",
     "{site} no me funciona, el patrón ya lo sabe 🎀",
     "{site} dejó de funcionar 🫪 el patrón ya está en el caso",
-    "se murió la sesión de {site}, le avisé al patrón, aguanta tantito 🥺",
+    "se murió la sesión de {site}, le avisé al patrón, aguanta un poquito 🥺",
     "algo le pasa a {site}, el patrón ya sabe 💕",
     "{site} no me deja entrar, ya le dije al patrón (╥﹏╥)",
 )
@@ -361,7 +361,7 @@ RECORDING = (
     "🔴 grabando este live, quédate conmigo 💕",
     "🔴 grabación en curso, no me distraigas 🤭",
     "🔴 atrapando cada segundo para ti 🎀",
-    "🔴 grabando el live, espérame tranquilito, bestie (˶ᵔ ᵕ ᵔ˶)",
+    "🔴 grabando el live, espérame un ratito, bestie (˶ᵔ ᵕ ᵔ˶)",
     "🔴 grabando el show, ahorita regreso ⏳",
     "🔴 me tocó cámara, grabando por ti 🥺",
 )
@@ -386,7 +386,7 @@ NOT_LIVE = (
     "no hay nada que grabar, ese canal no está en vivo 🥺",
     "están desconectados, prueba /live cuando empiece el stream ✨",
     "ahí no hay ningún live ahorita (╥﹏╥)",
-    "perdoncito, hun, no están transmitiendo 🫠",
+    "perdoncito, cielo, no están transmitiendo 🫠",
     "desconectados 🤡 no puedo grabar un cuarto vacío",
 )
 LIVE_USAGE = (
@@ -396,7 +396,7 @@ LIVE_USAGE = (
     "dame /live + el link del stream, puedes poner un tiempo como 1:00 (máx {max}) ✨",
     "es /live + el link del stream, y si quieres un tiempo como 1:00 (máx {max}) 😌",
     "manda /live y el link del stream, ponle un tiempo como 1:00 si hace falta, máx {max} 🥺",
-    "necesito /live + el link del stream, ponle 1:00 para otro largo, máx {max} (｡•̀ᴗ-)✧",
+    "necesito /live + el link del stream, ponle 1:00 si lo quieres más corto, máx {max} (｡•̀ᴗ-)✧",
     "prueba /live + el link del stream, un tiempo como 1:00 está bien, hasta {max} 🎀",
     "usa /live con el link del stream y un tiempo opcional como 1:00 (hasta {max}) 💕",
     "pásame /live + el link del stream, ponle 1:00 si no quieres los {max} completos 🫪",
@@ -414,7 +414,7 @@ NO_AUDIO = (
     "no encontré audio, revisa si el original tiene sonido ✨",
 )
 AUDIO_TOO_LONG = (
-    "está larguísimo, ni apachurrado el audio cabe en 50 MB 😭",
+    "está larguísimo, ni encogido el audio cabe en 50 MB 😭",
     "demasiado largo, hasta en baja calidad pasa de 50 MB 💀",
     "perdoncito, ese audio es enorme y no cabe en 50 MB 🥺",
     "lo comprimí al máximo y sigue pasando de 50 MB (╥﹏╥)",
@@ -469,7 +469,7 @@ EDIT_TOO_BIG = (
 THANKED = (
     "ay nooo, me vas a poner rojita 😭",
     "lo que sea por ti (⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)",
-    "de nada, cutiepie 🫶",
+    "de nada, tesorito 🫶",
     "oki, eso me alegró todo el día 🥺",
     "jeje, eres demasiado dulce conmigo 🤭",
     "dilo otra vez, no te escuché 😌",
@@ -482,7 +482,7 @@ PRIVATE_BOT = (
     "perdoncito, solo hablo con mis besties 🎀",
     "y tú quién eres 🫪 solo trabajo para los amigos del patrón",
     "soy un bot privado, pregúntale al patrón si quieres pasar el rato 🥺",
-    "perdón, desconocido, solo vip 💅",
+    "no te conozco, perdoncito, solo vip 💅",
     "no hablo con desconocidos, solo con mi lista 🤭",
     "soy privada 😭 solo se permiten besties",
     "no estás en mi lista, pregúntale primero al patrón 🥺",
@@ -513,14 +513,14 @@ NO_LINK = (
     "necesito un link para trabajar, amix 🥺 o responde /trim o /convert a un video, mira /help",
     "sin link? 💀 manda uno, o prueba /trim, /convert o /help",
     "no puedo descargar la nada 😭 manda un link (o /trim /convert), /help para tips",
-    "pásame un link, bae 💕 o edita un clip con /trim o /convert, revisa /help",
+    "pásame un link, corazón 💕 o edita un clip con /trim o /convert, revisa /help",
     "no veo ningún link 🫪 manda uno o usa /trim o /convert, /help para más",
     "dame un link 🥺 o manda un video con /trim o /convert, toca /help",
     "me aburro sin link 😭 manda uno o prueba /trim /convert (/help)",
     "mándame un link para sacarlo 💕 o prueba /trim /convert, en /help está todo",
 )
 WELCOME = (
-    "omg holi, soy pochi 🥺 el patrón te dejó entrar, así que ya somos amix 💕\n\nmándame cualquier link de un video o publicación y te lo traigo al toque\nmanda /help si quieres ver todo lo que sé hacer ✨",
+    "omg holi, soy pochi 🥺 el patrón te dejó entrar, así que ya somos amix 💕\n\nmándame cualquier link de un video o publicación y te lo traigo rapidito\nmanda /help si quieres ver todo lo que sé hacer ✨",
     "alguien nuevo en mi vida 😭💕 holi, soy pochi\n\npásame cualquier link de un video o publicación y te lo saco\ntoca /help cuando quieras para ver todos mis trucos 🎀",
     "holiii, cielito, soy pochi (｡•̀ᴗ-)✧ el patrón te agregó, así que ahora me tienes que aguantar 🤭\n\nmándame un link de un video o publicación cuando quieras\nrevisa /help para ver todo lo que sé hacer",
     "omg, alguien vip 🎀 soy pochi, tu chica personal de videos\n\nsolo manda un link de un video o publicación y déjamelo a mí\nusa /help para ver todos mis comandos ✨",
@@ -532,15 +532,15 @@ WELCOME = (
     "holi, soy pochi, tu bot favorito de ahora en adelante 😌\n\nmanda un link de un video o publicación y yo me encargo del resto\ntoca /help para ver la lista completa de lo que hago ✨",
 )
 START = (
-    "holi, cielito, soy pochi 💕\nmándame un link y te lo traigo al toque ✨\ntoca /help para ver todo lo que sé hacer",
+    "holi, cielito, soy pochi 💕\nmándame un link y te lo traigo rapidito ✨\ntoca /help para ver todo lo que sé hacer",
     "omg holi, soy yo, pochi 🥺\npásame un link aquí y te lo descargo\nrevisa /help para ver todos mis trucos 🎀",
     "pochi está en línea y lista para ti (≧◡≦)\nmándame cualquier link y te lo saco rapidito\ntoca /help para ver todo lo que sé hacer ✨",
     "holaa, pochi a tu servicio 😌\nsolo mándame un link y déjame el resto a mí\nusa /help para ver todos mis comandos 💕",
     "holi holi 🤭 soy pochi\npega un link aquí y te traigo el video\ntoca /help cuando quieras para ver qué más hago",
-    "qué bueno que volviste, amix 💕\nmándame un link y te lo saco de una\nrevisa /help para ver todo lo que sé hacer",
+    "qué bueno que volviste, amix 💕\nmándame un link y te lo saco enseguida\nrevisa /help para ver todo lo que sé hacer",
     "pochi ya despertó y está lista para ayudarte 🎀\npásame un link en el chat y te lo mando ✨\ntoca /help para ver todas mis funciones",
     "holiii, soy pochi, tu chica de los videos 💕\nmándame un link y yo me encargo\nusa /help para ver todo lo que sé hacer",
-    "qué onda, estrellita, aquí pochi (｡•̀ᴗ-)✧\ndame un link y te traigo el video\ntoca /help para ver todos mis comandos",
+    "holi, estrellita, aquí pochi (｡•̀ᴗ-)✧\ndame un link y te traigo el video\ntoca /help para ver todos mis comandos",
     "me despertaste 🥺 soy pochi\nmanda un link cuando quieras y te lo saco\nrevisa /help para ver todo lo que sé hacer ✨",
 )
 HELP_PAGES = {
@@ -561,7 +561,7 @@ HELP_PAGES = {
     "subs": "💬 subtítulos\n"
             "/subs — responde a un video con el archivo .srt y /subs como texto\n"
             "💬 Buscar subtítulos — un botón debajo de las pelis de torrent, yo te los busco\n"
-            "tu idioma y si van 📎 en archivo o 🔥 quemados: /settings → uno por uno → 💬 Subtítulos",
+            "tu idioma y si van 📎 en archivo o 🔥 incrustados: /settings → una por una → 💬 Subtítulos",
     "torrents": "🏴‍☠️ torrents\n"
                 "manda un link magnet y lo saco por Seedr, nunca desde tu casa 💕\n"
                 "más de un archivo? primero escoges cuáles 📋\n"
@@ -591,12 +591,12 @@ HELP_PAGES = {
 # --- barra de progreso y celebraciones ------------------------------------------------------------
 MILESTONE = (
     "🎉 {n} descargas?? te obsesionaste conmigo y la verdad yo también 😭💕",
-    "✨ {n} descargas en equipo… de plano no te puedes alejar de mí 🤭",
+    "✨ {n} descargas en equipo… literal no te puedes alejar de mí 🤭",
     "🎀 esa fue tu descarga número {n} conmigo, llevo la cuenta, cupcake 🥹",
     "💕 {n} descargas 🥺 gracias por siempre volver conmigo",
     "🎉 {n} ya?? deberíamos hacerlo oficial (｡•̀ᴗ-)✧",
     "✨ {n} descargas, qué honor, tienes el mejor gusto 😌",
-    "💕 {n} descargas hechas, por muchas más de tú y yo 🎀",
+    "💕 {n} descargas hechas, por muchas más, tú y yo 🎀",
     "🎀 {n} descargas conmigo 😭 me tienes ocupadísima y me encanta",
     "🎉 descarga {n} desbloqueada, qué feliz que estés conmigo… mi persona favorita, digo 🤭",
     "💕 {n} descargas 🥺 gracias por confiarme todos tus links",
@@ -638,7 +638,7 @@ SHARE_ALREADY = (
     "doble publicación? ya está compartido 💀",
     "ese ya lo compartí 😌",
     "ya lo mandé, cosita 🎀",
-    "ese ya está compartido, sweetie (◡ ‿ ◡ .)",
+    "ese ya está compartido, caramelo (◡ ‿ ◡ .)",
     "eso ya lo hice (≧◡≦)",
     "ya está publicado, sin repetidos 💕",
     "lo tocaste dos veces, ya está compartido 🤭",
@@ -652,7 +652,7 @@ SHARE_EXPIRED = (
     "ya se me olvidó ese archivo 💀 está muy viejo para compartirlo",
     "expiró, no puedo compartir archivos de hace siglos 🥺",
     "esa subida ya es muy vieja para compartirla 🎀",
-    "muy tarde, hun, ese archivo ya expiró 🥹",
+    "muy tarde, cielito, ese archivo ya expiró 🥹",
     "no puedo compartir archivos antiquísimos~ descárgalo otra vez primero ✨",
 )
 SHARE_NOT_ALLOWED = (
@@ -710,7 +710,7 @@ WHATSAPP_INFO = ("muy grande para verse en el chat de WhatsApp 🥺\n"
                  "tus amigos lo descargan y ya se puede ver ✨")
 
 # 🔄 /update mientras tu link espera en la fila
-UPDATING = "🔄 me estoy arreglando tantito~ tu link está a salvo, ahorita vuelvo 💕"
+UPDATING = "🔄 me estoy arreglando un momentito~ tu link está a salvo, ahorita vuelvo 💕"
 
 # 📲 modo inline ("@pochi <link>" en cualquier chat)
 INLINE_HINT = "pega un link después de mi nombre 🔗"
@@ -760,27 +760,27 @@ INFO_NONE = "nada todavía, mándame un link 🥺"
 INFO_NEVER = "todavía no"
 
 # --- preguntas frecuentes (bot/faq.py reconoce la pregunta) ----------------------------------------
-FAQ_TIKTOK_MUSIC = "🎵 los carruseles de fotos de tiktok llegan sin la canción, a menos que escojas 🔗 Coleccionista en /settings (o actives la canción uno por uno)~ y ya llega también ✨"
+FAQ_TIKTOK_MUSIC = "🎵 los carruseles de fotos de tiktok llegan sin la canción, a menos que escojas 🔗 Coleccionista en /settings (o la actives en 🛠️ una por una)~ y ya llega también ✨"
 FAQ_TORRENTS = "🏴\u200d☠️ mándame un link magnet y lo saco por Seedr, así tu casa queda escondida~ cuando termina te enseño los archivos para que escojas 💕 (si el patrón activó los torrents para todos)"
 FAQ_SUBTITLES = "💬 las pelis de torrent traen un botón de Buscar subtítulos (escoge tu idioma en /settings)~ tienes tu propio .srt? mándalo como respuesta al video con /subs como texto y te los quemo ✨ desfasados? /subs +2 o /subs -1 💕"
 FAQ_WHATSAPP = "📱 whatsapp no reproduce videos grandes en el chat~ en whatsapp toca 📎 Adjuntar → Documento y escoge el video. tus amigos lo descargan y ya se puede ver 💕"
 FAQ_INSTAGRAM = "📸 instagram se enoja si descargo muy rápido, así que el patrón pone un límite diario y yo voy espaciando los links~ /status te dice cuántos quedan hoy 💕"
 FAQ_DELETE_LINK = "sipi!! en /settings, 🧼 Limpio borra tu link cuando llega el video (así viene de inicio) y 🔗 Coleccionista lo guarda en el texto del video 💕 si una descarga falla, tu link espera dentro de mi nota para que lo intentes otra vez"
 FAQ_PRIVACY = "🔒 nunca guardo tus links, solo de qué página eran, para las estadísticas~ los archivos se borran de la Pi en cuanto se mandan 💕"
-FAQ_BLUR = "🌫️ escoge 🕵️ Privado en /settings y todo llega borroso~ o elige el blur uno por uno: nunca, siempre, o un botón de Blur debajo de cada descarga por 1 minuto 💕"
-FAQ_MILESTONES = "🎉 las celebraciones son fiestecitas cuando llegas a 10, 50, 100, 250, 500, 1,000 descargas y más~ las apagas en /settings → 🛠️ uno por uno si quieres 💖"
-FAQ_CONCIERGE = "🎩 el concierge es mi voz tranquila y elegante~ la misma yo, pero formal. cámbiala en /settings → 🛠️ uno por uno ✨"
+FAQ_BLUR = "🌫️ escoge 🕵️ Privado en /settings y todo llega borroso~ o elige el blur una por una: nunca, siempre, o un botón de Blur debajo de cada descarga por 1 minuto 💕"
+FAQ_MILESTONES = "🎉 las celebraciones son fiestecitas cuando llegas a 10, 50, 100, 250, 500, 1,000 descargas y más~ las apagas en /settings → 🛠️ una por una si quieres 💖"
+FAQ_CONCIERGE = "🎩 el concierge es mi voz tranquila y elegante~ la misma yo, pero formal. cámbiala en /settings → 🛠️ una por una ✨"
 FAQ_INLINE = "✨ en cualquier chat escribe @ y mi nombre, un espacio, y pega un link~ escoges lo que quieres y lo publico ahí mismo 💕"
 FAQ_SHARE = "📢 si el patrón conectó un canal, sale un botón de Compartir debajo de tus descargas por 30 segundos~ lo tocas y publico el mismo video ahí, sin volver a descargarlo ✨"
 FAQ_LIVE = "🔴 /live + el link de un stream y grabo hasta 3:30 (45 min con archivos grandes)~ quieres menos? /live link 1:00. ya terminó? toca Parar y enviar (o /livestop) 💕"
 FAQ_TRIM = "✂️ pon /trim 0:10-0:45 en el texto del video (o respóndele con eso) y te corto esa parte rápido~ lo quieres perfecto? /trim exact 0:10-0:45 ✨ videos de hasta {edit}"
 FAQ_CONVERT = "🔄 manda el video con /convert como texto (o respóndele /convert) y lo dejo como mp4 normal que se ve en todos lados~ hasta {edit} 💕"
 FAQ_AUDIO = "🎧 /audio + un link te da solo el sonido en mp3~ o responde /audio a un video que ya tengas ✨"
-FAQ_BIG = "📏 puedo mandar videos de hasta {send}~ si uno pesa mucho, escojo una calidad más bajita o lo apachurro para que quepa (puede tardar unos minutos) 💕"
+FAQ_BIG = "📏 puedo mandar videos de hasta {send}~ si uno pesa mucho, escojo una calidad más bajita o lo encojo para que quepa (puede tardar unos minutos) 💕"
 FAQ_PHOTOS = "🖼️ sipi!! manda el link de una publicación y saco todas sus fotos y videos, álbumes también~ 💕"
 FAQ_STATS = "📊 manda /info para ver tus estadísticas~ cuántas cosas has descargado y más ✨"
 FAQ_VANISH = "🧹 mis respuestas y tus comandos se borran después de un minuto para que el chat quede ordenadito~ tus descargas se quedan para siempre 💕"
-FAQ_QUEUE = "⏳ manda /status para ver la fila~ los videos grandes tardan más porque los apachurro, y los links de instagram esperan su turno para cuidar la cuenta 💕"
+FAQ_QUEUE = "⏳ manda /status para ver la fila~ los videos grandes tardan más porque los encojo, y los links de instagram esperan su turno para cuidar la cuenta 💕"
 FAQ_FAILED = "💔 a veces una publicación es privada, la borraron o necesita una sesión que no tengo~ intenta en un ratito, y si sigue fallando, avísale al patrón 🥺"
 FAQ_SITES = "🔗 tiktok, instagram (posts, reels, historias), x, reddit, youtube, facebook, clips de twitch, 4chan y muchos más~ solo manda el link y lo intento 💕"
 FAQ_SETTINGS = "⚙️ manda /settings y escoge una vibra: Limpio, Coleccionista o 🕵️ Privado~ o elige las cosas una por una 💖"
@@ -814,7 +814,7 @@ HELP_TOPICS = [[("🔗 Links", "links"), ("✂️ Editar videos", "edit")], [("�
 BACK = "‹ Atrás"
 
 # --- su perfil de Telegram y el menú "/" -----------------------------------------------------------
-BOT_SHORT_DESCRIPTION = "tu sacadora de videos favorita 🎀 manda un link de tiktok, insta, x, reddit, youtube y más y te lo traigo~"
+BOT_SHORT_DESCRIPTION = "tu bot favorita para bajar videos 🎀 manda un link de tiktok, insta, x, reddit, youtube y más y te lo traigo~"
 BOT_DESCRIPTION = ("holiii, soy pochi! 💕\n"
                    "mándame un link y te saco el video o las fotos ✨\n"
                    "funciono con tiktok, instagram, x, reddit, youtube, facebook y muchos más.\n"

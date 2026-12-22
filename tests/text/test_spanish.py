@@ -108,3 +108,26 @@ def test_the_settings_menus_have_spanish_too():
         assert fields(menus.TABLE["es"][key]) == fields(text), key
     home = menus.TABLE["es"]["home"].lower()
     assert "usted" not in home and "tu " in home or "tus " in home
+
+
+MASCULINE_AT_USER = r"\b(tranquilito|desconocido|lo atiendo|atendiéndolo|atenderlo|listo ~|bienvenido)\b"
+MORE_REGIONAL = r"\b(tantito|de plano|porras|manita de gato|qué onda|apachurr\w*|al toque)\b|\bde una(?=$|[\n,.!?])"
+ENGLISH_PET_NAMES = r"\b(hun|bae|sweetie|cutiepie|babe)\b"
+BROKEN = ("un graciecitas", "otro largo", "de tú y yo", "sacadora", "uno por uno")
+
+
+def test_no_masculine_words_aimed_at_the_user_or_mixed_regions_or_english_pet_names():
+    for mod in (pochi_es, normal_es):
+        for line in all_lines(mod):
+            low = line.lower()
+            assert not re.search(MASCULINE_AT_USER, low), line
+            assert not re.search(MORE_REGIONAL, low), line
+            assert not re.search(ENGLISH_PET_NAMES, low), line
+            assert not any(b in low for b in BROKEN), line
+    for text in menus.TABLE["es"].values():
+        assert "quemad" not in text.lower() and "uno por uno" not in text.lower(), text
+
+
+def test_the_concierge_says_difuminar_not_blur():
+    for name in ("BLURRED", "UNBLURRED", "BLUR_TOO_LATE", "BLUR_ALBUM"):
+        assert "blur" not in getattr(normal_es, name).lower(), name
