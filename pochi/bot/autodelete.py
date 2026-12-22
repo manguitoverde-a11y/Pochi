@@ -1,5 +1,6 @@
-"""Tidying up: commands, their replies, nudges, failed downloads and update notices disappear after a while
-(settings.cleanup_after_s). Downloads, milestones, the Sunday report and warnings stay.
+"""Tidying up: commands, their replies, nudges and update notices disappear after a while
+(settings.cleanup_after_s). Downloads, milestones, the Sunday report, warnings and a failed link's note
+(🧱 the link tucked inside, bot/status.py) stay.
 
 The list of messages to delete lives in the database, so a restart or /update doesn't leave any behind.
 While a handler runs, `tidying` collects the text messages Pochi sends back to that chat (the request

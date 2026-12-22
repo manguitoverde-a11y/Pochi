@@ -11,7 +11,8 @@ from aiogram import Bot
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter,
                                 TelegramServerError)
 from aiogram.types import (FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaAnimation, InputMediaAudio,
-                           InputMediaDocument, InputMediaPhoto, InputMediaVideo, Message, ReplyParameters)
+                           InputMediaDocument, InputMediaPhoto, InputMediaVideo, LinkPreviewOptions, Message,
+                           ReplyParameters)
 
 from ..core.models import MediaItem
 from .download_errors import map_download_error
@@ -212,10 +213,14 @@ class AiogramApi:
         except TelegramAPIError as e:
             log.debug("could not set buttons: %s", e)
 
-    async def send_text(self, chat_id: int, text: str, reply_to: int | None = None, buttons=None) -> int:
+    async def send_text(self, chat_id: int, text: str, reply_to: int | None = None, buttons=None,
+                        html: bool = False) -> int:
+        """html=True: the text is Telegram HTML (a failed link tucked into its note), without a link preview."""
         rp = ReplyParameters(message_id=reply_to, allow_sending_without_reply=True) if reply_to else None
+        extra = {"parse_mode": "HTML", "link_preview_options": LinkPreviewOptions(is_disabled=True)} if html else {}
         try:
-            msg = await self.bot.send_message(chat_id, text, reply_parameters=rp, reply_markup=keyboard(buttons))
+            msg = await self.bot.send_message(chat_id, text, reply_parameters=rp, reply_markup=keyboard(buttons),
+                                              **extra)
         except TelegramAPIError as e:
             raise translate(e) from None
         return msg.message_id

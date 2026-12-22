@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import html
+import dataclasses
 from collections import Counter
 import contextlib
 import logging
@@ -276,7 +278,22 @@ class Pipeline:
             return DEFAULTS[key]
         return await self.d.prefs.get(job.user_id, key)
 
-    async def _after_delivery(self, job: Job, files: list, caption: str, message_ids: list[int]) -> None:
+    async def _link_mode(self, job: Job) -> str:
+        """🧹 Delete my link: "delete", "caption" (🔗 tucked in the caption) or "keep"."""
+        if self.d.prefs is not None and hasattr(self.d.prefs, "link_mode"):
+            return await self._safe(self.d.prefs.link_mode(job.user_id)) or "delete"
+        return "delete" if await self._pref(job, "delete_link") else "keep"
+
+    async def _with_source(self, job: Job, caption: str) -> str:
+        """🔗 Their link, tucked at the end of the caption (only on what they get: never in the cache or a share)."""
+        url = job.payload.get("url")
+        if not url or job.payload.get("inline") or await self._link_mode(job) != "caption":
+            return caption
+        link = f'<a href="{html.escape(url, quote=True)}">{html.escape(M.SOURCE_LINK, quote=False)}</a>'
+        return f"{caption}\n{link}" if caption else link
+
+    async def _after_delivery(self, job: Job, files: list, caption: str, message_ids: list[int],
+                              plain_caption: str | None = None) -> None:
         if job.payload.get("inline"):   # 📲 the placeholder in the other chat becomes the video
             from ..bot.inline import finish_inline
             await self._safe(finish_inline(self.d.api, job, files, caption))
@@ -292,7 +309,8 @@ class Pipeline:
                      if self.d.findsubs else [])
         audio_rows = ((await self._safe(self.d.audio.offer(job, files, caption)) or [])
                       if self.d.audio and single else [])
-        share_rows = ((await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files, caption,
+        share_rows = ((await self._safe(self.d.sharing.offer(job.user_id, job.chat_id, files,
+                                                             caption if plain_caption is None else plain_caption,
                                                              message_ids)) or [])
                       if self.d.sharing is not None else [])
         if single:   # 🔘 one rule for every button: it stays, or it goes after a while (bot/buttons.py)
@@ -304,7 +322,7 @@ class Pipeline:
                                                          buttons=self.d.blur.rows(blur_tok)))
             if note and self.d.cleaner is not None:
                 await self._safe(self.d.cleaner.later(job.chat_id, note, after=BRIEF_S))
-        if await self._pref(job, "delete_link") and not job.payload.get("keep_message"):
+        if await self._link_mode(job) != "keep" and not job.payload.get("keep_message"):
             # the link, or the message with /trim, /convert or /audio (💬 Find subtitles keeps the video)
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
                 await self._safe(self.d.api.delete(job.chat_id, job.message_id))
@@ -354,9 +372,10 @@ class Pipeline:
                 self._fact(job, cache_hit=True, files=len(sent_files))
                 await report(sending_stage({f.kind for f in sent_files}))
                 try:
-                    ids = await deliver_cached(self.d.api, job.chat_id, sent_files, caption)
+                    shown = await self._with_source(job, caption)
+                    ids = await deliver_cached(self.d.api, job.chat_id, sent_files, shown)
                     await self._count(job, [f.kind for f in sent_files], 0)
-                    await self._after_delivery(job, sent_files, caption, ids)
+                    await self._after_delivery(job, sent_files, shown, ids, plain_caption=caption)
                     return
                 except PermanentSendError as e:
                     # File IDs only work for the bot that uploaded them (e.g. after switching tokens):
@@ -392,13 +411,15 @@ class Pipeline:
             else:
                 result.items = [await make_telegram_ready(ctx, it) for it in result.items]
         log.info("Processed in %.0f s -> %s", time.monotonic() - t0, _mb(i.path for i in result.items))
-        sent = await self._send(job, result, report, ctx)
+        shown = await self._with_source(job, result.caption)
+        sent = await self._send(job, dataclasses.replace(result, caption=shown), report, ctx)
         if self.d.settings.cache_enabled and sent:
             for k in [key, *result.cache_keys]:
                 await self.d.db.cache_put(k, [{"kind": f.kind, "file_id": f.file_id, **({"size": f.size} if f.size else {})} for f in sent],
                                           result.caption, self.d.clock())
         await self._count(job, [i.kind for i in result.items], downloaded)
-        await self._after_delivery(job, sent, result.caption, [f.message_id for f in sent if f.message_id])
+        await self._after_delivery(job, sent, shown, [f.message_id for f in sent if f.message_id],
+                                   plain_caption=result.caption)
 
     async def _live(self, job: Job, ctx: JobContext, report) -> None:
         """/live: record a stream (3:30, or 45 min with 🚀 Big files), then send it like any video: copied,

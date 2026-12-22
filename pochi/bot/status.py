@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import contextlib
 import logging
 import random
@@ -255,10 +256,16 @@ class ChatStatusReporter:
         for key in [k for k in self._began if k[0] == job.id]:
             del self._began[key]
 
+    link_mode = None   # async (user id) -> "delete" | "caption" | "keep" (🧹 Delete my link), set by the app
+
     async def failed(self, job: Job, text: str) -> None:
         self._forget(job)
         await self.stop(job)
         msg = f"{M.FAILED_PREFIX}{text}"
+        url = (job.payload or {}).get("url")
+        if url and job.kind == "link" and job.site != "torrent" and not self._inline(job):
+            await self._failed_link(job, msg, url)
+            return
         if self._inline(job):   # the placeholder in the other chat says what went wrong (and stays)
             await self.api.edit_inline_text(self._inline(job), msg)
             return
@@ -269,6 +276,28 @@ class ChatStatusReporter:
             shown = await self.api.send_text(job.chat_id, msg, reply_to=job.message_id)
         if self.cleaner is not None:
             await self.cleaner.later(job.chat_id, shown, job.message_id)
+
+
+    async def _failed_link(self, job: Job, msg: str, url: str) -> None:
+        """🧱 A wall of videos: the failed link leaves the chat, and lives on inside a note that stays, ready to
+        retry. A fresh note, not the edited status: a reply to a deleted message would show "Deleted message"."""
+        note = f'{html.escape(msg, quote=False)}\n<a href="{html.escape(url, quote=True)}">{html.escape(M.FAILED_LINK, quote=False)}</a>'
+        try:
+            await self.api.send_text(job.chat_id, note, html=True)
+        except Exception:   # Telegram refused it (a very odd link?): the plain error instead, tidied as before
+            log.warning("failed-link note refused, sending the plain error")
+            shown = await self.api.send_text(job.chat_id, msg, reply_to=job.message_id)
+            if self.cleaner is not None:
+                await self.cleaner.later(job.chat_id, shown, job.status_message_id)
+            return
+        mode = "delete"
+        if self.link_mode is not None:
+            with contextlib.suppress(Exception):
+                mode = await self.link_mode(job.user_id)
+        for mid in ([job.status_message_id] if job.status_message_id else []) + \
+                   ([job.message_id] if mode != "keep" else []):
+            with contextlib.suppress(Exception):
+                await self.api.delete(job.chat_id, mid)
 
 
 class AdminNotifier:

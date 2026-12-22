@@ -235,3 +235,23 @@ async def test_tapping_share_twice_fast_posts_once(db):
     results = await asyncio.gather(s.share(token, ADMIN), s.share(token, ADMIN))
     assert sorted(ok for _, ok in results) == [False, True]
     assert len([c for c in api.calls if c[0] != "buttons"]) == 1
+
+
+# ---- 🧹 Delete my link: delete · 🔗 tuck it in the caption · keep ---------------------------------------------
+
+async def test_delete_my_link_has_three_modes_and_old_choices_carry_over(db):
+    p = Prefs(db)
+    assert await p.link_mode(5) == "delete"                         # the default, as before
+    assert [await p.next_link_mode(5) for _ in range(3)] == ["caption", "keep", "delete"]
+    await db.pref_set(6, "delete_link", "0")                        # someone who had switched it off
+    assert await p.link_mode(6) == "keep"
+    await db.pref_set(7, "delete_link", "1")
+    assert await p.link_mode(7) == "delete"
+
+
+def test_the_link_switch_shows_its_mode_and_explains_each():
+    from pochi.bot.prefs import popup
+    marks = [settings_view({}, page="dl", link=m)[1][1][0][0] for m in ("delete", "caption", "keep")]
+    assert marks == ["🧹 Delete my link  🟢", "🧹 Delete my link  🔗", "🧹 Delete my link  ⚪"]
+    assert "caption" in popup("delete_link", "caption") and "source" in popup("delete_link", "caption")
+    assert len({popup("delete_link", m) for m in ("delete", "caption", "keep")}) == 3

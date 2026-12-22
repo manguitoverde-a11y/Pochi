@@ -27,10 +27,14 @@ POPUPS = {
     ("tiktok_music", False): "⚪ TikTok music: off\nPhoto slideshows from TikTok come without the song.",
     ("delete_link", True): "🧹 Delete my link: on\nYour link disappears once the video arrives.",
     ("delete_link", False): "⚪ Delete my link: off\nYour links stay in the chat.",
+    ("delete_link", "delete"): "🧹 Delete my link: on\nYour link disappears once the video arrives.",
+    ("delete_link", "caption"): "🔗 Delete my link: tuck it in the caption\nYour link disappears, and the video's "
+                                "caption ends with a tappable 🔗 source.",
+    ("delete_link", "keep"): "⚪ Delete my link: off\nYour links stay in the chat.",
     ("milestones", True): "🎉 Milestones: on\nA little party at your 10th, 50th, 100th… download.",
     ("milestones", False): "⚪ Milestones: off\nNo milestone messages.",
     ("use_name", True): "🏷️ Use my name: on\nPochi sometimes calls you by your name, or a cute version of it.",
-    ("use_name", False): "⚪ Use my name: off\nPochi only uses cutie and babe.",
+    ("use_name", False): "⚪ Use my name: off\nPochi only uses pet names like cutie and bestie.",
     ("ai", True): "🧠 AI: on\nOnce a day, while she's idle, she writes fresh lines and uses them all day. "
                   "First time: a few minutes to download the model.",
     ("ai", False): "⚪ AI: off\nBack to her saved lines. Its memory is freed right away.",
@@ -91,6 +95,17 @@ class Prefs:
         await self.db.pref_set(user_id, "spoiler", {"off": "0", "always": "1", "ask": "ask"}[new])
         return new
 
+    async def link_mode(self, user_id: int) -> str:
+        """🧹 "delete" (the default, an old on), "caption" (🔗 deleted but tucked in the caption) or "keep"."""
+        value = await self.db.pref_get(user_id, "delete_link")
+        return {"0": "keep", "caption": "caption"}.get(value or "", "delete")
+
+    async def next_link_mode(self, user_id: int) -> str:
+        """The 🧹 switch: delete → 🔗 caption → keep → delete."""
+        new = {"delete": "caption", "caption": "keep", "keep": "delete"}[await self.link_mode(user_id)]
+        await self.db.pref_set(user_id, "delete_link", {"delete": "1", "caption": "caption", "keep": "0"}[new])
+        return new
+
     async def sub_lang(self, user_id: int) -> str:
         value = await self.db.pref_get(user_id, "sub_lang")
         return value if value in LANGS else SUB_LANG_DEFAULT
@@ -121,13 +136,14 @@ ON, OFF = "🟢", "⚪"
 
 
 SPOILER_MARK = {"off": OFF, "always": ON, "ask": "🕵️‍♀️"}
+LINK_MARK = {"delete": ON, "caption": "🔗", "keep": OFF}
 
 
 BACK = [("‹ Back", "set:home")]
 # 🗂️ /settings is a small menu: pick a topic, see only its switches (what each does pops up when tapped).
 PAGES = {
     "home": "⚙️ Your settings\nPick a topic.",
-    "dl": "📥 Downloads\n🎵 The song on TikTok photo posts\n🧹 Delete your link once it arrives\n"
+    "dl": "📥 Downloads\n🎵 The song on TikTok photo posts\n🧹 Your link: 🟢 deleted · 🔗 tucked in the caption · ⚪ kept\n"
           "🌫️ Blur: ⚪ never · 🟢 always · 🕵️‍♀️ you choose",
     "subs": "💬 Subtitles\nLanguage: the one I look for\nStyle: 📎 a file (instant) or 🔥 burned in (slow)",
     "me": "🎀 Pochi\n🎩 Concierge: calm, formal messages\n🏷️ Your name: she calls you by it now and then\n"
@@ -138,11 +154,13 @@ PAGE_OF = {"tiktok_music": "dl", "delete_link": "dl", "spoiler": "dl", "mileston
 
 def settings_view(values: dict[str, bool], persona: str = M.DEFAULT, is_boss: bool = False,
                   spoiler: str | None = None, sub_lang: str = SUB_LANG_DEFAULT, sub_style: str = "attach",
-                  page: str = "home") -> tuple[str, list[list[tuple[str, str]]]]:
+                  page: str = "home", link: str | None = None) -> tuple[str, list[list[tuple[str, str]]]]:
     """One page of the /settings menu (plain words for everyone; the boss also gets 👑 Boss on the topics)."""
     def switch(k: str) -> list:
         if k == "spoiler":
             mark = SPOILER_MARK[spoiler or ("always" if values.get(k, DEFAULTS[k]) else "off")]
+        elif k == "delete_link":
+            mark = LINK_MARK[link or ("delete" if values.get(k, DEFAULTS[k]) else "keep")]
         else:
             mark = ON if values.get(k, DEFAULTS[k]) else OFF
         return [(f"{LABELS[k]}  {mark}", f"pref:{k}")]

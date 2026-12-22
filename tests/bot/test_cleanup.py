@@ -173,3 +173,45 @@ async def test_passing_boss_notes_vanish_but_plain_ones_stay(db):
     await c.sweep()
     assert api.deleted == [(7, 501)]
 
+
+
+class HtmlApi(Api):
+    def __init__(self):
+        super().__init__()
+        self.html = []
+
+    async def send_text(self, chat_id, text, reply_to=None, html=False):
+        (self.html if html else self.sent).append((text, reply_to) if html else text)
+        return 500 + len(self.sent) + len(self.html)
+
+
+@pytest.mark.anyio
+async def test_a_failed_link_leaves_a_note_with_the_link_inside_and_the_link_goes(db):
+    """🧱 The chat stays a wall of videos: the failed link lives on, tucked in Pochi's note, ready to retry."""
+    clock, api = Clock(), HtmlApi()
+    c = Cleaner(db, api, 60, clock)
+    status = ChatStatusReporter(api, cleaner=c)
+    job = Job(id="J1", user_id=1, chat_id=5, message_id=10, kind="link",
+              payload={"url": "https://tiktok.com/@a/video/1?x=1&y=<2>"}, site="tiktok", status_message_id=11)
+    await status.failed(job, "it's <gone>")
+    (text, reply_to), = api.html
+    assert reply_to is None                                          # a fresh note: no "deleted message" quote
+    assert "it's &lt;gone&gt;" in text and 'href="https://tiktok.com/@a/video/1?x=1&amp;y=&lt;2&gt;"' in text
+    assert sorted(api.deleted) == [(5, 10), (5, 11)]                 # the link and the "working on it" message
+    clock.now += 3600
+    await c.sweep()
+    assert sorted(api.deleted) == [(5, 10), (5, 11)]                 # the note stays
+
+
+@pytest.mark.anyio
+async def test_keep_my_link_keeps_it_after_a_failure_too(db):
+    api = HtmlApi()
+
+    async def keep_mode(uid):
+        return "keep"
+    status = ChatStatusReporter(api, cleaner=Cleaner(db, api, 60, Clock()))
+    status.link_mode = keep_mode
+    job = Job(id="J1", user_id=1, chat_id=5, message_id=10, kind="link", payload={"url": "https://x.com/a/status/1"},
+              site="x", status_message_id=11)
+    await status.failed(job, "it's gone")
+    assert api.html and api.deleted == [(5, 11)]

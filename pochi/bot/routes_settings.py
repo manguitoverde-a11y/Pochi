@@ -23,7 +23,7 @@ async def _view(app: AppState, uid: int, persona: str | None = None, page: str =
     return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
                          is_boss=is_admin(uid, app.settings), spoiler=await app.prefs.spoiler_mode(uid),
                          sub_lang=await app.prefs.sub_lang(uid), sub_style=await app.prefs.sub_style(uid),
-                         page=page)
+                         page=page, link=await app.prefs.link_mode(uid))
 
 
 @router.callback_query(F.data.startswith("set:"))
@@ -133,6 +133,8 @@ async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
         return
     if key == "spoiler":   # 🌫️ three states: off → always → 🕵️‍♀️ per video
         state = await app.prefs.next_spoiler(cb.from_user.id)
+    elif key == "delete_link":   # 🧹 three states: delete → 🔗 tucked in the caption → keep
+        state = await app.prefs.next_link_mode(cb.from_user.id)
     else:
         state = await app.prefs.toggle(cb.from_user.id, key)
     _, rows = await _view(app, cb.from_user.id, page=PAGE_OF.get(key, "home"))

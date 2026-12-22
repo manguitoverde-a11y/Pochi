@@ -38,6 +38,8 @@ WORKING = (
     "⏳ Seeing to it personally.",
 )
 FAILED_PREFIX = "❌ "
+FAILED_LINK = "🔗 Your link, should you wish to try again"     # 🧱 under a failed download: the link itself, tucked in
+SOURCE_LINK = "🔗 Source"     # 🔗 Delete my link → tuck it in the caption
 
 # --- why a job failed ------------------------------------------------------------------------------
 UNSUPPORTED = (

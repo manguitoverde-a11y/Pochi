@@ -1323,3 +1323,28 @@ async def test_a_job_can_carry_its_own_cache_key(env):
     again.id, again.payload["cache_key"] = "DEF456", "torrent:abc"
     await run(deps, again)
     assert len(src.calls) == 1 and deps.api.cached == ["FID"]
+
+
+async def test_tuck_it_in_the_caption_adds_the_source_but_the_cache_never_keeps_it(env):
+    """🔗 The link goes, but the video's caption ends with a tappable source. Someone else sending the same
+    link gets Telegram's copy without anybody's link in it."""
+    from pochi.bot.prefs import Prefs
+    deps, src, tmp = env
+    deps.prefs = Prefs(deps.db)
+    await deps.db.pref_set(5, "delete_link", "caption")
+    await run(deps, link("https://y/1"))
+    assert deps.api.captions[-1].startswith("cap\n") and 'href="https://y/1"' in deps.api.captions[-1]
+    assert await deps.db.cache_get("https://y/1") == ([{"kind": "photo", "file_id": "FID"}], "cap")
+    got = []
+
+    async def cached_one(chat_id, f, caption):
+        got.append(caption)
+    deps.api.send_cached_one = cached_one
+    again = link("https://y/1")
+    again.id = "DEF456"
+    await run(deps, again)
+    assert 'href="https://y/1"' in got[-1]
+    friend = Job(id="FRI001", user_id=6, chat_id=6, message_id=1, kind="link", payload={"url": "https://y/1"},
+                 site="youtube")
+    await run(deps, friend)
+    assert got[-1] == "cap"                                        # 🧹 their default: nothing tucked in

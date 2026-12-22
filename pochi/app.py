@@ -229,6 +229,7 @@ async def amain() -> None:
                 ig_guard=ig_guard, sessions=sessions, api=api, status=status, notifier=notifier,
                 scratch=scratch, settings=settings)
     deps.prefs = Prefs(db)
+    status.link_mode = deps.prefs.link_mode   # 🧱 a failed link: tucked in the note, gone from the chat
     buttons = Buttons(db, api)   # 🔘 every button under a download: stays, or goes after a while (saved)
     cleaner.buttons = buttons
     deps.buttons, deps.cleaner = buttons, cleaner

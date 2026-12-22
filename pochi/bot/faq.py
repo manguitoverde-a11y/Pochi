@@ -65,9 +65,11 @@ TOPICS = (
     Topic("delete_link", r"(delete|remove|borr|elimin|quit)\w*\s+(my\s+|mi\s+|mis\s+|el\s+|the\s+|los\s+)?"
                          r"(links?|enlaces?|urls?)\b",
           "🧹 yep!! /settings → 🧹 Delete my link. while it's on (it starts on), ur link disappears once the "
-          "video arrives, so the chat stays clean 💕",
+          "video arrives, so the chat stays clean 💕 tap again for 🔗: still gone, but tucked in the caption. "
+          "if one fails, ur link waits inside my note so u can retry",
           "🧹 Certainly. /settings → 🧹 Delete my link. While it's on (it starts on), your link is removed "
-          "once the video arrives."),
+          "once the video arrives. Tap again for 🔗: removed, but kept in the video's caption. "
+          "If a download fails, your link is kept inside my note so you can try again."),
     Topic("privacy", r"privac|\b(save|store|keep|log|track|guard)\w*\s+(my|mis|mi)\b|\bdatos\b|\bseguro\b",
           "🔒 i never save ur links, only which site it was, for the stats~ files are deleted from the Pi once "
           "they're sent 💕",
