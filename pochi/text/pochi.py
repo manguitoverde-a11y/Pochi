@@ -761,3 +761,78 @@ INFO_BYTES = "💾 <b>all together:</b> {size}"
 INFO_TOP = "🌟 <b>ur faves:</b>"
 INFO_NONE = "nothing yet, send me a link 🥺"
 INFO_NEVER = "not yet"
+
+# --- the FAQ: answers to questions about what she does (bot/faq.py matches the question) -------------
+FAQ_TIKTOK_MUSIC = '🎵 tiktok photo slideshows come without the song, unless u pick 🔗 Collector in /settings (or turn the song on one by one)~ then it comes too ✨'
+FAQ_TORRENTS = "🏴\u200d☠️ send me a magnet link and i grab it through Seedr, so ur home stays hidden~ when it's done i show u the files to pick 💕 (if the boss turned torrents on for everyone)"
+FAQ_SUBTITLES = '💬 torrent movies come with a Find subtitles button (pick ur language in /settings)~ got ur own .srt? send it as a reply to the video with /subs as its caption and i burn them in ✨ off a bit? /subs +2 or /subs -1 💕'
+FAQ_WHATSAPP = "📱 whatsapp won't play big videos in the chat~ in whatsapp tap 📎 Attach → Document and pick the video. ur friends download it, then it plays 💕"
+FAQ_INSTAGRAM = '📸 instagram gets grumpy if i download too fast, so the boss sets a daily limit and i space the links out~ /status shows how many are left today 💕'
+FAQ_DELETE_LINK = 'yep!! in /settings, 🧼 Clean deletes ur link once the video arrives (it starts that way) and 🔗 Collector tucks it in the caption instead 💕 if one fails, ur link waits inside my note so u can retry'
+FAQ_PRIVACY = "🔒 i never save ur links, only which site it was, for the stats~ files are deleted from the Pi once they're sent 💕"
+FAQ_BLUR = '🌫️ pick 🕵️ Private in /settings and everything arrives blurred~ or choose blur one by one: never, always, or a Blur button under each download for 1 minute 💕'
+FAQ_MILESTONES = '🎉 milestones are little parties when u reach 10, 50, 100, 250, 500, 1,000 downloads and beyond~ turn them off in /settings → 🛠️ one by one if u want 💖'
+FAQ_CONCIERGE = '🎩 the concierge is my calm, fancy voice~ same me, just formal. switch it in /settings → 🛠️ one by one ✨'
+FAQ_INLINE = '✨ in any chat, type @ and my name, a space, then paste a link~ pick what u want and i post it right there 💕'
+FAQ_SHARE = '📢 if the boss linked a channel, a Share button shows under ur downloads for 30 seconds~ tap it and i post the same video there, no re-download ✨'
+FAQ_LIVE = "🔴 /live + a stream link and i'll record up to 3:30 of it (45 min with big files)~ want less? /live link 1:00. done early? tap Stop and send (or /livestop) 💕"
+FAQ_TRIM = "✂️ put /trim 0:10-0:45 in the video's caption (or reply to the video with it) and i cut that part fast~ need it perfect? /trim exact 0:10-0:45 ✨ videos up to {edit}"
+FAQ_CONVERT = '🔄 send the video with /convert as the caption (or reply /convert to it) and i make it a normal mp4 that plays everywhere~ up to {edit} 💕'
+FAQ_AUDIO = '🎧 /audio + a link gives u just the sound as an mp3~ or reply /audio to a video u already have ✨'
+FAQ_BIG = '📏 i can send videos up to {send}~ if one is too big, i pick a smaller quality or squish it to fit (can take a few minutes) 💕'
+FAQ_PHOTOS = '🖼️ yep!! send a post link and i grab all its photos and videos, albums too~ 💕'
+FAQ_STATS = "📊 send /info to see ur stats~ how many things u've downloaded and more ✨"
+FAQ_VANISH = '🧹 my answers and ur commands vanish after a minute to keep our chat tidy~ ur downloads stay forever 💕'
+FAQ_QUEUE = '⏳ send /status to see the line rn~ big videos take longer cuz i squish them, and instagram links wait their turn so the account stays safe 💕'
+FAQ_FAILED = "💔 sometimes a post is private, deleted, or needs a login i don't have~ try again in a bit, and if it keeps failing, tell the boss 🥺"
+FAQ_SITES = "🔗 tiktok, instagram (posts, reels, stories), x, reddit, youtube, facebook, twitch clips, 4chan and lots more~ just send the link and i'll try 💕"
+FAQ_SETTINGS = '⚙️ send /settings and pick a vibe: Clean, Collector or 🕵️ Private~ or choose things one by one 💖'
+FAQ_ABOUT = "💖 i'm pochi!! send me a link and i bring the video or photos right here~ i can also trim, convert, grab audio and record lives. tap /help for everything ✨"
+
+# --- buttons and short replies under downloads (plain words, the same for both voices) ------------------
+BLUR_BUTTON = "🕵️‍♀️ Blur"
+AUDIO_BUTTON = "🎧 Just the audio"
+AUDIO_ALREADY = "🎧 Already on it."
+AUDIO_GETTING = "🎧 Getting the audio…"
+NOT_YOURS = "That video is not yours."
+STOP_BUTTON = "⏹ Stop and send"
+SUBS_BUTTON = "💬 Find subtitles"
+SUBS_PICK = "💬 Find subtitles for:"
+SUBS_OLD_BUTTON = "That button is too old, sorry."
+SUBS_ALREADY = "💬 Already on it."
+SUBS_NOT_CONNECTED = "OpenSubtitles isn't connected yet. Boss: send /opensubs to connect it."
+SUBS_LOOKING = "💬 Looking for {lang} subtitles…"
+SUBS_NONE = "💬 No {lang} subtitles found for this one. If you have the file, send it with /subs."
+SUBS_NONE_SHORT = "No {lang} subtitles found"
+SUBS_FAILED_SHORT = "Couldn't get subtitles"
+SUBS_FOUND = "💬 Found {lang} subtitles{exact}{left}, getting them ready…"
+SUBS_FOUND_SHORT = "Found {lang} subtitles"
+SUBS_EXACT = " (made for this exact video)"
+SUBS_LEFT = " · {n} left today"
+SUBS_LANGS = {"en": "English", "es": "Spanish", "pt": "Portuguese"}
+
+# --- /help's topic buttons ---------------------------------------------------------------------------
+HELP_TOPICS = [[("🔗 Links", "links"), ("✂️ Edit videos", "edit")], [("💬 Subtitles", "subs"), ("🏴‍☠️ Torrents", "torrents")],
+               [("🎀 Your stuff", "you")]]
+BACK = "‹ Back"
+
+# --- her Telegram profile and the friends' "/" menu (applied at startup by app.apply_identity) ---------
+# The "about" line on the profile (Telegram: 120 characters max).
+BOT_SHORT_DESCRIPTION = "ur lil video grabber 🎀 send a link from tiktok, insta, x, reddit, youtube & more and i'll bring it back~"
+# Shown in an empty chat before someone presses Start (512 max).
+BOT_DESCRIPTION = ("kyaa~ i'm pochi! 💕\n"
+                   "send me a link and i'll grab the video or photos for u ✨\n"
+                   "works with tiktok, instagram, x, reddit, youtube, facebook and lots more.\n"
+                   "psst… i'm a private bot, only the boss's besties can use me 🎀")
+MENU_COMMANDS = [   # 🗂️ the "/" menu (a list: a tuple would be a pool of lines): just the everyday ones (everything else is in /help and still works)
+    ("start", "say hi to pochi 💕"),
+    ("help", "what i can do, by topic ✨"),
+    ("settings", "ur options 🎀"),
+    ("info", "ur stats 📊"),
+    ("status", "how long the line is ⏳"),
+    ("audio", "just the sound, as mp3 🎧"),
+    ("live", "record a live stream 🔴"),
+    ("trim", "cut a video ✂️"),
+    ("convert", "turn a video into mp4 🎬"),
+    ("subs", "put subtitles on a video 💬"),
+]

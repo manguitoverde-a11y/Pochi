@@ -8,11 +8,10 @@ import secrets
 import time
 
 from ..core.models import Job, new_job_id
+from ..text import messages as M
 from .autodelete import keep
 from .status import queued_text
 
-ALREADY = "🎧 Already on it."   # a second tap on the same button (one MP3 per button)
-NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
 
 KV = "audio_buttons"
 KEEP = 300
@@ -41,7 +40,7 @@ class AudioButton:
             for old in sorted(data, key=lambda k: data[k].get("at", 0))[:len(data) - KEEP]:
                 data.pop(old)
         await self.db.kv_set(KV, json.dumps(data))
-        return [[("🎧 Just the audio", f"au:{tok}")]]
+        return [[(M.AUDIO_BUTTON, f"au:{tok}")]]
 
     async def tap(self, data: str, user_id: int) -> str:
         tok = (data or "").partition(":")[2]
@@ -50,9 +49,9 @@ class AudioButton:
         if entry is None:
             return "That button is too old, sorry."
         if entry["user"] != user_id:
-            return NOT_YOURS
+            return M.NOT_YOURS
         if entry.get("used") or tok in self.claimed:
-            return ALREADY
+            return M.AUDIO_ALREADY
         self.claimed.add(tok)   # no await since the check: two fast taps can't both get here
         entry["used"] = True
         await self.db.kv_set(KV, json.dumps(entries))
@@ -64,4 +63,4 @@ class AudioButton:
         job.status_message_id = await self.api.send_text(entry["chat"], queued_text(queued + running + 1, None),
                                                          reply_to=entry["message"])
         await self.queue.enqueue(job)
-        return "🎧 Getting the audio…"
+        return M.AUDIO_GETTING

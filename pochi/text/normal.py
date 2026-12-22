@@ -248,3 +248,57 @@ INFO_BYTES = "💾 <b>Total size:</b> {size}"
 INFO_TOP = "🌟 <b>Most used:</b>"
 INFO_NONE = "None yet."
 INFO_NEVER = "Not yet"
+
+# --- the FAQ: answers to questions about what she does (bot/faq.py matches the question) -------------
+FAQ_TIKTOK_MUSIC = '🎵 TikTok photo slideshows arrive without their song. Choose 🔗 Collector in /settings, or turn the song on one by one, and it comes along.'
+FAQ_TORRENTS = "🏴\u200d☠️ Send a magnet link and I'll retrieve it through Seedr, so your home connection stays out of it. When it's ready you choose which files to send. Available if the boss has enabled torrents for everyone."
+FAQ_SUBTITLES = "💬 Torrent movies come with a Find subtitles button (choose your language in /settings). With your own .srt, send it as a reply to the video with /subs as its caption and I'll burn them in. Off by a little? /subs +2 or /subs -1."
+FAQ_WHATSAPP = "📱 WhatsApp won't play large videos in the chat. In WhatsApp, tap 📎 Attach → Document and choose the video. Your friends download it, and then it plays."
+FAQ_INSTAGRAM = '📸 Instagram dislikes being rushed, so the boss sets a daily limit and I space the links out. /status shows how many remain today.'
+FAQ_DELETE_LINK = "🧹 Certainly. In /settings, 🧼 Clean removes your link once the video arrives (the default), and 🔗 Collector keeps it in the video's caption instead. If a download fails, your link is kept inside my note so you can try again."
+FAQ_PRIVACY = '🔒 Your links are never kept, only the name of the site, for the statistics. Files are deleted from the Pi once delivered.'
+FAQ_BLUR = '🌫️ Choose 🕵️ Private in /settings and everything arrives blurred. One by one, blur can be never, always, or a Blur button under each download for one minute.'
+FAQ_MILESTONES = '🎉 Milestones are a short note of celebration at 10, 50, 100, 250, 500, 1,000 downloads and beyond. They can be turned off in /settings, one by one.'
+FAQ_CONCIERGE = "🎩 The Concierge is the calm, formal voice you're reading now. It changes the tone only. Switch it in /settings, one by one."
+FAQ_INLINE = "✨ In any chat, type @ followed by my name, a space, and a link. Choose a result and I'll post it right there."
+FAQ_SHARE = "📢 When the boss has linked a channel, a Share button appears under your downloads for 30 seconds. Tap it and I'll post the same file there."
+FAQ_LIVE = '🔴 /live with a stream link records up to 3:30 (45 minutes with 🚀 Big files). For less, add a time: /live link 1:00. To finish early, tap ⏹ Stop and send (or send /livestop).'
+FAQ_TRIM = "✂️ Put /trim 0:10-0:45 in the video's caption, or reply to the video with it. For a frame-perfect cut, use /trim exact 0:10-0:45. Videos up to {edit}."
+FAQ_CONVERT = "🔄 Send the video with /convert as its caption, or reply /convert to it, and I'll return a standard MP4. Videos up to {edit}."
+FAQ_AUDIO = '🎧 /audio with a link returns only the sound, as an MP3. You may also reply /audio to a video you already have.'
+FAQ_BIG = '📏 I can send videos up to {send}. When one is larger, I choose a smaller quality or tailor it to fit, which can take a few minutes.'
+FAQ_PHOTOS = "🖼️ Certainly. Send a post link and I'll return all of its photos and videos, albums included."
+FAQ_STATS = "📊 /info shows your statistics, including how much you've downloaded."
+FAQ_VANISH = '🧹 Commands and my replies disappear after a minute to keep the chat tidy. Your downloads stay.'
+FAQ_QUEUE = '⏳ /status shows the queue. Large videos take longer to tailor, and Instagram links wait their turn to keep the account safe.'
+FAQ_FAILED = "💔 Some posts are private, deleted, or need a login I don't have. Please try again later, and if it keeps failing, let the boss know."
+FAQ_SITES = "🔗 TikTok, Instagram (posts, reels, stories), X, Reddit, YouTube, Facebook, Twitch clips, 4chan and many more. Send the link and I'll see to it."
+FAQ_SETTINGS = '⚙️ Send /settings and choose a setup: Clean, Collector or Private. Each can also be chosen one by one.'
+FAQ_ABOUT = "💖 I'm Pochi. Send me a link and I'll bring the video or photos right here. I can also trim, convert, extract audio and record live streams. /help lists everything."
+
+# --- buttons and short replies under downloads (plain words, the same for both voices) ------------------
+BLUR_BUTTON = "🕵️‍♀️ Blur"
+AUDIO_BUTTON = "🎧 Just the audio"
+AUDIO_ALREADY = "🎧 Already on it."
+AUDIO_GETTING = "🎧 Getting the audio…"
+NOT_YOURS = "That video is not yours."
+STOP_BUTTON = "⏹ Stop and send"
+SUBS_BUTTON = "💬 Find subtitles"
+SUBS_PICK = "💬 Find subtitles for:"
+SUBS_OLD_BUTTON = "That button is too old, sorry."
+SUBS_ALREADY = "💬 Already on it."
+SUBS_NOT_CONNECTED = "OpenSubtitles isn't connected yet. Boss: send /opensubs to connect it."
+SUBS_LOOKING = "💬 Looking for {lang} subtitles…"
+SUBS_NONE = "💬 No {lang} subtitles found for this one. If you have the file, send it with /subs."
+SUBS_NONE_SHORT = "No {lang} subtitles found"
+SUBS_FAILED_SHORT = "Couldn't get subtitles"
+SUBS_FOUND = "💬 Found {lang} subtitles{exact}{left}, getting them ready…"
+SUBS_FOUND_SHORT = "Found {lang} subtitles"
+SUBS_EXACT = " (made for this exact video)"
+SUBS_LEFT = " · {n} left today"
+SUBS_LANGS = {"en": "English", "es": "Spanish", "pt": "Portuguese"}
+
+# --- /help's topic buttons ---------------------------------------------------------------------------
+HELP_TOPICS = [[("🔗 Links", "links"), ("✂️ Edit videos", "edit")], [("💬 Subtitles", "subs"), ("🏴‍☠️ Torrents", "torrents")],
+               [("🎀 Your stuff", "you")]]
+BACK = "‹ Back"

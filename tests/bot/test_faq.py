@@ -54,7 +54,7 @@ def test_every_topic_has_a_sample_question():
 
 def test_blur_points_to_the_real_switch():
     a = faq.answer("How do I blur content?", "pochi", SMALL)
-    assert "/settings" in a and "Spoiler blur" in a and "🕵️‍♀️" in a
+    assert "/settings" in a and "Private" in a and "Blur button" in a
 
 
 def test_milestones_are_the_real_numbers():

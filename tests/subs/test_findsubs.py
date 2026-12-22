@@ -104,7 +104,7 @@ async def test_old_buttons_and_other_peoples_buttons(setup):
 
 async def test_the_boss_sees_the_button_even_before_connecting(tmp_path):
     """Not connected yet: the boss still gets 💬, and tapping it says how to connect (no silent hiding)."""
-    from pochi.findsubs import NOT_CONNECTED
+    from pochi.text.messages import SUBS_NOT_CONNECTED as NOT_CONNECTED
     db = await Database.open(tmp_path / "b.db")
     subs = Subs(linked=False)
 
@@ -143,7 +143,7 @@ async def test_the_status_message_stays_while_it_burns(setup):
 async def test_tapping_twice_fast_searches_once(setup):
     """A double tap must not spend two of the 5 daily downloads, or burn the movie twice."""
     import asyncio
-    from pochi.findsubs import ALREADY
+    from pochi.text.messages import SUBS_ALREADY as ALREADY
     f, api, subs, queued = setup
     rows = await f.offer(Job({"find_subs": [{"hash": "abc", "name": "Film"}]}), [SentFile("video", "F", 40)])
     first, second = await asyncio.gather(f.tap(rows[0][0][1], 7, "es"), f.tap(rows[0][0][1], 7, "es"))

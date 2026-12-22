@@ -56,7 +56,6 @@ def queued_text(position: int, ig_wait_s: float | None) -> str:
     return M.queue_message(position, ig_wait_s, time.time())
 
 
-STOP_BUTTON = "⏹ Stop and send"   # plain for everyone, like the settings menu
 
 
 def progress_bar(pct: float, cells: int = 10) -> str:
@@ -195,7 +194,7 @@ class ChatStatusReporter:
     @staticmethod
     def _buttons(job: Job, stage: str) -> dict:
         """While recording a live: the ⏹ Stop and send button (every edit has to carry it, or it disappears)."""
-        return {"buttons": [[(STOP_BUTTON, f"livestop:{job.id}")]]} if stage == "recording" else {}
+        return {"buttons": [[(M.STOP_BUTTON, f"livestop:{job.id}")]]} if stage == "recording" else {}
 
     async def _edit_status(self, job: Job, text: str, **kw) -> None:
         """Edit the job's status message; if it's gone (deleted or tidied), stop trying and let the job go on."""

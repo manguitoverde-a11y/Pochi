@@ -21,6 +21,7 @@ def _fields(s):
 
 def test_both_personas_have_every_message_with_the_same_placeholders():
     p, n = _texts(pochi), _texts(normal)
+    p = {k: v for k, v in p.items() if not k.startswith("BOT_")}   # the bot's profile is Pochi's alone
     assert set(p) == set(n)
     for k in p:
         pool = p[k] if isinstance(p[k], tuple) else (p[k],)       # Pochi can have several lines for one step

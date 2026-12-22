@@ -89,7 +89,7 @@ async def test_the_audio_status_stays_until_the_mp3_arrives(setup):
 
 async def test_tapping_twice_fast_makes_one_mp3(setup):
     import asyncio
-    from pochi.bot.audio_button import ALREADY
+    from pochi.text.messages import AUDIO_ALREADY as ALREADY
     b, api, queue = setup
     rows = await b.offer(Job("youtube"), [SentFile("video", "VID", 40)], "cap")
     first, second = await asyncio.gather(b.tap(rows[0][0][1], user_id=7), b.tap(rows[0][0][1], user_id=7))

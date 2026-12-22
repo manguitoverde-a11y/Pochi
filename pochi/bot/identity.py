@@ -4,29 +4,9 @@ from __future__ import annotations
 
 NAME = "Pochi 💕"
 
-# The "about" line on the profile (Telegram: 120 characters max).
-SHORT_DESCRIPTION = "ur lil video grabber 🎀 send a link from tiktok, insta, x, reddit, youtube & more and i'll bring it back~"
-
-# Shown in an empty chat before someone presses Start (512 max).
-DESCRIPTION = ("kyaa~ i'm pochi! 💕\n"
-               "send me a link and i'll grab the video or photos for u ✨\n"
-               "works with tiktok, instagram, x, reddit, youtube, facebook and lots more.\n"
-               "psst… i'm a private bot, only the boss's besties can use me 🎀")
-
-USER_COMMANDS = [   # 🗂️ the "/" menu: just the everyday ones (everything else is in /help and still works)
-    ("start", "say hi to pochi 💕"),
-    ("help", "what i can do, by topic ✨"),
-    ("settings", "ur options 🎀"),
-    ("info", "ur stats 📊"),
-    ("status", "how long the line is ⏳"),
-    ("audio", "just the sound, as mp3 🎧"),
-    ("live", "record a live stream 🔴"),
-    ("trim", "cut a video ✂️"),
-    ("convert", "turn a video into mp4 🎬"),
-    ("subs", "put subtitles on a video 💬"),
-]
-
-ADMIN_COMMANDS = USER_COMMANDS + [   # the rest of the boss's are in /help → 👑 Boss
+# The profile's words and the friends' "/" menu are in Pochi's voice file (text/pochi.py: BOT_SHORT_DESCRIPTION,
+# BOT_DESCRIPTION, MENU_COMMANDS), so they follow the boss's language. The boss's extra commands stay English.
+BOSS_COMMANDS = [   # the rest of the boss's are in /help → 👑 Boss
     ("users", "who can use me 👥"),
     ("update", "get the newest me 🔄"),
     ("cookies", "update site logins 🍪"),
@@ -35,3 +15,22 @@ ADMIN_COMMANDS = USER_COMMANDS + [   # the rest of the boss's are in /help → �
     ("discord", "fix link previews on Discord 🎮"),
     ("backup", "save a copy of my data 🗄️"),
 ]
+
+
+def _pochi(name: str):
+    from ..text import messages as M
+    with M.speaking("pochi"):
+        return getattr(M, name)
+
+
+def __getattr__(name: str):
+    """SHORT_DESCRIPTION, DESCRIPTION, USER_COMMANDS, ADMIN_COMMANDS: read now, in the boss's language."""
+    if name == "SHORT_DESCRIPTION":
+        return _pochi("BOT_SHORT_DESCRIPTION")
+    if name == "DESCRIPTION":
+        return _pochi("BOT_DESCRIPTION")
+    if name == "USER_COMMANDS":
+        return list(_pochi("MENU_COMMANDS"))
+    if name == "ADMIN_COMMANDS":
+        return list(_pochi("MENU_COMMANDS")) + BOSS_COMMANDS
+    raise AttributeError(name)

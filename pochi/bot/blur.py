@@ -1,4 +1,4 @@
-"""🌫️ Per-video spoiler blur: with the setting on 🕵️‍♀️ "per video", each download comes clear, with a 🕵️‍♀️ Blur button
+"""🌫️ Per-video spoiler blur: with the setting on 🕵️‍♀️ "per video", each download comes clear, with a Blur button
 for a minute. Telegram can't blur a message after it's sent, but it can swap its media for the same file
 (already on Telegram, so no re-download) with the blur on. Tapping again swaps it back.
 
@@ -9,7 +9,8 @@ from __future__ import annotations
 import secrets
 import time
 
-BUTTON = "🕵️‍♀️ Blur"
+from ..text import messages as M
+
 BLURRABLE = ("photo", "video", "animation")
 SHOW_S = 60        # the button (or the album's note) goes away after this
 KEEP_S = 180       # an offer is forgotten after this
@@ -35,7 +36,7 @@ class BlurOffers:
         return token
 
     def rows(self, token: str) -> list:
-        return [[(BUTTON, f"blur:{token}")]]
+        return [[(M.BLUR_BUTTON, f"blur:{token}")]]
 
     async def toggle(self, token: str, chat_id: int) -> bool | None:
         """Blur (or unblur) everything in that delivery. None if it's gone or someone else's."""

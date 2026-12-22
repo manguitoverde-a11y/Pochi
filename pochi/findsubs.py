@@ -10,10 +10,8 @@ import time
 
 from .bot.autodelete import keep
 from .opensubs import LANG_NAMES, SubsError
+from .text import messages as M
 
-NOT_YOURS = "That video is not yours."   # the only replies that leave the button there
-ALREADY = "💬 Already on it."   # a second tap on the same button (one search per button)
-NOT_CONNECTED = "OpenSubtitles isn't connected yet. Boss: send /opensubs to connect it."
 
 log = logging.getLogger(__name__)
 
@@ -68,9 +66,9 @@ class FindSubs:
                                       "caption": caption if len(videos) == 1 else ""}
                                      for f, i in pairs])
         if len(videos) == 1:
-            return [[("💬 Find subtitles", f"fs:{toks[0]}")]]
+            return [[(M.SUBS_BUTTON, f"fs:{toks[0]}")]]
         rows = [[(f"💬 {i['name'][:40]}", f"fs:{t}")] for (_, i), t in zip(pairs, toks)]
-        mid = await self.api.send_text(job.chat_id, "💬 Find subtitles for:", buttons=rows)
+        mid = await self.api.send_text(job.chat_id, M.SUBS_PICK, buttons=rows)
         if self.cleaner is not None and mid:
             await self.cleaner.later(job.chat_id, mid, after=NOTE_HOURS * 3600)
         return []
@@ -79,13 +77,13 @@ class FindSubs:
         """Quick: why this tap can't go ahead (None = it can)."""
         entry = (await self._all()).get((data or "").partition(":")[2])
         if entry is None:
-            return "That button is too old, sorry."
+            return M.SUBS_OLD_BUTTON
         if entry["user"] != user_id:
-            return NOT_YOURS
+            return M.NOT_YOURS
         if entry.get("used") or (data or "").partition(":")[2] in self.claimed:
-            return ALREADY
+            return M.SUBS_ALREADY
         if self.subs is None or not self.subs.connected():
-            return NOT_CONNECTED
+            return M.SUBS_NOT_CONNECTED
         return None
 
     async def tap(self, data: str, user_id: int, lang: str) -> str:
@@ -94,37 +92,36 @@ class FindSubs:
             return problem
         tok = (data or "").partition(":")[2]
         if tok in self.claimed:   # no await since check(): two fast taps can't both get past here
-            return ALREADY
+            return M.SUBS_ALREADY
         self.claimed.add(tok)
         entries = await self._all()
         entry = entries[tok]
         entry["used"] = True   # remembered, so it stays one search even after a restart
         await self.db.kv_set(KV, json.dumps(entries))
-        name = LANG_NAMES.get(lang, lang)
+        name = M.SUBS_LANGS.get(lang, LANG_NAMES.get(lang, lang))
         chat, video = entry["chat"], entry["message"]
-        status = await self.api.send_text(chat, f"💬 Looking for {name} subtitles…", reply_to=video)
+        status = await self.api.send_text(chat, M.SUBS_LOOKING.format(lang=name), reply_to=video)
         try:
             best = await self.subs.search(entry.get("hash"), entry["name"], lang)
             if best is None:
                 log.info("Subtitles: no %s ones found", name)
-                await self._end(chat, status, f"💬 No {name} subtitles found for this one. "
-                                              "If you have the file, send it with /subs.")
-                return f"No {name} subtitles found"
+                await self._end(chat, status, M.SUBS_NONE.format(lang=name))
+                return M.SUBS_NONE_SHORT.format(lang=name)
             text, left = await self.subs.download(best["file_id"])
         except SubsError as e:
             log.info("Subtitles: %s", str(e).encode("ascii", "replace").decode())
             await self._end(chat, status, f"💬 {e}")
-            return "Couldn't get subtitles"
+            return M.SUBS_FAILED_SHORT
         log.info("Subtitles: found %s ones%s, %s left today", name, " (exact match)" if best["exact"] else "",
                  left if left is not None else "?")
         keep()   # sent from a button tap: without this, the status would vanish mid-burn
         await self.queue_burn(chat_id=chat, user_id=user_id, video_message_id=video, file_id=entry["file_id"],
                               subs_text=text, status_message_id=status, video_name=entry["name"], lang=lang,
                               caption=entry.get("caption", ""))
-        exact = " (made for this exact video)" if best["exact"] else ""
-        today = f" · {left} left today" if left is not None else ""
-        await self.api.edit_text(chat, status, f"💬 Found {name} subtitles{exact}{today}! Getting them ready…")
-        return f"Found {name} subtitles!"
+        exact = M.SUBS_EXACT if best["exact"] else ""
+        today = M.SUBS_LEFT.format(n=left) if left is not None else ""
+        await self.api.edit_text(chat, status, M.SUBS_FOUND.format(lang=name, exact=exact, left=today))
+        return M.SUBS_FOUND_SHORT.format(lang=name)
 
     async def _end(self, chat: int, status: int, text: str) -> None:
         await self.api.edit_text(chat, status, text)

@@ -96,8 +96,6 @@ def speaking(persona: str | None):
 
 
 # 🗂️ /help is a small menu: pick a topic, read only that one, ‹ Back.
-HELP_TOPICS = [[("🔗 Links", "links"), ("✂️ Edit videos", "edit")], [("💬 Subtitles", "subs"), ("🏴‍☠️ Torrents", "torrents")],
-               [("🎀 Your stuff", "you")]]
 BOSS_TOPICS = [[("👥 People", "people"), ("🔧 Upkeep", "upkeep"), ("🎨 Looks", "looks")]]
 BOSS_PAGES = ("boss", "people", "upkeep", "looks")
 
@@ -108,13 +106,13 @@ def help_view(is_admin: bool, page: str = "home") -> tuple[str, list]:
     if page not in pages or page in BOSS_PAGES and not is_admin:
         page = "home"
     if page == "home":
-        rows = [[(label, f"help:{key}") for label, key in row] for row in HELP_TOPICS]
+        rows = [[(label, f"help:{key}") for label, key in row] for row in _raw("HELP_TOPICS")]
         if is_admin:
             rows[-1].append(("👑 Boss", "help:boss"))
     elif page == "boss":
-        rows = [[(label, f"help:{key}") for label, key in row] for row in BOSS_TOPICS] + [[("‹ Back", "help:home")]]
+        rows = [[(label, f"help:{key}") for label, key in row] for row in BOSS_TOPICS] + [[(_raw("BACK"), "help:home")]]
     else:
-        rows = [[("‹ Back", "help:boss" if page in BOSS_PAGES else "help:home")]]
+        rows = [[(_raw("BACK"), "help:boss" if page in BOSS_PAGES else "help:home")]]
     return pages[page], rows
 
 
