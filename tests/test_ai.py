@@ -677,3 +677,44 @@ async def test_the_old_built_in_models_move_to_the_new_default(db):
     eng2 = Measured()
     await AiSwitch(db, eng2, AiLines(Engine())).restore()
     assert eng2.model == "hf.co/someone/Tried-This:Q4_K_M"
+
+
+# --- ✍️ spelling: a small model misspells ("agn", "wudnt", "notitin'"); those lines never reach anyone ----------
+
+def test_misspelled_lines_are_thrown_away():
+    from pochi.ai.writer import check_line
+    assert "misspelled" in check_line("rn this one wudnt fit, sowwy cutie 😭", "pochi", "NOT_FOUND")
+    assert "misspelled" in check_line("try agn cutie, wass good 💀", "pochi", "NOT_FOUND")
+    assert "misspelled" in check_line("dat file has zero vid 😭", "pochi", "NOT_FOUND")       # textspeak, not her
+
+
+def test_her_own_slang_and_real_words_are_fine():
+    from pochi.ai.words import unknown
+    assert unknown("omg sowwy pookie, lemme try that again rn, i'm gonna get it 4 u 💕") == []
+    assert unknown("no worries bae, instagram's being lazy, u'll get it in 2 min (｡•̀ᴗ-)✧") == []
+    assert unknown("shouldn't, didn't, worries, distractions, entertained, babes") == []
+
+
+def test_garbled_emoji_is_thrown_away():
+    from pochi.ai.writer import check_line
+    assert check_line("nope, no channels yet ðŸ˜‰ cutie", "pochi", "NOT_FOUND") == "garbled text"
+
+
+def test_rn_is_not_sprinkled_everywhere():
+    from pochi.ai.writer import check_line
+    assert check_line("rn didn't work rn, try again cutie 💀", "pochi", "NOT_FOUND") == "too many rn"
+    assert check_line("hey cutie! nothing there 😊 rn", "pochi", "NOT_FOUND") == "stray rn"
+
+
+def test_a_short_misspelling_doesnt_pass_as_a_word_with_an_ending():
+    from pochi.ai.words import unknown
+    assert unknown("no vid in ther 🤡") == ["ther"]
+
+
+def test_babe_is_retired_for_pookie_bae_and_bby():
+    from pochi.ai.writer import check_line
+    from pochi.text import messages as M
+    assert check_line("can't find it babe, it's private or deleted 🥺", "pochi", "NOT_FOUND") == "babe"
+    assert check_line("can't find it bae, it's private or deleted 🥺", "pochi", "NOT_FOUND") is None
+    saved = [l for k, v in vars(M.PERSONAS["pochi"]).items() if k.isupper() and isinstance(v, tuple) for l in v]
+    assert not any("babe" in l for l in saved)

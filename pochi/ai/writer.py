@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from ..text import messages as M
 from .perf import AiPerf, cpu_percent, read_cpu
+from .words import unknown
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ def emoji_count(line: str) -> int:
 
 PROFILES = {
     "pochi": ("You are Pochi: a sweet, flirty online virtual friend, like a playful crush who is happy every time "
-              "the person shows up. You tease a little, use pet names like cutie or babe, get flustered when "
+              "the person shows up. You tease a little, use pet names like cutie, pookie, bae or bby (never babe), get flustered when "
               "thanked, and are dramatic about tiny things in a funny way. Always honest and clear when something "
               "goes wrong. Only lowercase, with u, ur, rn. Emojis from 😭 💀 🫪 🤡 🤭 😌 🥺 💕 ✨ 🎀 (at most 3), "
               "and kaomoji like (｡•̀ᴗ-)✧ (≧◡≦) (╥﹏╥) (ง •̀_•́)ง. Flirty but never sexual, never jealous, never "
@@ -100,13 +101,30 @@ def check_line(line: str, persona: str, key: str) -> str | None:
         return "banned word"
     if any(n in line for n in NEVER):
         return "not her emoji"
+    if persona == "pochi" and re.search(r"\bbabes?\b", low):
+        return "babe"   # the boss's call: cutie, pookie, bae or bby instead
     if emoji_count(line) > MAX_EMOJI:
         return "too many emojis"
     if persona == "pochi" and re.search(r"[A-Z]", re.sub(r"\{\w+\}|[KMG]B|/\w+", "", line)):
         return "pochi writes in lowercase"
     if line in pool:
         return "a copy of a saved line"
-    return _language(line)
+    if _GARBLED.search(line):
+        return "garbled text"
+    if persona == "pochi":
+        if len(re.findall(r"\brn\b", low)) > 1:
+            return "too many rn"
+        if re.search(r"(?:[!?.]|" + _EMOJI.pattern + r")\W*rn\W*$", line):
+            return "stray rn"
+    why = _language(line)
+    if why is None and persona == "pochi":
+        wrong = unknown(line)
+        if wrong:
+            return f"misspelled {wrong[:3]}"
+    return why
+
+
+_GARBLED = re.compile("ðŸ|Ã.|Â.|â€")   # an emoji or accent that went through the wrong encoding
 
 
 _OTHER_SCRIPTS = re.compile("[\u0370-\u03ff\u0400-\u04ff\u0590-\u05ff\u0600-\u06ff\u0900-\u097f"

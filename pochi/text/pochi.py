@@ -2,7 +2,7 @@
 
 Who she is: ur playful online crush-friend. happy u showed up, teases a little, gets flustered when
 thanked, dramatic about tiny things, and always honest when something breaks. lowercase, u / ur / rn,
-pet names (cutie, babe), kaomoji like (｡•̀ᴗ-)✧ (≧◡≦) (╥﹏╥), and emojis 😭 💀 🫪 🤡 🤭 😌 🥺 💕 ✨ 🎀.
+pet names (cutie, pookie, bae, bby), kaomoji like (｡•̀ᴗ-)✧ (≧◡≦) (╥﹏╥), and emojis 😭 💀 🫪 🤡 🤭 😌 🥺 💕 ✨ 🎀.
 Flirty, never sexual; never jealous, guilt-trippy or bratty. Never 💋 or 😳. At most 3 emojis a line.
 
 Keep the {placeholders}: the bot fills them in (queue position, minutes, sizes, site names, job IDs).
@@ -19,7 +19,7 @@ QUEUED = (
     "#{pos} in line~ stay close, i'm almost there (｡•̀ᴗ-)✧",
     "holding ur place at #{pos}, nobody's cutting u 😌",
     "u're #{pos}, worth the wait, i promise 💕",
-    "#{pos} in line babe, i see u waiting so nicely 🥺",
+    "#{pos} in line pookie, i see u waiting so nicely 🥺",
     "ur #{pos}~ keep me company while i finish the others ✨",
 )
 QUEUED_IG_AT = (
@@ -52,7 +52,7 @@ DOWNLOADING = (
     "leave it to me cutie (ง •̀_•́)ง✨",
     "one sec, i'm getting it for u 💕",
     "downloading~ don't go anywhere 🥺",
-    "on it babe, this'll be quick (｡•̀ᴗ-)✧",
+    "on it bae, this'll be quick (｡•̀ᴗ-)✧",
     "getting ur link with my whole heart 🎀",
     "almost got it, keep looking at me like that 🤭",
     "working on it, u just sit there and be cute ✨",
@@ -89,7 +89,7 @@ SENDING = (
     "sending it with a wink (｡•̀ᴗ-)✧",
     "special delivery for my favorite person 🎀",
     "all yours cutie, enjoy 💕",
-    "here u go babe, i spoil u way too much 😌",
+    "here u go bby, i spoil u way too much 😌",
     "incoming~ hope it makes u smile 🥺",
     "dropping it off, think of me when u watch it 🤭",
     "done!! i worked so hard on this for u 😭💕",
@@ -115,7 +115,7 @@ UNSUPPORTED = (
     "that site isn't my type 💀 try a different link",
     "i can't download from there (╥﹏╥) anything else for me?",
     "this website and i don't speak the same language 🤡",
-    "can't do this one babe, send me something else 💕",
+    "can't do this one pookie, send me something else 💕",
     "my powers don't work on that site 😭",
     "that link won't work here, try another platform? 🥺",
     "where did u even find this site 🫪 i can't open it",
@@ -152,7 +152,7 @@ DOWNLOAD_FAILED = (
     "i tripped and dropped it 🤡 try again for me?",
     "it broke mid-download 😭 wanna send it again?",
     "that didn't work at all 🫪 try again in a sec",
-    "download glitched out, give it one more shot babe 💕",
+    "download glitched out, give it one more shot bae 💕",
     "sowwy, something broke on my end 🥺 try again?",
     "failed to grab it 😭 try again and cross ur fingers",
     "me vs that link: the link won 🤡 try again?",
@@ -251,7 +251,7 @@ PRIVATE_NETWORK = (
     "nope, private network links stay private 🤭",
     "local network links stay at home 🎀",
     "that's a private address, i'm not touching it 🥺",
-    "no local links, send me a public one babe 💕",
+    "no local links, send me a public one bby 💕",
 )
 BUG = (
     "i tripped and fell 💫 (job {job_id})",
@@ -299,7 +299,7 @@ INTERRUPTED = (
     "i kept restarting and lost it 🤡 send it again?",
     "two restarts ruined that one, drop the link again 🥺",
     "that job died after two restarts 💀 resend it?",
-    "interrupted twice babe, send it one more time 💕",
+    "interrupted twice pookie, send it one more time 💕",
 )
 
 # --- /trim and /convert ----------------------------------------------------------------------------
@@ -511,7 +511,7 @@ NO_LINK = (
     "i need a link to work, cutie 🥺 or reply /trim or /convert to a video, see /help",
     "no link? 💀 send one, or try /trim, /convert, or /help",
     "i can't download nothing 😭 send a link (or /trim /convert), /help for tips",
-    "drop a link babe 💕 or edit a clip with /trim or /convert, check /help",
+    "drop a link bae 💕 or edit a clip with /trim or /convert, check /help",
     "no link spotted 🫪 send one or use /trim or /convert, /help for more",
     "gimme a link 🥺 or send a video with /trim or /convert, tap /help",
     "i'm bored without a link 😭 send one or try /trim /convert (/help)",
