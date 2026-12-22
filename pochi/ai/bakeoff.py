@@ -56,8 +56,11 @@ def usable(t: Tried) -> bool:
     return bool(t.text) and (t.why is None or not t.why.startswith(UNUSABLE))
 
 
-async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic, rng=random) -> list[Result]:
-    """Each model, one after the other (only one in RAM at a time)."""
+async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic, rng=random,
+              room=None) -> list[Result]:
+    """Each model, one after the other (only one in RAM at a time). room(size) -> why it can't load, or None."""
+    from .ram import why_not
+    room = room or why_not
     results = []
     for model in models:
         engine = make_engine(model)
@@ -65,6 +68,12 @@ async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic,
         try:
             if not await engine.has_model():
                 result.error = "not on the Pi"
+                results.append(result)
+                continue
+            sizes = await engine.models() if hasattr(engine, "models") else {}
+            too_big = room(sizes.get(model) or sizes.get(f"{model}:latest") or 0)
+            if too_big:
+                result.error = f"🧠 skipped: {too_big}"
                 results.append(result)
                 continue
             total = 0.0

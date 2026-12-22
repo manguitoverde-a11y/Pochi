@@ -75,9 +75,13 @@ MISSING = ("🧠 The AI engine (Ollama) isn't installed on the Pi yet. Run the i
 
 class AiSwitch:
     def __init__(self, db, engine, lines, notify=None, clock=time.monotonic, free_ram=free_ram,
-                 free_disk=free_disk):
+                 free_disk=free_disk, total_ram=None):
+        from . import ram
         self.db, self.engine, self.lines, self.notify = db, engine, lines, notify
         self.clock, self.free_ram, self.free_disk = clock, free_ram, free_disk
+        self.total_ram = total_ram or ram.total_ram
+        self.why_off = ""    # 💾 why the AI couldn't turn on (a model too big for this Pi)
+        lines.room = self._room
         self.testing = False   # 🧪 /aitest is running
         self.since: float | None = None
         self.state = "off"
@@ -113,6 +117,14 @@ class AiSwitch:
             return self.state
         await self.db.kv_set("ai", "1")
         if await self.engine.has_model():
+            too_big = await self._too_big()
+            if too_big:   # 💾 it would never fit: don't even try
+                self.state, self.why_off = "too_big", f"🧠 {short_model(self.engine.model)} is {too_big}. Pick a smaller one in /aimodel."
+                await self.db.kv_set("ai", "0")
+                log.warning("AI: %s is too big for this Pi's memory", short_model(self.engine.model))
+                if self.notify:
+                    await self.notify(self.why_off)
+                return self.state
             self._go()
         else:
             self.state = "downloading"
@@ -154,6 +166,27 @@ class AiSwitch:
         with contextlib.suppress(Exception):
             await self.engine.unload()   # its RAM comes back right away
         log.info("AI off")
+
+    async def _size(self) -> int:
+        there, model = await self.on_pi(), getattr(self.engine, "model", "")
+        return there.get(model) or there.get(f"{model}:latest") or 0
+
+    async def _too_big(self) -> str | None:
+        """Too big for this Pi however much is free (more than the AI's share of its RAM)."""
+        from .ram import why_not
+        why = why_not(await self._size(), free=10 ** 15, total=self.total_ram())
+        return why if why and why.startswith("too big") else None
+
+    async def _room(self) -> str | None:
+        """💾 Before writing: None if the model is loaded already or fits in the RAM free now."""
+        from .ram import why_not
+        ram_used = getattr(self.engine, "ram", None)
+        try:
+            if ram_used is not None and await ram_used() > 0:
+                return None
+        except Exception:
+            return None
+        return why_not(await self._size(), free=self.free_ram(), total=self.total_ram())
 
     async def kept(self) -> list[str]:
         """🧪 The models kept on the Pi for comparing (the one in use included)."""
@@ -248,6 +281,11 @@ class AiSwitch:
                 "Writes fresh lines for her messages once a day, while she's idle.")
 
 
+def _never_fits(size: int, total: int) -> bool:
+    from .ram import why_not
+    return (why_not(size, free=10 ** 15, total=total) or "").startswith("too big")
+
+
 async def models_view(sw: AiSwitch) -> tuple[str, list]:
     """/aimodel: the models on the Pi, their size, which one writes her lines, and what to do next."""
     kept, there = await sw.kept(), await sw.on_pi()
@@ -255,6 +293,8 @@ async def models_view(sw: AiSwitch) -> tuple[str, list]:
     for i, name in enumerate(kept):
         size = there.get(name) or there.get(f"{name}:latest")
         about = _gb(size) if size else "not downloaded yet"
+        if size and _never_fits(size, sw.total_ram()):
+            about += " · ⚠️ too big for this Pi"
         mark = "✅" if name == sw.engine.model else "•"
         lines.append(f"{mark} {short_model(name)} · {about}")
         if name != sw.engine.model:

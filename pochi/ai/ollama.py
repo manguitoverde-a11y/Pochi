@@ -10,6 +10,8 @@ import logging
 import urllib.error
 import urllib.request
 
+from .ram import CONTEXT   # a small context window: much less RAM per model
+
 log = logging.getLogger(__name__)
 
 MODEL = "hf.co/SicariusSicariiStuff/Fiendish_LLAMA_3B_GGUF:Q4_K_M"   # 2.2 GB; see ai/switch.py DEFAULT_MODEL
@@ -70,7 +72,8 @@ class Ollama:
                        timeout: float = 60) -> str:
         body = {"model": self.model, "prompt": prompt, "system": system, "stream": False, "keep_alive": KEEP_ALIVE,
                 "think": False,   # Qwen 3 / 3.5 would think out loud first: slow, and it could leak into replies
-                "options": {"num_thread": THREADS, "num_predict": max_tokens, "temperature": temperature}}
+                "options": {"num_thread": THREADS, "num_predict": max_tokens, "temperature": temperature,
+                            "num_ctx": CONTEXT}}
         return (await self._req("/api/generate", body, timeout=timeout)).get("response", "")
 
     async def ram(self) -> int:

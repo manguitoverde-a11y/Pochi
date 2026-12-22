@@ -309,6 +309,7 @@ class AiLines:
         self._strikes: dict[tuple[str, str], int] = collections.defaultdict(int)
         self._resting: dict[tuple[str, str], float] = {}   # slot -> when to try it again
         self._quiet_until = 0.0            # someone is using Pochi: wait until it's quiet
+        self.room = None                   # 💾 async () -> why the model can't load now (low RAM), or None
         self.rush = False                  # the boss tapped 🔄: write now, chatting doesn't hold it back
 
     def hold(self, seconds: float) -> None:
@@ -420,6 +421,13 @@ class AiLines:
         slot = self._wanted()
         if slot is None:
             return False
+        if self.room is not None:
+            short = await self.room()
+            if short:   # 💾 the Pi needs its memory: try again in half an hour
+                if not self.held():
+                    log.info("AI: waiting, %s", short)
+                self.hold(30 * 60)
+                return False
         persona, key = slot
         lang = self.lang
         system, prompt = build_prompt(persona, key, lang)

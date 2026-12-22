@@ -135,6 +135,14 @@ else
   esac
 fi
 
+if command -v ollama >/dev/null && [ ! -f /etc/systemd/system/ollama.service.d/pochi.conf ]; then
+  step "Memory limits for the AI (one model at a time; if RAM runs out, the AI stops first, never Pochi)"
+  sudo mkdir -p /etc/systemd/system/ollama.service.d
+  printf '[Service]\nEnvironment=OLLAMA_MAX_LOADED_MODELS=1\nEnvironment=OLLAMA_NUM_PARALLEL=1\nMemoryMax=60%%\nOOMScoreAdjust=800\n' \
+    | sudo tee /etc/systemd/system/ollama.service.d/pochi.conf >/dev/null
+  sudo systemctl daemon-reload && sudo systemctl restart ollama || true
+fi
+
 if command -v ollama >/dev/null && ! ls /usr/share/hunspell/es*.dic >/dev/null 2>&1; then
   step "Spanish spelling check for her AI lines"
   apt_install hunspell hunspell-es || true
