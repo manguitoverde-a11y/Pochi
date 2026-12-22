@@ -218,6 +218,8 @@ class AiLines:
     def take(self, persona: str, key: str) -> str | None:
         if not self.enabled or persona not in self.personas or key not in self.keys:
             return None
+        if M.language != "en":   # 🌐 her AI writes English only: Spanish chats get her hand-written lines
+            return None
         q = self.ready.get((persona, key))
         if not q or self.rng() >= MIX:     # today's lines mix with the saved ones, all day long
             return None
@@ -257,8 +259,8 @@ class AiLines:
         log.info("AI: the boss removed today's lines; saved lines only until tomorrow")
 
     def due(self) -> bool:
-        """Today's batch isn't finished yet."""
-        return self.done_day != self.today()
+        """Today's batch isn't finished yet (and Pochi speaks English: her AI writes English only)."""
+        return M.language == "en" and self.done_day != self.today()
 
     def _start_day(self) -> None:
         if self.day != self.today():       # a new day: yesterday's lines make room for new ones

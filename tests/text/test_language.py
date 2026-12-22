@@ -1,0 +1,74 @@
+"""🌐 One language for everyone, chosen by the boss (English until switched)."""
+import pytest
+
+from pochi.ai.writer import AiLines
+from pochi.storage.db import Database
+from pochi.text import messages as M
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+async def db(tmp_path):
+    d = await Database.open(tmp_path / "l.db")
+    yield d
+    await d.close()
+
+
+@pytest.fixture(autouse=True)
+def english_after(monkeypatch):
+    monkeypatch.setattr(M, "language", "en")
+
+
+async def test_language_is_english_until_the_boss_switches_and_it_survives_a_restart(db):
+    await M.load_language(db)
+    assert M.language == "en"
+    await M.set_language(db, "es")
+    assert M.language == "es"
+    M.language = "en"
+    await M.load_language(db)
+    assert M.language == "es"
+
+
+async def test_an_unknown_language_is_refused(db):
+    with pytest.raises(ValueError):
+        await M.set_language(db, "fr")
+
+
+def test_a_name_missing_in_spanish_falls_back_to_english(monkeypatch):
+    monkeypatch.setattr(M, "language", "es")
+    assert M.FAILED_PREFIX == "❌ "
+    with M.speaking("normal"):
+        assert M.STATUS_TITLE == "📋 Status"                 # the Concierge's English, not Pochi's
+
+
+def test_ai_lines_never_reach_a_spanish_chat(monkeypatch):
+    lines = AiLines(engine=None, rng=lambda: 0.0)
+    lines.enabled = True
+    lines.ready[("pochi", "THANKED")].append("anytime bestie 🫶")
+    assert lines.take("pochi", "THANKED") == "anytime bestie 🫶"
+    monkeypatch.setattr(M, "language", "es")
+    assert lines.take("pochi", "THANKED") is None
+
+
+def test_the_boss_page_shows_the_language_switch():
+    from pochi.bot.prefs import boss_view
+    _, rows = boss_view(40, 3, language="es")
+    assert [("🌐 Language  🇪🇸 Español", "lang:toggle")] in rows
+    _, rows = boss_view(40, 3)
+    assert [("🌐 Language  🇺🇸 English", "lang:toggle")] in rows
+
+
+def test_help_follows_the_language(monkeypatch):
+    from pochi.text import pochi_es
+    monkeypatch.setattr(M, "language", "es")
+    monkeypatch.setattr(pochi_es, "HELP_PAGES", {"home": "ayuda 💕"}, raising=False)
+    text, _ = M.help_view(is_admin=False)
+    assert text == "ayuda 💕"
+
+
+def test_the_ai_doesnt_even_write_while_she_speaks_spanish(monkeypatch):
+    lines = AiLines(engine=None, today=lambda: "2026-12-21")
+    assert lines.due() is True
+    monkeypatch.setattr(M, "language", "es")
+    assert lines.due() is False

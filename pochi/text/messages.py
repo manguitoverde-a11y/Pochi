@@ -12,9 +12,13 @@ import contextlib
 import random
 from contextvars import ContextVar
 
-from . import normal, pochi
+from . import normal, normal_es, pochi, pochi_es
 
 PERSONAS = {"pochi": pochi, "normal": normal}   # an old pick (Pochi-Bot, Alien Pochi) falls back to Pochi
+# 🌐 One language for everyone, chosen by the boss (👑 Boss → 🌐). Each voice has a file per language.
+LANGUAGES = ("en", "es")
+VOICES = {("pochi", "en"): pochi, ("normal", "en"): normal, ("pochi", "es"): pochi_es, ("normal", "es"): normal_es}
+language = "en"
 DEFAULT = "pochi"
 ORDER = ("pochi", "normal")   # the 🎩 Concierge switch in /settings flips between these
 PERSONA_NAMES = {"pochi": "Pochi 🌸", "normal": "Concierge 🎩"}
@@ -27,10 +31,27 @@ def current():
 
 
 def _raw(name: str):
-    try:
-        return getattr(current(), name)
-    except AttributeError:
-        return getattr(PERSONAS[DEFAULT], name)
+    """This voice in the boss's language; a line not written there yet comes from the same voice in English."""
+    voice = persona_var.get() if persona_var.get() in PERSONAS else DEFAULT
+    for mod in (VOICES.get((voice, language)), PERSONAS[voice], PERSONAS[DEFAULT]):
+        if mod is not None and hasattr(mod, name):
+            return getattr(mod, name)
+    raise AttributeError(name)
+
+
+async def load_language(db) -> None:
+    """At startup: the language the boss picked (kv "language"), English if never set."""
+    global language
+    value = await db.kv_get("language")
+    language = value if value in LANGUAGES else "en"
+
+
+async def set_language(db, lang: str) -> None:
+    global language
+    if lang not in LANGUAGES:
+        raise ValueError(lang)
+    await db.kv_set("language", lang)
+    language = lang
 
 
 choose = random.choice   # tests swap this for a predictable pick
@@ -83,7 +104,7 @@ BOSS_PAGES = ("boss", "people", "upkeep", "looks")
 
 def help_view(is_admin: bool, page: str = "home") -> tuple[str, list]:
     """One page of /help in the person's voice, with its buttons (callback data: help:<page>)."""
-    pages = current().HELP_PAGES
+    pages = _raw("HELP_PAGES")
     if page not in pages or page in BOSS_PAGES and not is_admin:
         page = "home"
     if page == "home":
@@ -99,7 +120,7 @@ def help_view(is_admin: bool, page: str = "home") -> tuple[str, list]:
 
 def help_text(is_admin: bool) -> str:
     """Every page of /help in one piece (what the menu can show, for checks and the FAQ)."""
-    pages = current().HELP_PAGES
+    pages = _raw("HELP_PAGES")
     keys = [k for k in pages if k not in BOSS_PAGES or is_admin]
     return "\n\n".join(pages[k] for k in keys)
 

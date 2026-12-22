@@ -116,6 +116,7 @@ ON, OFF = "🟢", "⚪"
 
 
 BACK = [("‹ Back", "set:home")]
+LANGUAGE_NAMES = {"en": "🇺🇸 English", "es": "🇪🇸 Español"}
 
 
 AI_MARK = {"on": ON, "downloading": "⏳"}
@@ -129,7 +130,7 @@ BIG_LINE = {"on": "🚀 Big files: on · up to 2 GB",
 
 
 def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
-              ai_model: str = "", big: str = "off", torrents_everyone: bool = False
+              ai_model: str = "", big: str = "off", torrents_everyone: bool = False, language: str = "en"
               ) -> tuple[str, list[list[tuple[str, str]]]]:
     """The boss's page (plain words, no persona)."""
     text = (f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕.\n\n"
@@ -139,6 +140,7 @@ def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
                   [(f"🚀 Big files  {BIG_MARK.get(big, OFF)}", "big:ask")],
                   [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")],
                   [("🏴‍☠️ Torrents  " + ("👥 Everyone" if torrents_everyone else "👑 Boss only"), "tor:toggle")],
+                  [("🌐 Language  " + LANGUAGE_NAMES.get(language, LANGUAGE_NAMES["en"]), "lang:toggle")],
                   BACK]
 
 

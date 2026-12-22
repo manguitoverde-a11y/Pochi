@@ -319,6 +319,7 @@ async def amain() -> None:
     app.findsubs = deps.findsubs = FindSubs(db, api, opensubs, burn_found, cleaner=cleaner,
                                                   boss_id=settings.admin_id)
     await app.torrents.load()
+    await M.load_language(db)   # 🌐 the language the boss picked (English until switched)
 
     def request_restart() -> None:   # /update: stop cleanly, then exit with RESTART_CODE so systemd restarts us
         RESTART["wanted"] = True
