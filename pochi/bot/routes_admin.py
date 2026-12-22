@@ -14,7 +14,6 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from .. import browsers
-from ..findsubs import NOT_CONNECTED, NOT_YOURS
 from ..opensubs import CONSUMERS_PAGE
 from ..opensubs import SubsError as OpenSubsError
 from ..discord.token import parse_token as parse_discord_token
@@ -661,7 +660,7 @@ async def find_subtitles(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         return
     problem = await app.findsubs.check(cb.data, cb.from_user.id)
-    if problem not in (None, NOT_YOURS, NOT_CONNECTED) and app.buttons is not None:
+    if problem not in (None, M.NOT_YOURS, M.SUBS_NOT_CONNECTED) and app.buttons is not None:
         await app.buttons.tapped(cb.message, cb.data)   # too old: a dead button goes
     if problem:
         await cb.answer(problem, show_alert=True)
