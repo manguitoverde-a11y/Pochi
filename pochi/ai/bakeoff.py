@@ -151,3 +151,90 @@ async def star(db, model_index: int, line_index: int) -> bool | None:
     await db.kv_set(KEEPERS_KV, json.dumps(entries))
     _apply(entries)
     return added
+
+
+# ---- 🏆 every model ever tested, even after it's deleted from the Pi -------------------------------------
+
+HISTORY_KV, PICK_KV = "aitest_history", "aitest_pick"
+
+
+async def history(db) -> dict:
+    try:
+        return json.loads(await db.kv_get(HISTORY_KV) or "{}")
+    except ValueError:
+        return {}
+
+
+async def record(db, results: list[Result], day: str) -> dict:
+    """Add a round's scores to each model's totals (a model that stopped before writing isn't scored)."""
+    h = await history(db)
+    for r in results:
+        if not r.lines:
+            continue
+        old = h.get(r.model, {"kept": 0, "total": 0, "seconds": 0.0, "runs": 0})
+        total = old["total"] + len(r.lines)
+        h[r.model] = {"kept": old["kept"] + sum(1 for t in r.lines if t.why is None), "total": total,
+                      "seconds": round((old["seconds"] * old["total"] + r.seconds * len(r.lines)) / total, 1),
+                      "runs": old["runs"] + 1, "day": day}
+    await db.kv_set(HISTORY_KV, json.dumps(h))
+    return h
+
+
+def _rate(score: dict) -> int:
+    return round(100 * score["kept"] / max(1, score["total"]))
+
+
+def scoreboard(h: dict, on_pi: set, active: str | None = None) -> str:
+    """🏆 Best first: % of lines that passed every check, and seconds per line. ✅ in use · 💾 on the Pi · 🗑 gone."""
+    if not h:
+        return "🏆 No scores yet: /aitest to start."
+    ranked = sorted(h.items(), key=lambda kv: (-_rate(kv[1]), kv[1]["seconds"]))
+    out = ["🏆 Every model tested"]
+    for i, (model, s) in enumerate(ranked):
+        mark = "✅" if model == active else "💾" if model in on_pi else "🗑"
+        rounds = f" · {s['runs']} rounds" if s["runs"] > 1 else ""
+        out.append(f"{i + 1}. {mark} {short_model(model)} · {_rate(s)}% kept · {s['seconds']:.0f} s{rounds}")
+    out += ["", "✅ in use · 💾 on the Pi · 🗑 deleted (score kept)", "Kept % only counts the checks: ⭐ the lines "
+            "that also make sense."]
+    return "\n".join(out)
+
+
+def _default(models: list[str], h: dict) -> set[str]:
+    new = {m for m in models if m not in h}
+    return new or set(models)
+
+
+async def chosen(db, models: list[str], h: dict) -> set[str]:
+    try:
+        saved = json.loads(await db.kv_get(PICK_KV) or "null")
+    except ValueError:
+        saved = None
+    if saved is None:
+        return _default(models, h)
+    return {m for m in saved if m in models}
+
+
+async def toggle(db, models: list[str], h: dict, index: int) -> set[str]:
+    pick = await chosen(db, models, h)
+    if 0 <= index < len(models):
+        pick ^= {models[index]}
+    await db.kv_set(PICK_KV, json.dumps(sorted(pick)))
+    return pick
+
+
+async def forget_pick(db) -> None:
+    await db.kv_set(PICK_KV, None)
+
+
+def picker(models: list[str], h: dict, chosen: set[str] | None) -> tuple[str, list]:
+    """/aitest: tick the models to test (the ones never tested come ticked)."""
+    pick = _default(models, h) if chosen is None else chosen
+    rows = []
+    for i, m in enumerate(models):
+        score = f"{_rate(h[m])}%" if m in h else "new"
+        rows.append([(f"{'☑' if m in pick else '☐'} {short_model(m)[:24]} · {score}", f"aip:t:{i}")])
+    rows.append([(f"▶️ Test {len(pick)}", "aip:go"), ("🏆 Scores", "aip:board")])
+    text = ("🧪 Which models should write the test lines?\n"
+            f"{len(KEYS) * len(LANGS)} lines each, English and Spanish. Scores are kept even after a model is "
+            "deleted, so you can make room and try new ones.")
+    return text, rows

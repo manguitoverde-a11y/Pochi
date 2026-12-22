@@ -190,3 +190,51 @@ def test_ollamas_reason_shows_in_the_report():
                                  io.BytesIO(b'{"error":"model requires more system memory (5.2 GiB)"}'))
     assert B.why_stopped(err) == "Ollama said: model requires more system memory (5.2 GiB)"
     assert B.why_stopped(TimeoutError()) == "stopped (TimeoutError)"
+
+
+# --- 🏆 remembering every model tested, even deleted ones ------------------------------------------------------
+
+def res(model, kept, total, seconds):
+    return B.Result(model, seconds, [B.Tried("en", "THANKED", f"line {i}", None if i < kept else "too long")
+                                     for i in range(total)])
+
+
+async def test_scores_are_remembered_and_added_up_across_rounds(db):
+    await B.record(db, [res("fiendish", 1, 8, 30.0)], day="2026-12-22")
+    await B.record(db, [res("fiendish", 3, 8, 20.0), res("qwen", 6, 8, 34.0)], day="2026-12-23")
+    h = await B.history(db)
+    assert h["fiendish"] == {"kept": 4, "total": 16, "seconds": 25.0, "runs": 2, "day": "2026-12-23"}
+    assert h["qwen"]["kept"] == 6
+
+
+async def test_a_model_that_stopped_isnt_scored(db):
+    await B.record(db, [B.Result("broken", error="Ollama said: no memory")], day="2026-12-22")
+    assert await B.history(db) == {}
+
+
+def test_the_scoreboard_ranks_everyone_ever_tested_and_says_which_are_still_on_the_pi():
+    h = {"hf.co/x/Fiendish_LLAMA_3B_GGUF:Q4_K_M": {"kept": 4, "total": 16, "seconds": 25.0, "runs": 2, "day": "d"},
+         "qwen": {"kept": 6, "total": 8, "seconds": 34.0, "runs": 1, "day": "d"}}
+    text = B.scoreboard(h, on_pi={"qwen"}, active="qwen")
+    assert text.index("qwen") < text.index("Fiendish_LLAMA_3B")                 # best first
+    assert "1. ✅ qwen · 75% kept · 34 s" in text and "2. 🗑 Fiendish_LLAMA_3B · 25% kept · 25 s" in text
+
+
+def test_the_picker_ticks_models_never_tested():
+    text, rows = B.picker(["fiendish", "qwen", "gemma3:4b"], {"fiendish": {"kept": 1, "total": 8, "seconds": 30,
+                                                                       "runs": 1, "day": "d"}}, chosen=None)
+    assert rows[0] == [("☐ fiendish · 12%", "aip:t:0")]
+    assert rows[1] == [("☑ qwen · new", "aip:t:1")] and rows[2] == [("☑ gemma3:4b · new", "aip:t:2")]
+    assert rows[-1] == [("▶️ Test 2", "aip:go"), ("🏆 Scores", "aip:board")]
+
+
+def test_when_every_model_was_tested_all_are_ticked():
+    h = {"a": {"kept": 1, "total": 8, "seconds": 3, "runs": 1, "day": "d"}}
+    _, rows = B.picker(["a"], h, chosen=None)
+    assert rows[0] == [("☑ a · 12%", "aip:t:0")]
+
+
+async def test_ticking_is_remembered_while_choosing(db):
+    models = ["a", "b"]
+    assert await B.toggle(db, models, {}, 0) == {"b"}             # both new so both ticked, then a untick
+    assert await B.chosen(db, models, {}) == {"b"}

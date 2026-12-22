@@ -397,11 +397,46 @@ async def aitest_cmd(message: Message, app: AppState) -> None:
         await message.answer(MISSING)
         return
     models = await app.ai.kept()
-    app.ai.testing = True
-    lines = len(bakeoff.KEYS) * len(bakeoff.LANGS)
-    await message.answer(f"🧪 Testing {len(models)} model(s), {lines} lines each (English and Spanish).\n"
-                         "About a minute or two per model. Her daily AI lines wait meanwhile.")
-    asyncio.create_task(_run_aitest(message.chat.id, models, app), name="aitest")
+    await bakeoff.forget_pick(app.db)   # fresh ticks: the models never tested
+    text, rows = bakeoff.picker(models, await bakeoff.history(app.db), None)
+    await message.answer(text, reply_markup=keyboard(rows))
+
+
+@router.callback_query(F.data.startswith("aip:"))
+async def aitest_pick(cb: CallbackQuery, app: AppState) -> None:
+    """☑ / ▶️ Test / 🏆 Scores under /aitest."""
+    if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
+        await cb.answer()
+        return
+    models, h = await app.ai.kept(), await bakeoff.history(app.db)
+    action = cb.data.split(":")
+    if action[1] == "t" and len(action) == 3 and action[2].isdigit():
+        pick = await bakeoff.toggle(app.db, models, h, int(action[2]))
+        text, rows = bakeoff.picker(models, h, pick)
+        with contextlib.suppress(Exception):
+            await cb.message.edit_text(text, reply_markup=keyboard(rows))
+        await cb.answer()
+    elif action[1] == "board":
+        await cb.answer()
+        await cb.message.answer(bakeoff.scoreboard(h, set(await app.ai.on_pi()) | set(models), app.ai.engine.model))
+    elif action[1] == "go":
+        pick = [m for m in models if m in await bakeoff.chosen(app.db, models, h)]
+        if not pick:
+            await cb.answer("Tick at least one model.", show_alert=True)
+            return
+        if app.ai.testing:
+            await cb.answer("A test is already running.")
+            return
+        app.ai.testing = True
+        await cb.answer()
+        with contextlib.suppress(Exception):
+            await cb.message.edit_reply_markup(reply_markup=None)
+        lines = len(bakeoff.KEYS) * len(bakeoff.LANGS)
+        await cb.message.answer(f"🧪 Testing {len(pick)} model(s), {lines} lines each (English and Spanish).\n"
+                                "About a minute or two per model. Her daily AI lines wait meanwhile.")
+        asyncio.create_task(_run_aitest(cb.message.chat.id, pick, app), name="aitest")
+    else:
+        await cb.answer(M.OLD_BUTTON)
 
 
 async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
@@ -416,8 +451,11 @@ async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
         for i, result in enumerate(results):
             text, rows = bakeoff.report(result, i)
             await app.api.send_text(chat_id, text, buttons=rows or None)
+        h = await bakeoff.record(app.db, results, day=time.strftime("%Y-%m-%d"))
+        await app.api.send_text(chat_id, bakeoff.scoreboard(h, set(await app.ai.kept()), app.ai.engine.model))
         await app.api.send_text(chat_id, "🧪 Done. ⭐ a line to keep it in her saved lines for good "
-                                         "(tap again to take it back). /aimodel to switch models.")
+                                         "(tap again to take it back). /aimodel to switch models or 🗑 delete one: "
+                                         "its score stays here.")
     except Exception:
         log.exception("AI test failed")
         with contextlib.suppress(Exception):
