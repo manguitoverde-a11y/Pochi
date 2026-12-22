@@ -1,0 +1,110 @@
+"""🇪🇸 Pochi en español: the same messages as in English, in her sweet neutral Latin American voice (tú),
+and the Concierge de usted. The voice rules are the boss's (docs/superpowers/specs/2026-12-21-...)."""
+import re
+import string
+
+import pytest
+
+from pochi.ai.writer import NEVER, emoji_count, must_keep
+from pochi.text import menus, normal, normal_es, pochi, pochi_es
+
+REGIONAL = r"\b(neta|chido|g[üu]ey|mae|pura vida|diay|pana|chamo|boludo|pa')(?!\w)"
+GENDERED_AT_USER = r"\b(est[áa]s|eres|qued[óo]|quedaste|te ves)\s+(list|lind|bonit|guap|cansad|precios)[oa]s?\b"
+OK_X = {"máx", "max", "amix", "x", "mix", "relax"}
+BRANDS = r"TikTok|Instagram|YouTube|Reddit|Twitch|Kick|Seedr|Telegram|WhatsApp|OpenSubtitles|VLC|MX Player|Discord|X\b"
+
+
+def fields(s):
+    return {f for _, f, _, _ in string.Formatter().parse(s) if f}
+
+
+def texts(mod):
+    return {k: v for k, v in vars(mod).items() if k.isupper() and isinstance(v, (str, tuple, dict, list))}
+
+
+def lines_of(value):
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, tuple):
+        return list(value)
+    if isinstance(value, dict):
+        return [v for v in value.values() if isinstance(v, str)]
+    return [d for _, d in value] if value and isinstance(value[0], tuple) and len(value[0]) == 2 \
+        and isinstance(value[0][1], str) and not isinstance(value[0][0], tuple) else []
+
+
+def all_lines(mod):
+    return [line for v in texts(mod).values() for line in lines_of(v)]
+
+
+@pytest.mark.parametrize("en, es", [(pochi, pochi_es), (normal, normal_es)])
+def test_every_message_exists_in_spanish_with_the_same_blanks(en, es):
+    e, s = texts(en), texts(es)
+    assert set(e) - set(s) == set(), "missing in Spanish"
+    assert set(s) - set(e) == set(), "only in Spanish"
+    for k, v in e.items():
+        if isinstance(v, (str, tuple)):
+            want = fields(v if isinstance(v, str) else v[0])
+            for line in lines_of(s[k]):
+                assert fields(line) == want, (k, line)
+            keep = must_keep(lines_of(v))
+            for line in lines_of(s[k]):
+                assert all(t in line for t in keep), (k, line, keep)
+        elif isinstance(v, dict):
+            assert set(s[k]) == set(v), k
+            for key, text in v.items():
+                if isinstance(text, str):
+                    assert fields(s[k][key]) == fields(text), (k, key)
+
+
+def test_spanish_pochi_pools_have_ten_unique_lines():
+    for k, v in texts(pochi).items():
+        if isinstance(v, tuple) and len(v) >= 10:
+            es = getattr(pochi_es, k)
+            assert isinstance(es, tuple) and len(es) >= 10 and len(set(es)) == len(es), k
+
+
+def test_no_regional_slang_no_x_or_at_endings_and_no_gendered_adjectives_at_the_user():
+    for mod in (pochi_es, normal_es):
+        for line in all_lines(mod):
+            low = line.lower()
+            assert not re.search(REGIONAL, low), line
+            words = re.findall(r"[a-záéíóúñ@]+", re.sub(r"\{\w+\}|/\w+", "", low))
+            assert not [w for w in words if "@" in w.strip("@")], line            # lind@, list@
+            assert not [w for w in words if w.endswith(("x", "xs")) and w not in OK_X], line   # lindx, todxs
+            assert not re.search(GENDERED_AT_USER, low), line
+
+
+def test_she_says_patron_uses_tu_and_never_usted():
+    text = " ".join(all_lines(pochi_es)).lower()
+    assert "patrón" in text and "usted" not in text and "jefe" not in text
+    assert " boss" not in text.replace("👑 boss", "")
+
+
+def test_the_concierge_says_usted_never_tu_and_stays_calm():
+    for k, v in texts(normal_es).items():
+        for line in lines_of(v):
+            low = f" {line.lower()} "
+            assert not re.search(r"\b(tú|tienes|quieres|puedes|mándame|dime)\b", low), (k, line)
+            assert "!" not in line and "~" not in line, (k, line)
+        if isinstance(v, tuple):
+            assert 2 <= len(v) <= 3, k
+    assert "patrón" in " ".join(all_lines(normal_es)).lower()
+
+
+def test_spanish_pochi_is_lowercase_with_her_emoji_rules():
+    for k, v in texts(pochi_es).items():
+        if not isinstance(v, tuple):
+            continue
+        for line in v:
+            assert emoji_count(line) <= 3 and not any(n in line for n in NEVER), (k, line)
+            rest = re.sub(r"\{\w+\}|/\w+|[KMG]B\b|MP[34]|" + BRANDS, "", line)
+            assert not re.search(r"[A-ZÁÉÍÓÚÑ]", rest), (k, line)
+
+
+def test_the_settings_menus_have_spanish_too():
+    assert set(menus.TABLE["es"]) == set(menus.TABLE["en"])
+    for key, text in menus.TABLE["en"].items():
+        assert fields(menus.TABLE["es"][key]) == fields(text), key
+    home = menus.TABLE["es"]["home"].lower()
+    assert "usted" not in home and "tu " in home or "tus " in home
