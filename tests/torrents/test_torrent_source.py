@@ -249,3 +249,12 @@ async def test_inner_subtitles_are_burned_when_that_is_the_style(ctx, monkeypatc
     ctx.job.payload = {"url": folder_url(91), "files": [11], "sub_style": "burn", "sub_lang": "es"}
     res = await Torrent(seedr).fetch(folder_url(91), ctx.workdir, ctx)
     assert burned == ["inner.srt"] and [i.kind for i in res.items] == ["video"]
+
+
+async def test_a_cached_torrent_that_telegram_forgot_is_gone_and_seedr_is_left_alone(ctx):
+    """♻️ Sent from Telegram's copy (no Seedr folder): if that copy was rejected, it's simply gone."""
+    from pochi.core.errors import NotFound
+    seedr = FakeSeedr([])
+    with pytest.raises(NotFound):
+        await Torrent(seedr).fetch(folder_url(0), ctx.workdir, ctx)
+    assert seedr.deleted == []

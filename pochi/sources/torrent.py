@@ -113,6 +113,8 @@ class Torrent:
 
     async def fetch(self, url: str, workdir: Path, ctx) -> FetchResult:
         folder_id = int(path_parts(url)[1])
+        if folder_id == 0:   # ♻️ it was sent from Telegram's copy (Seedr skipped) and that copy is gone
+            raise NotFound("torrent copy no longer on Telegram")
         try:
             title = ""
             with contextlib.suppress(Exception):

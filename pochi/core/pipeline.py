@@ -336,7 +336,7 @@ class Pipeline:
         if source.name == "generic":
             self._fact(job, domain=host_of(url))   # sites without their own downloader: remember the domain
         audio = bool(job.payload.get("audio"))           # /audio link: just the sound, as an MP3
-        key = source.normalize(url) + ("#audio" if audio else "")
+        key = job.payload.get("cache_key") or source.normalize(url) + ("#audio" if audio else "")   # ♻️ torrents
         music = await self._pref(job, "tiktok_music") if source.name == "tiktok" and not audio else True
         if self.d.settings.cache_enabled:
             hit = await self.d.db.cache_get(key)

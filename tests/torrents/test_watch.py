@@ -879,3 +879,64 @@ async def test_one_file_or_no_list_goes_straight_to_seedr(setup):
     t.pending.clear()
     await t2.add(M2, 1, 1, 11)
     assert seedr.added[-1] == M2
+
+
+# --- ♻️ the same magnet again: straight from Telegram's copy, Seedr never touched ---------------------
+
+def test_torrent_key_is_the_same_for_the_same_delivery_and_changes_with_the_subtitle_setting():
+    from pochi.torrents import torrent_key
+    a = torrent_key("A" * 40, ["Show/S01E02.mkv", "Subs/S01E02.es.srt"], "attach", "es")
+    assert a == torrent_key("a" * 40, ["S01E02.MKV"], "attach", "es")        # folders, subtitles, case: same
+    assert a != torrent_key("a" * 40, ["S01E02.mkv"], "burn", "es")           # burned this time: new
+    assert a != torrent_key("a" * 40, ["S01E02.mkv"], "attach", "en")
+    assert a != torrent_key("b" * 40, ["S01E02.mkv"], "attach", "es")
+    assert a.startswith("torrent:") and "a" * 40 not in a                     # a fingerprint, not the hash
+
+
+async def test_a_single_file_torrent_already_sent_goes_out_from_the_cache(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, [{"index": 0, "path": "Bunny.mkv", "size": 900_000_000}])
+    asked = []
+
+    async def cached(entry, names):
+        asked.append(names)
+
+        async def send():
+            sent.append(api.edits[-1][1])   # the chat already says so when the job starts
+        return send
+    sent = []
+    t.cached = cached
+    await t.add(MAGNET, 1, 1, 10)
+    assert asked == [["Bunny.mkv"]] and seedr.added == [] and t.pending == []
+    assert sent and "already" in sent[0]
+
+
+async def test_chosen_files_already_sent_go_out_from_the_cache(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, PRE)
+    asked = []
+
+    async def cached(entry, names):
+        asked.append(names)
+
+        async def send():
+            sent.append(api.edits[-1][1])   # the chat already says so when the job starts
+        return send
+    sent = []
+    t.cached = cached
+    await t.add(MAGNET, 1, 1, 10)
+    await t.tap(data_of(api, "☑️ S01E01.mkv"), 1, False)
+    await t.tap(data_of(api, "☑️ S01E03.mkv"), 1, False)
+    await t.tap(data_of(api, "📥"), 1, False)
+    assert "S01E02.mkv" in asked[-1] and seedr.added == [] and t.pending == []
+
+
+async def test_not_in_the_cache_means_seedr_as_usual(setup):
+    t, seedr, api, clock, jobs, _ = setup
+    with_list(t, [{"index": 0, "path": "Bunny.mkv", "size": 900_000_000}])
+
+    async def cached(entry, names):
+        return None
+    t.cached = cached
+    await t.add(MAGNET, 1, 1, 10)
+    assert seedr.added == [MAGNET]

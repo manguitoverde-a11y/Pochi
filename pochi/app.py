@@ -30,7 +30,7 @@ from .torrentinfo import file_list
 from .opensubs import OpenSubs
 from .seedr import Seedr
 from .sources.torrent import folder_url
-from .torrents import Torrents
+from .torrents import Torrents, torrent_key
 from .ai.switch import AiSwitch
 from .ai.writer import AiLines
 from . import bigfiles as BF
@@ -278,16 +278,31 @@ async def amain() -> None:
                    pairer=Pairer(), live_stops=pipeline.live_stops, ai=ai_switch, big=big, cleaner=cleaner,
                    inline=InlinePicks(), blur=deps.blur, seedr=seedr, buttons=deps.buttons)
 
-    async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🏴‍☠️ done at Seedr: its own line
+    async def torrent_payload(entry: dict, folder_id: int, files: list) -> dict:
+        style, lang = await deps.prefs.sub_style(entry["user"]), await deps.prefs.sub_lang(entry["user"])
+        payload = {"url": folder_url(folder_id), "files": files, "sub_style": style, "sub_lang": lang}
+        if entry.get("names") and entry.get("hash"):   # ♻️ remembered by torrent + files + subtitle setting
+            payload["cache_key"] = torrent_key(entry["hash"], entry["names"], style, lang)
+        return payload
+
+    async def torrent_enqueue(entry: dict, payload: dict) -> None:
         job = Job(id=new_job_id(), user_id=entry["user"], chat_id=entry["chat"], message_id=entry["message"],
-                  kind="link", payload={"url": folder_url(folder_id), "files": files,
-                                        "sub_style": await deps.prefs.sub_style(entry["user"]),
-                                        "sub_lang": await deps.prefs.sub_lang(entry["user"])}, site="torrent")
+                  kind="link", payload=payload, site="torrent")
         job.status_message_id = entry["status"]
         await queue.enqueue(job)
+
+    async def torrent_job(entry: dict, folder_id: int, files: list) -> None:   # 🏴‍☠️ done at Seedr: its own line
+        await torrent_enqueue(entry, await torrent_payload(entry, folder_id, files))
+
+    async def torrent_cached(entry: dict, names: list):   # ♻️ sent before: Telegram's copy, no Seedr
+        payload = await torrent_payload(entry, 0, [])
+        if not settings.cache_enabled or not await db.cache_get(payload["cache_key"]):
+            return None
+        return lambda: torrent_enqueue(entry, payload)
     app.torrents = Torrents(seedr, db, api, torrent_job, cap=lambda: settings.max_fetch_bytes, cleaner=cleaner)
     app.torrents.lang_for = deps.prefs.sub_lang   # 💬 subtitles in their language come ticked
     app.torrents.list_files = file_list          # 📋 pick files before Seedr downloads anything
+    app.torrents.cached = torrent_cached         # ♻️ the same torrent again: straight from Telegram's copy
     deps.audio = app.audio = AudioButton(db, api, queue)   # 🎧 Just the audio under YouTube videos
 
     async def burn_found(*, chat_id, user_id, video_message_id, file_id, subs_text, status_message_id,

@@ -1310,3 +1310,16 @@ async def test_torrent_file_names_never_reach_the_log(env, caplog, monkeypatch):
         await run(deps, job)
     assert "Downloaded 2 files" in caplog.text and "1 video, 1 document" in caplog.text
     assert "Secret.Movie" not in caplog.text
+
+
+async def test_a_job_can_carry_its_own_cache_key(env):
+    """♻️ Torrents: remembered by the torrent + files + subtitle setting, not by the Seedr folder (new each time)."""
+    deps, src, tmp = env
+    first = link("https://y/1")
+    first.payload["cache_key"] = "torrent:abc"
+    await run(deps, first)
+    assert await deps.db.cache_get("torrent:abc") is not None
+    again = link("https://y/2")
+    again.id, again.payload["cache_key"] = "DEF456", "torrent:abc"
+    await run(deps, again)
+    assert len(src.calls) == 1 and deps.api.cached == ["FID"]

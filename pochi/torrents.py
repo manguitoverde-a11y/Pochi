@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import secrets
@@ -36,6 +37,15 @@ NOT_CONNECTED = "🏴‍☠️ Seedr isn't connected yet. Send /seedr to see how
 
 def _ascii(text: str) -> str:
     return text.encode("ascii", "replace").decode()
+
+
+def torrent_key(info_hash: str, names: list[str], sub_style: str, sub_lang: str | None) -> str:
+    """♻️ What a torrent delivery is remembered by: the torrent, the videos chosen and the subtitle setting.
+    A one-way fingerprint (never the hash or names), like the cache keys of links. Subtitle files, folders and
+    letter case don't change it; burned instead of attached does."""
+    videos = sorted(Path(n).name.lower() for n in names if not is_subtitle(Path(n)))
+    raw = "|".join([info_hash.lower(), *videos, sub_style or "", sub_lang or ""])
+    return "torrent:" + hashlib.sha256(raw.encode()).hexdigest()[:32]
 
 
 def size_text(n: int) -> str:
@@ -109,6 +119,30 @@ class Torrents:
         self.pending: list[dict] = []
         self._wake = asyncio.Event()
         self._last_sent = float("-inf")   # when the last torrent's files started coming down from Seedr
+
+    # ♻️ async (entry, names) -> None, or a coroutine function that sends Telegram's copy (set by the app)
+    cached = None
+
+    async def _from_cache(self, entry: dict, names: list[str], text: str) -> bool:
+        """The same torrent, files and subtitle setting already delivered: Seedr is skipped entirely."""
+        entry["names"] = list(names)   # what the delivery will be remembered by (see torrent_key)
+        if self.cached is None:
+            return False
+        try:
+            send = await self.cached(entry, names)
+        except Exception:
+            log.exception("Torrent: checking the cache failed")
+            return False
+        if not send:
+            return False
+        log.info("Torrent: already sent before, sending Telegram's copy (Seedr skipped)")
+        if entry in self.pending:
+            self.pending.remove(entry)
+        await self._save()
+        await self._say(entry, text)   # before the job starts: its own status takes over from here
+        await send()
+        await self._start_next()
+        return True
 
     async def load(self) -> None:
         with contextlib.suppress(Exception):
@@ -239,6 +273,8 @@ class Torrents:
         for k in ("options", "ticked", "key", "pre"):
             entry.pop(k, None)
         log.info("Torrent: %d file(s) chosen before downloading", len(ids))
+        if await self._from_cache(entry, entry["select"], "Got it! I already have these, sending them now…"):
+            return
         await self._say(entry, "Got it! Sending it to Seedr…")
         await self._save()
         await self._start_next()
@@ -367,6 +403,8 @@ class Torrents:
             if listed and len(listed) > 1:
                 await self._pre_pick(entry, listed)
                 await self._save()
+                return
+            if listed and await self._from_cache(entry, [listed[0]["path"]], "I already have this one, sending it now…"):
                 return
         busy = self._busy()
         pos = self._waiting().index(entry) + (1 if busy else 0)
