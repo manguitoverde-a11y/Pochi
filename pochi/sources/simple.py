@@ -126,7 +126,7 @@ class Reddit(BaseSource):
         cookies = existing(ctx.settings.cookie_path(self.cookie_site))
         imp = "chrome" if ytdlp.impersonation_available() else None
         try:
-            out = await run_with_fallback(ctx, ytdlp_call(ctx, url, cookies, imp), None)
+            out = await run_with_fallback(ctx, ytdlp_call(ctx, url, cookies, imp, quick=True), None)
             return FetchResult(items_from(out), self.caption_for(out, url), self.name)
         except (Unsupported, NotFound, ToolFailed) as first:
             await self._stop_if_limited(ctx, first)

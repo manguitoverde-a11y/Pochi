@@ -37,7 +37,7 @@ def impersonation_available() -> bool:
 
 def build_command(url: str, outdir: Path, *, cookies: Path | None = None, max_bytes: int | None = None,
                   fit_bytes: int | None = None, impersonate: str | None = None,
-                  cap_bytes: int | None = None, headers: dict | None = None) -> list[str]:
+                  cap_bytes: int | None = None, headers: dict | None = None, quick: bool = False) -> list[str]:
     cmd = ["yt-dlp", "--no-playlist", "--no-progress", "--newline", "--no-mtime", "--playlist-end", "10",
            "-S", FORMAT_SORT, "--merge-output-format", "mp4", "--write-info-json",
            "-o", f"{outdir}/%(id).80s.%(ext)s"]
@@ -53,6 +53,8 @@ def build_command(url: str, outdir: Path, *, cookies: Path | None = None, max_by
         cmd += ["--impersonate", impersonate]
     elif (ua := ua_for_cookies(cookies)) is not None:   # 🍪 look like the browser the cookies came from
         cmd += ["--add-headers", f"User-Agent:{ua}"]
+    if quick:   # ⏱️ sites that stall or limit us (Reddit): give up fast, Pochi decides what's next
+        cmd += ["--retries", "1", "--extractor-retries", "1", "--socket-timeout", "15"]
     cmd += ["--", url]
     return cmd
 
@@ -67,10 +69,10 @@ def check_skipped_for_size(result: RunResult, max_bytes: int | None) -> None:
 async def download(runner: Runner, url: str, outdir: Path, *, cookies: Path | None = None,
                    timeout: float = 600, max_bytes: int | None = None,
                    fit_bytes: int | None = None, impersonate: str | None = None, on_progress=None,
-                   cap_bytes: int | None = None, headers: dict | None = None) -> EngineOutput:
+                   cap_bytes: int | None = None, headers: dict | None = None, quick: bool = False) -> EngineOutput:
     outdir.mkdir(parents=True, exist_ok=True)
     cmd = build_command(url, outdir, cookies=cookies, max_bytes=max_bytes, fit_bytes=fit_bytes,
-                        impersonate=impersonate, cap_bytes=cap_bytes, headers=headers)
+                        impersonate=impersonate, cap_bytes=cap_bytes, headers=headers, quick=quick)
     if on_progress is None:
         result = await runner.run(cmd, timeout=timeout, stage="download")
     else:

@@ -233,3 +233,28 @@ async def test_reddit_rest_doubles_when_it_happens_again(tmp_path, db):
     assert second == 2 * first and await s.resting("reddit")
     now[0] += 3 * 86400                                                         # a quiet few days later: back to 30 min
     assert await s.rest("reddit") - now[0] == first
+
+
+@pytest.mark.anyio
+async def test_reddit_gives_up_fast_instead_of_retrying_for_minutes(tmp_path, db, monkeypatch):
+    """⏱️ When Reddit stalls or limits us, yt-dlp's own retries (10, with ~20 s waits) took over 4 minutes
+    before Pochi could rest Reddit. For Reddit: one retry and a 15 s wait, then Pochi decides."""
+    monkeypatch.setattr(reddit_api, "make_fetcher", lambda cookies: FakeFetcher({}))
+    seen = []
+
+    def writes(argv):
+        seen.append(argv)
+        out = pathlib.Path(argv[argv.index("-o") + 1]).parent
+        (out / "v.mp4").write_text("v")
+        return RunResult(0, "", "")
+    ctx = make_ctx(tmp_path, db, FakeRunner().add(tool("yt-dlp"), writes))
+    await Reddit().fetch("https://www.reddit.com/r/a/comments/1abc/x/", ctx.workdir, ctx)
+    argv = seen[0]
+    for flag, value in (("--retries", "1"), ("--extractor-retries", "1"), ("--socket-timeout", "15")):
+        assert argv[argv.index(flag) + 1] == value, flag
+
+
+def test_other_sites_keep_yt_dlps_patient_defaults():
+    from pochi.engines.ytdlp import build_command
+    cmd = build_command("https://youtu.be/x", pathlib.Path("/tmp/o"))
+    assert "--retries" not in cmd and "--socket-timeout" not in cmd

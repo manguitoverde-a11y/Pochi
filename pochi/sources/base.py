@@ -75,12 +75,12 @@ async def run_with_fallback(ctx: JobContext, primary: EngineCall, fallback: Engi
 
 
 def ytdlp_call(ctx: JobContext, url: str, cookies: Path | None = None,
-               impersonate: str | None = None) -> EngineCall:
+               impersonate: str | None = None, quick: bool = False) -> EngineCall:
     async def call(outdir: Path) -> EngineOutput:
         return await ytdlp.download(ctx.runner, url, outdir, cookies=cookies, timeout=ctx.settings.timeout_engine_s,
                                     max_bytes=ctx.settings.max_fetch_bytes, fit_bytes=ctx.settings.squeeze_to_bytes,
                                     cap_bytes=ctx.settings.max_upload_bytes,
-                                    impersonate=impersonate, on_progress=getattr(ctx, "progress", None))
+                                    impersonate=impersonate, on_progress=getattr(ctx, "progress", None), quick=quick)
     return call
 
 
