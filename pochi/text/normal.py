@@ -159,7 +159,7 @@ HELP_PAGES = {
               "/seedr · /opensubs — connect torrents 🏴‍☠️ and subtitles 💬\n"
               "/backup — a copy of the data (send it back to restore)\n"
               "/perf — how each site is doing (/perf reddit: one up close) · /report — the week · /wrapped — your card 🎁\n"
-              "/phrases · /aimodel — the 🧠 AI: its phrases, and which model writes them",
+              "/phrases · /aimodel · /aitest — the 🧠 AI: phrases, models, and a side-by-side test",
     "looks": "🎨 Looks\n"
              "/label — give a site its own caption\n"
              "/pfp — my profile picture from a video or photo",

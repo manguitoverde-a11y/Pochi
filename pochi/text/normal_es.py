@@ -160,7 +160,7 @@ HELP_PAGES = {
               "/seedr · /opensubs — conectar torrents 🏴‍☠️ y subtítulos 💬\n"
               "/backup — una copia de los datos (envíela de vuelta para restaurar)\n"
               "/perf — cómo va cada página (/perf reddit: una de cerca) · /report — la semana · /wrapped — su tarjeta 🎁\n"
-              "/phrases · /aimodel — la 🧠 IA: sus frases y qué modelo las escribe",
+              "/phrases · /aimodel · /aitest — la 🧠 IA: frases, modelos y una prueba lado a lado",
     "looks": "🎨 Apariencia\n"
              "/label — dar a una página su propio texto\n"
              "/pfp — mi foto de perfil a partir de un video o foto",

@@ -238,8 +238,8 @@ async def test_dashboard_shows_model_ram_uptime_and_speed(db):
 
 
 async def test_one_model_and_aimodel_to_try_others(db):
-    """Fiendish LLAMA 3B by default; /aimodel <name> tries another (the old one is deleted), /aimodel alone
-    goes back to the default. Remembered across restarts."""
+    """Fiendish LLAMA 3B by default; /aimodel <name> tries another (the old one is kept, for 🧪 /aitest),
+    /aimodel default goes back. Remembered across restarts."""
     from pochi.ai.switch import DEFAULT_MODEL, AiSwitch, short_model
     assert DEFAULT_MODEL == "hf.co/SicariusSicariiStuff/Fiendish_LLAMA_3B_GGUF:Q4_K_M"
     assert short_model(DEFAULT_MODEL) == "Fiendish_LLAMA_3B"
@@ -249,7 +249,8 @@ async def test_one_model_and_aimodel_to_try_others(db):
     await sw.turn_on()
     sw.lines.stats.written = 5
     assert await sw.set_model("gemma3:1b") == "gemma3:1b" == eng.model
-    assert eng.deleted == [DEFAULT_MODEL] and sw.on                    # old one removed, still on
+    assert eng.deleted == [] and sw.on                                  # old one kept, still on
+    assert await sw.kept() == [DEFAULT_MODEL, "gemma3:1b"]
     assert sw.lines.stats.written == 0                                  # fresh numbers for a fair comparison
     sw2 = AiSwitch(db, Measured(), AiLines(Engine()))
     await sw2.restore()
@@ -570,7 +571,7 @@ async def test_changing_the_model_is_logged(db, caplog):
     sw = AiSwitch(db, eng, AiLines(eng))
     with caplog.at_level(logging.INFO, logger="pochi.ai.switch"):
         await sw.set_model("gemma3:1b")
-    assert "AI model: switching from Fiendish_LLAMA_3B to gemma3:1b (the old one is deleted)" in caplog.messages
+    assert "AI model: switching from Fiendish_LLAMA_3B to gemma3:1b (both kept)" in caplog.messages
 
 
 def test_lines_are_english_with_at_most_a_little_japanese():

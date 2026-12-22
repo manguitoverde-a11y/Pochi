@@ -44,6 +44,11 @@ class Ollama:
         names = {m.get("name", "") for m in tags.get("models", [])}
         return self.model in names or f"{self.model}:latest" in names
 
+    async def models(self) -> dict[str, int]:
+        """🧪 Every model on the Pi and its size in bytes."""
+        tags = await self._req("/api/tags", timeout=5)
+        return {m.get("name", ""): int(m.get("size") or 0) for m in tags.get("models", [])}
+
     async def pull(self, on_progress=None) -> None:
         """Download the model (the first time only; a few minutes), its progress in pochi-logs."""
         progress = on_progress or PullLog(self.model).feed

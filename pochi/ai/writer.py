@@ -291,6 +291,10 @@ class AiLines:
         """Don't start new lines for a while."""
         self._quiet_until = max(self._quiet_until, self.clock() + seconds)
 
+    def release(self) -> None:
+        """🧪 The test is over: back to writing when Pochi is idle."""
+        self._quiet_until = 0.0
+
     def held(self) -> bool:
         return self.clock() < self._quiet_until
 

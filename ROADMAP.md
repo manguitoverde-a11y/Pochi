@@ -19,6 +19,8 @@ This page records what has been built, what has been fixed along the way, and wh
 - `/live` recordings: 3:30, or 45 minutes with Big files; copied rather than re-encoded, and split into parts past 2 GB.
 - `/live` tries three recorders in turn: streamlink, then yt-dlp, then a scan of the page for the stream (V1's trick) *(experimental)*. Cam-site links point to `/live`.
 - 🚀 Big files: files up to 2 GB through Telegram's own server, built on the Pi.
+- 🧠🇪🇸 Her AI writes in Spanish too, with the same voice rules as her saved Spanish lines and a Spanish spelling check (hunspell).
+- 🧪 Model bake-off: several models stay on the Pi (`/aimodel` to use or delete each, with a space check), `/aitest` has each one write the same lines in English and Spanish, showing what passed, what was thrown away and why, and how fast. ⭐ keeps any usable line in her saved lines for good.
 - 🎁 Pochi Wrapped: on Dec 25 every friend gets a picture card of their year with her (downloads, favourite sites, days together, best streak), with a 🙈 button to skip it next year. `/wrapped` shows the boss's card any day.
 - 🎮 Discord: moved to her own home, [Pochi-Discord](https://github.com/manguitoverde-a11y/Pochi-Discord), with her giveaways, corner, moderation, guards and live alerts.
 - 📲 Inline mode: Pochi in any chat with `@` and a link.
@@ -85,7 +87,6 @@ This page records what has been built, what has been fixed along the way, and wh
 - [ ] **A sample-video test matrix.** Real clips in every codec and container, checked on GitHub.
 
 ### Features
-- [ ] **🧠 Spanish AI phrases.** A Spanish word list for the spelling check, so her AI can write fresh Spanish lines too.
 - [ ] **🔊 Audio track choice.** Keep the dub in your language when a video carries several, and say which languages were inside when yours isn't.
 - [ ] **Debrid services.** Optional Real-Debrid or TorBox support: true file selection and instant cached torrents, as an alternative to Seedr.
 - [ ] **Twitch clip names.** The channel name from the link, as live recordings already do.

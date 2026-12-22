@@ -4,9 +4,11 @@ States: off · missing (the AI engine, Ollama, isn't installed) · downloading (
 from __future__ import annotations
 
 import asyncio
-import re
 import contextlib
+import json
 import logging
+import re
+import shutil
 import time
 from pathlib import Path
 
@@ -46,6 +48,23 @@ def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:
     return 0
 
 
+MIN_FREE = 4_000_000_000   # a new model needs this much room on the SD card (a 3B model is about 2 GB)
+MODELS_KV = "ai_models"
+
+
+class NotEnoughSpace(Exception):
+    def __init__(self, free: int):
+        super().__init__(f"only {_gb(free)} free")
+        self.free = free
+
+
+def free_disk(path: str = "/") -> int:
+    try:
+        return shutil.disk_usage(path).free
+    except OSError:
+        return 0
+
+
 def _gb(n: float) -> str:
     return f"{n / 1e9:.1f} GB"
 
@@ -55,9 +74,11 @@ MISSING = ("🧠 The AI engine (Ollama) isn't installed on the Pi yet. Run the i
 
 
 class AiSwitch:
-    def __init__(self, db, engine, lines, notify=None, clock=time.monotonic, free_ram=free_ram):
+    def __init__(self, db, engine, lines, notify=None, clock=time.monotonic, free_ram=free_ram,
+                 free_disk=free_disk):
         self.db, self.engine, self.lines, self.notify = db, engine, lines, notify
-        self.clock, self.free_ram = clock, free_ram
+        self.clock, self.free_ram, self.free_disk = clock, free_ram, free_disk
+        self.testing = False   # 🧪 /aitest is running
         self.since: float | None = None
         self.state = "off"
         self._pull: asyncio.Task | None = None
@@ -134,19 +155,43 @@ class AiSwitch:
             await self.engine.unload()   # its RAM comes back right away
         log.info("AI off")
 
+    async def kept(self) -> list[str]:
+        """🧪 The models kept on the Pi for comparing (the one in use included)."""
+        try:
+            names = json.loads(await self.db.kv_get(MODELS_KV) or "[]")
+        except ValueError:
+            names = []
+        return names or [self.engine.model]
+
+    async def _keep(self, names: list[str]) -> None:
+        await self.db.kv_set(MODELS_KV, json.dumps(list(dict.fromkeys(names))))
+
+    async def on_pi(self) -> dict[str, int]:
+        """Model name -> its size on the SD card (empty if Ollama can't say)."""
+        models = getattr(self.engine, "models", None)
+        if models is None:
+            return {}
+        try:
+            return await models()
+        except Exception:
+            return {}
+
     async def set_model(self, name: str | None) -> str:
-        """/aimodel: switch to another model (None = back to the default). The old one is deleted (SD space)
-        and the numbers start fresh, for a fair comparison."""
+        """/aimodel: switch to another model (None = back to the default). The old one stays on the Pi for 🧪
+        /aitest; the numbers start fresh, for a fair comparison. NotEnoughSpace if a new download won't fit."""
         old, new = self.engine.model, name or DEFAULT_MODEL
         if new == old:
             return new
+        there = await self.on_pi()
+        if new not in there and f"{new}:latest" not in there and self.free_disk() < MIN_FREE:
+            raise NotEnoughSpace(self.free_disk())
+        kept = await self.kept()
         was_on = self.state in ("on", "downloading")
         if was_on:
             await self.turn_off()
-        log.info("AI model: switching from %s to %s (the old one is deleted)", short_model(old), short_model(new))
-        with contextlib.suppress(Exception):
-            await self.engine.delete(old)
+        log.info("AI model: switching from %s to %s (both kept)", short_model(old), short_model(new))
         self.engine.model = new
+        await self._keep([*kept, old, new])
         await self.db.kv_set("ai_model", new)
         await self.db.kv_set("ai_model_by", "aimodel")   # the boss's own pick: kept as it is
         self.lines.stats = type(self.lines.stats)()
@@ -154,6 +199,16 @@ class AiSwitch:
         if was_on:
             await self.turn_on()
         return new
+
+    async def remove_model(self, name: str) -> bool:
+        """🗑 Delete a kept model from the Pi (never the one in use)."""
+        if name == self.engine.model:
+            return False
+        with contextlib.suppress(Exception):
+            await self.engine.delete(name)
+        await self._keep([n for n in await self.kept() if n != name])
+        log.info("AI model: %s deleted from the Pi", short_model(name))
+        return True
 
     async def dashboard(self) -> str:
         """The Boss page's AI section: what's running, its RAM, uptime and speed. Short lines for phones."""
@@ -191,3 +246,20 @@ class AiSwitch:
             return f"🧠 AI: on · {self.engine.model}"
         return (f"🧠 AI (experimental): off · {getattr(self.engine, 'model', '')}\n"
                 "Writes fresh lines for her messages once a day, while she's idle.")
+
+
+async def models_view(sw: AiSwitch) -> tuple[str, list]:
+    """/aimodel: the models on the Pi, their size, which one writes her lines, and what to do next."""
+    kept, there = await sw.kept(), await sw.on_pi()
+    lines, rows = ["🧠 Models on the Pi"], []
+    for i, name in enumerate(kept):
+        size = there.get(name) or there.get(f"{name}:latest")
+        about = _gb(size) if size else "not downloaded yet"
+        mark = "✅" if name == sw.engine.model else "•"
+        lines.append(f"{mark} {short_model(name)} · {about}")
+        if name != sw.engine.model:
+            rows.append([(f"✅ Use {short_model(name)[:22]}", f"aim:use:{i}"), ("🗑", f"aim:del:{i}")])
+    lines += [f"💾 {_gb(sw.free_disk())} free", "",
+              "🧪 /aitest: each one writes the same lines, side by side",
+              "➕ /aimodel name: try another (ollama.com, or hf.co/… from Hugging Face)"]
+    return "\n".join(lines), rows

@@ -1,0 +1,169 @@
+"""🧪 The model bake-off: several models stay on the Pi, /aitest has each one write the same messages in English
+and Spanish, and the boss sees what passed, what the checks threw away (and why) and how fast each was.
+⭐ under a line keeps it in her saved lines for good."""
+import json
+
+import pytest
+
+from pochi.ai import bakeoff as B
+from pochi.ai import writer as W
+from pochi.ai.switch import DEFAULT_MODEL, AiSwitch, NotEnoughSpace, models_view
+from pochi.ai.writer import AiLines
+from pochi.text import messages as M
+
+pytestmark = pytest.mark.anyio
+GB = 1_000_000_000
+
+
+@pytest.fixture
+async def db(tmp_path):
+    from pochi.storage.db import Database
+    d = await Database.open(tmp_path / "b.db")
+    yield d
+    await d.close()
+
+
+@pytest.fixture(autouse=True)
+def no_hunspell(monkeypatch):
+    monkeypatch.setattr(W, "spell_es", None)
+    yield
+    M.keepers.clear()
+
+
+class Engine:
+    """A stand-in Ollama: knows which models are on the Pi and answers with scripted lines."""
+
+    def __init__(self, model=DEFAULT_MODEL, on_pi=None, replies=None, url="http://x"):
+        self.model, self.url = model, url
+        self.on_pi = on_pi if on_pi is not None else {DEFAULT_MODEL: 2 * GB}
+        self.replies, self.deleted, self.unloaded, self.pulled = list(replies or []), [], 0, []
+
+    async def available(self):
+        return True
+
+    async def has_model(self):
+        return self.model in self.on_pi
+
+    async def models(self):
+        return dict(self.on_pi)
+
+    async def pull(self, on_progress=None):
+        self.on_pi[self.model] = 2 * GB
+        self.pulled.append(self.model)
+
+    async def delete(self, name):
+        self.deleted.append(name)
+        self.on_pi.pop(name, None)
+
+    async def unload(self):
+        self.unloaded += 1
+
+    async def generate(self, prompt, system="", max_tokens=60, temperature=0.9, timeout=60):
+        return self.replies.pop(0) if self.replies else ""
+
+
+def switch(db, eng, free=50 * GB):
+    return AiSwitch(db, eng, AiLines(eng), free_disk=lambda: free)
+
+
+# --- keeping several models -------------------------------------------------------------------------------
+
+async def test_trying_a_model_keeps_the_old_one(db):
+    eng = Engine()
+    sw = switch(db, eng)
+    await sw.set_model("gemma3:1b")
+    assert eng.deleted == [] and await sw.kept() == [DEFAULT_MODEL, "gemma3:1b"]
+
+
+async def test_no_room_no_download(db):
+    sw = switch(db, Engine(), free=3 * GB)
+    with pytest.raises(NotEnoughSpace):
+        await sw.set_model("big:7b")
+    assert sw.engine.model == DEFAULT_MODEL
+
+
+async def test_a_model_already_on_the_pi_needs_no_room(db):
+    eng = Engine(on_pi={DEFAULT_MODEL: 2 * GB, "gemma3:1b": GB})
+    sw = switch(db, eng, free=1 * GB)
+    assert await sw.set_model("gemma3:1b") == "gemma3:1b"
+
+
+async def test_removing_a_model_frees_its_space_but_never_the_one_in_use(db):
+    eng = Engine()
+    sw = switch(db, eng)
+    await sw.set_model("gemma3:1b")
+    assert await sw.remove_model("gemma3:1b") is False                  # in use
+    assert await sw.remove_model(DEFAULT_MODEL) is True
+    assert eng.deleted == [DEFAULT_MODEL] and await sw.kept() == ["gemma3:1b"]
+
+
+async def test_the_models_screen_shows_each_one_its_size_and_buttons(db):
+    eng = Engine(on_pi={DEFAULT_MODEL: 2 * GB, "gemma3:1b": GB})
+    sw = switch(db, eng)
+    await sw.set_model("gemma3:1b")
+    text, rows = await models_view(sw)
+    assert "✅ gemma3:1b · 1.0 GB" in text and "Fiendish_LLAMA_3B · 2.0 GB" in text and "/aitest" in text
+    assert rows == [[("✅ Use Fiendish_LLAMA_3B", "aim:use:0"), ("🗑", "aim:del:0")]]
+
+
+# --- the bake-off ---------------------------------------------------------------------------------------------
+
+GOOD = {("en", "THANKED"): "aww stop it, ur making me blush 🥹",
+        ("es", "THANKED"): "ay basta, me vas a hacer sonrojar 🥹"}
+
+
+async def test_each_model_writes_the_same_messages_in_both_languages_and_is_timed():
+    engines = {}
+
+    def make(model):
+        engines[model] = Engine(model, on_pi={"a": GB, "b": GB},
+                                replies=[GOOD[("en", "THANKED")], "de nada, Hun 😳"])
+        return engines[model]
+
+    t = iter(range(100))
+    results = await B.run(["a", "b", "gone"], make, keys=("THANKED",), langs=("en", "es"), clock=lambda: next(t))
+    a, _, gone = results
+    assert a.model == "a" and len(a.lines) == 2 and a.seconds > 0
+    assert [l.why is None for l in a.lines] == [True, False]
+    assert (a.lines[0].lang, a.lines[1].lang) == ("en", "es") and a.lines[1].why
+    assert gone.error == "not on the Pi" and not gone.lines
+    assert engines["a"].unloaded == 1                                  # its RAM back before the next one
+
+
+async def test_the_report_shows_kept_and_thrown_away_lines_with_stars_for_the_usable_ones():
+    r = B.Result("hf.co/x/Cute_3B-GGUF:Q4_K_M", seconds=6.25, lines=[
+        B.Tried("en", "THANKED", "aww stop it 🥹", None),
+        B.Tried("es", "THANKED", "de nada, hun", "english pet name"),
+        B.Tried("en", "QUEUED", "ur in line", "placeholders []")])        # can't be used: missing #{pos}
+    text, rows = B.report(r, index=0)
+    assert "Cute_3B" in text and "1/3 kept" in text and "6.2 s each" in text
+    assert "1. 🇺🇸 ✅ aww stop it 🥹" in text and "2. 🇪🇸 ❌ de nada, hun\n     english pet name" in text
+    assert rows == [[("⭐ 1", "ait:0:0"), ("⭐ 2", "ait:0:1")]]          # 3 is broken: no star
+
+
+# --- ⭐ keepers ---------------------------------------------------------------------------------------------------
+
+async def test_a_starred_line_joins_her_saved_lines_in_its_language(db, monkeypatch):
+    await B.save_results(db, [B.Result("a", 1.0, [B.Tried("es", "THANKED", "ay, me sonrojas 🥹", None)])])
+    assert await B.star(db, 0, 0) is True
+    monkeypatch.setattr(M, "language", "es")
+    assert "ay, me sonrojas 🥹" in M.pool("THANKED")
+    monkeypatch.setattr(M, "language", "en")
+    assert "ay, me sonrojas 🥹" not in M.pool("THANKED")
+    assert await B.star(db, 0, 0) is False                               # tapped again: taken back out
+    monkeypatch.setattr(M, "language", "es")
+    assert "ay, me sonrojas 🥹" not in M.pool("THANKED")
+
+
+async def test_keepers_come_back_after_a_restart(db, monkeypatch):
+    await B.save_results(db, [B.Result("a", 1.0, [B.Tried("en", "THANKED", "omg stop 🥹", None)])])
+    await B.star(db, 0, 0)
+    M.keepers.clear()
+    await B.load_keepers(db)
+    assert "omg stop 🥹" in M.pool("THANKED")
+    assert json.loads(await db.kv_get(B.KEEPERS_KV))
+
+
+async def test_a_line_that_breaks_placeholders_can_never_be_starred(db):
+    await B.save_results(db, [B.Result("a", 1.0, [B.Tried("en", "QUEUED", "ur in line", "placeholders []")])])
+    assert await B.star(db, 0, 0) is None

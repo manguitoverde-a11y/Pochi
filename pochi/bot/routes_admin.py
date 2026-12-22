@@ -26,7 +26,8 @@ from ..core.report import build_weekly
 from ..core.updater import self_update, update_reply, update_when_idle
 from ..text.captions import set_custom_label
 from ..text import messages as M
-from ..ai.switch import short_model, valid_model
+from ..ai import bakeoff
+from ..ai.switch import MISSING, NotEnoughSpace, models_view, short_model, valid_model
 from ..ai.writer import phrases_text, phrases_view
 from .access import is_admin
 from .autodelete import keep, tidy
@@ -333,23 +334,112 @@ async def restore_answer(cb: CallbackQuery, app: AppState) -> None:
 
 @router.message(Command("aimodel"))
 async def aimodel_cmd(message: Message, app: AppState, command: CommandObject) -> None:
-    """The boss: which 🧠 model writes the phrases, and try another (/aimodel <name>, /aimodel default)."""
+    """The boss: the 🧠 models on the Pi (use one, delete one), and try another (/aimodel <name>)."""
     if not is_admin(message.from_user.id, app.settings) or app.ai is None:
         await message.answer(M.NO_LINK)
         return
     arg = (command.args or "").strip()
     if not arg:
-        await message.answer(f"🧠 Model: {short_model(app.ai.engine.model)}\n\n"
-                             "Try another: /aimodel name (from ollama.com, or hf.co/… from Hugging Face)\n"
-                             "Back to the usual one: /aimodel default")
+        text, rows = await models_view(app.ai)
+        await message.answer(text, reply_markup=keyboard(rows) if rows else None)
         return
     if arg.lower() != "default" and not valid_model(arg):
         await message.answer("🧠 That doesn't look like a model name. Example: /aimodel llama3.2:3b")
         return
-    model = await app.ai.set_model(None if arg.lower() == "default" else arg)
+    try:
+        model = await app.ai.set_model(None if arg.lower() == "default" else arg)
+    except NotEnoughSpace as e:
+        await message.answer(f"🧠 Not enough room on the SD card ({human_size(e.free)} free, about 4 GB needed). "
+                             "Delete a model in /aimodel first.")
+        return
     note = {"downloading": "\nDownloading it first (a few minutes). I'll tell you when it's ready.",
             "off": "\nThe AI is off: turn it on in /settings → 👑 Boss → 🧠 AI to use it."}.get(app.ai.state, "")
-    await message.answer(f"🧠 Now using {short_model(model)}.{note}")
+    await message.answer(f"🧠 Now using {short_model(model)}. The other ones stay for 🧪 /aitest.{note}")
+
+
+@router.callback_query(F.data.startswith("aim:"))
+async def aimodel_tap(cb: CallbackQuery, app: AppState) -> None:
+    """✅ Use / 🗑 under /aimodel."""
+    if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
+        await cb.answer()
+        return
+    _, action, index = (cb.data.split(":") + ["", ""])[:3]
+    kept = await app.ai.kept()
+    if not index.isdigit() or int(index) >= len(kept):
+        await cb.answer(M.OLD_BUTTON)
+        return
+    name = kept[int(index)]
+    if action == "use":
+        try:
+            await app.ai.set_model(name)
+        except NotEnoughSpace:
+            await cb.answer("🧠 Not enough room on the SD card.", show_alert=True)
+            return
+        await cb.answer(f"✅ Now using {short_model(name)}")
+    elif action == "del":
+        ok = await app.ai.remove_model(name)
+        await cb.answer(f"🗑 {short_model(name)} deleted" if ok else "That one is in use.")
+    text, rows = await models_view(app.ai)
+    with contextlib.suppress(Exception):
+        await cb.message.edit_text(text, reply_markup=keyboard(rows) if rows else None)
+
+
+@router.message(Command("aitest"))
+async def aitest_cmd(message: Message, app: AppState) -> None:
+    """🧪 The boss: every model on the Pi writes the same lines (English and Spanish), side by side."""
+    if not is_admin(message.from_user.id, app.settings) or app.ai is None:
+        await message.answer(M.NO_LINK)
+        return
+    if app.ai.testing:
+        await message.answer("🧪 A test is already running. The results come here when it's done.")
+        return
+    if not await app.ai.engine.available():
+        await message.answer(MISSING)
+        return
+    models = await app.ai.kept()
+    app.ai.testing = True
+    lines = len(bakeoff.KEYS) * len(bakeoff.LANGS)
+    await message.answer(f"🧪 Testing {len(models)} model(s), {lines} lines each (English and Spanish).\n"
+                         "About a minute or two per model. Her daily AI lines wait meanwhile.")
+    asyncio.create_task(_run_aitest(message.chat.id, models, app), name="aitest")
+
+
+async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
+    from ..ai.ollama import Ollama
+    engine = app.ai.engine
+    app.ai.lines.hold(6 * 3600)
+    try:
+        with contextlib.suppress(Exception):
+            await engine.unload()   # one model in RAM at a time
+        results = await bakeoff.run(models, lambda name: Ollama(engine.url, name))
+        await bakeoff.save_results(app.db, results)
+        for i, result in enumerate(results):
+            text, rows = bakeoff.report(result, i)
+            await app.api.send_text(chat_id, text, buttons=rows or None)
+        await app.api.send_text(chat_id, "🧪 Done. ⭐ a line to keep it in her saved lines for good "
+                                         "(tap again to take it back). /aimodel to switch models.")
+    except Exception:
+        log.exception("AI test failed")
+        with contextlib.suppress(Exception):
+            await app.api.send_text(chat_id, "🧪 The test stopped halfway. Check pochi-logs.")
+    finally:
+        app.ai.testing = False
+        app.ai.lines.release()
+
+
+@router.callback_query(F.data.startswith("ait:"))
+async def aitest_star(cb: CallbackQuery, app: AppState) -> None:
+    """⭐ under a test result: keep that line in her saved lines (tap again: take it back out)."""
+    if not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    parts = cb.data.split(":")
+    if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
+        await cb.answer(M.OLD_BUTTON)
+        return
+    got = await bakeoff.star(app.db, int(parts[1]), int(parts[2]))
+    await cb.answer({True: "⭐ Kept: she'll use it from now on", False: "Taken back out",
+                     None: "That one can't be used (it would break the message)"}[got])
 
 
 @router.message(Command("phrases"))

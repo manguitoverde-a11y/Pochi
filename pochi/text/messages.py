@@ -63,6 +63,19 @@ def _pick(value):
 
 
 ai = None   # 🧠 experimental: ai.writer.AiLines when the boss turns the AI on
+keepers: dict[tuple[str, str, str], tuple] = {}   # ⭐ (voice, language, message) -> AI lines the boss kept
+
+
+def _voice() -> str:
+    return persona_var.get() if persona_var.get() in PERSONAS else DEFAULT
+
+
+def _with_keepers(name: str, value):
+    """Her saved lines plus the ones the boss ⭐ kept from the AI, in this voice and language."""
+    extra = keepers.get((_voice(), language, name))
+    if not extra or not isinstance(value, tuple):
+        return value
+    return value + tuple(extra)
 
 
 def _line(name: str):
@@ -71,12 +84,12 @@ def _line(name: str):
         got = ai.take(persona_var.get(), name)
         if got:
             return got
-    return _pick(_raw(name))
+    return _pick(_with_keepers(name, _raw(name)))
 
 
 def pool(name: str) -> tuple:
     """All the lines this personality has for a message (status messages pick one per job from this)."""
-    value = _raw(name)
+    value = _with_keepers(name, _raw(name))
     return value if isinstance(value, tuple) else (value,)
 
 

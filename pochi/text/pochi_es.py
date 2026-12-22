@@ -582,7 +582,7 @@ HELP_PAGES = {
               "/seedr · /opensubs — conectar torrents 🏴‍☠️ y subtítulos 💬\n"
               "/backup — una copia de mis datos (mándamela de vuelta para restaurar)\n"
               "/perf — cómo va cada página (/perf reddit: una de cerca) · /report — mi semana · /wrapped — tu tarjeta 🎁\n"
-              "/phrases · /aimodel — mi 🧠 IA: mis frases y qué modelo las escribe",
+              "/phrases · /aimodel · /aitest — mi 🧠 IA: frases, modelos y una prueba lado a lado",
     "looks": "🎨 apariencia\n"
              "/label — dale a una página su propio texto\n"
              "/pfp — mi foto de perfil desde un video o foto",

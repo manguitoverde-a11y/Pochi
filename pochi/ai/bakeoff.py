@@ -1,0 +1,139 @@
+"""🧪 The model bake-off: every model kept on the Pi writes the same messages, in English and Spanish, and the
+boss sees what passed, what her checks threw away (and why) and how fast each one was. ⭐ under a line keeps it
+in her saved lines for good, in its language (tap again to take it back out)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import random
+import time
+from dataclasses import asdict, dataclass, field
+
+from ..text import messages as M
+from .switch import short_model
+from .writer import build_prompt, check_line, clean
+
+log = logging.getLogger(__name__)
+KEYS = ("THANKED", "QUEUED", "WORKING", "DOWNLOAD_FAILED")   # a thank-you, a wait, a status and bad news
+LANGS = ("en", "es")
+FLAGS = {"en": "🇺🇸", "es": "🇪🇸"}
+PERSONA = "pochi"
+RESULTS_KV, KEEPERS_KV = "aitest_last", "ai_keepers"
+UNUSABLE = ("empty", "broken braces", "placeholders", "dropped", "garbled", "chinese", "not english",
+            "not spanish")   # lines that would break a message or speak the wrong language: no ⭐
+
+
+@dataclass
+class Tried:
+    lang: str
+    key: str
+    text: str
+    why: str | None   # None: passed every check
+
+
+@dataclass
+class Result:
+    model: str
+    seconds: float = 0.0
+    lines: list[Tried] = field(default_factory=list)
+    error: str | None = None
+
+
+def usable(t: Tried) -> bool:
+    return bool(t.text) and (t.why is None or not t.why.startswith(UNUSABLE))
+
+
+async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic, rng=random) -> list[Result]:
+    """Each model, one after the other (only one in RAM at a time)."""
+    results = []
+    for model in models:
+        engine = make_engine(model)
+        result = Result(model)
+        try:
+            if not await engine.has_model():
+                result.error = "not on the Pi"
+                results.append(result)
+                continue
+            total = 0.0
+            for lang in langs:
+                for key in keys:
+                    system, prompt = build_prompt(PERSONA, key, lang, rng)
+                    t0 = clock()
+                    out = clean(await engine.generate(prompt, system=system, max_tokens=60, timeout=180))
+                    total += clock() - t0
+                    why = await asyncio.to_thread(check_line, out, PERSONA, key, lang) if out else "empty"
+                    result.lines.append(Tried(lang, key, out, why))
+            result.seconds = total / max(1, len(result.lines))
+        except Exception as e:
+            result.error = f"stopped ({type(e).__name__})"
+            log.info("AI test: %s stopped (%s)", short_model(model), type(e).__name__)
+        finally:
+            try:
+                await engine.unload()   # its RAM back before the next one
+            except Exception:
+                pass
+        results.append(result)
+    return results
+
+
+def report(r: Result, index: int) -> tuple[str, list]:
+    """One model's results, numbered, with a ⭐ button for each line that could join her saved ones."""
+    if r.error and not r.lines:
+        return f"🧪 {short_model(r.model)}\n⚠️ {r.error}", []
+    kept = sum(1 for t in r.lines if t.why is None)
+    out = [f"🧪 {short_model(r.model)}", f"{kept}/{len(r.lines)} kept · {r.seconds:.1f} s each"]
+    if r.error:
+        out.append(f"⚠️ {r.error}")
+    out.append("")
+    stars = []
+    for i, t in enumerate(r.lines):
+        line = f"{i + 1}. {FLAGS.get(t.lang, t.lang)} {'✅' if t.why is None else '❌'} {t.text or '(nothing)'}"
+        if t.why:
+            line += f"\n     {t.why}"
+        out.append(line)
+        if usable(t):
+            stars.append((f"⭐ {i + 1}", f"ait:{index}:{i}"))
+    rows = [stars[i:i + 5] for i in range(0, len(stars), 5)]
+    return "\n".join(out), rows
+
+
+async def save_results(db, results: list[Result]) -> None:
+    await db.kv_set(RESULTS_KV, json.dumps([asdict(r) for r in results]))
+
+
+async def _keepers(db) -> list[list[str]]:
+    try:
+        return json.loads(await db.kv_get(KEEPERS_KV) or "[]")
+    except ValueError:
+        return []
+
+
+def _apply(entries: list[list[str]]) -> None:
+    M.keepers.clear()
+    for lang, key, text in entries:
+        M.keepers.setdefault((PERSONA, lang, key), [])
+        M.keepers[(PERSONA, lang, key)].append(text)
+
+
+async def load_keepers(db) -> None:
+    """At startup: the lines the boss ⭐ kept."""
+    _apply(await _keepers(db))
+
+
+async def star(db, model_index: int, line_index: int) -> bool | None:
+    """⭐: True = kept, False = taken back out, None = that line can't be used."""
+    try:
+        r = json.loads(await db.kv_get(RESULTS_KV) or "[]")[model_index]
+        t = Tried(**r["lines"][line_index])
+    except (ValueError, IndexError, KeyError, TypeError):
+        return None
+    if not usable(t):
+        return None
+    entries = await _keepers(db)
+    entry = [t.lang, t.key, t.text]
+    added = entry not in entries
+    entries = entries + [entry] if added else [e for e in entries if e != entry]
+    await db.kv_set(KEEPERS_KV, json.dumps(entries))
+    _apply(entries)
+    return added
