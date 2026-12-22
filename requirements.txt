@@ -3,4 +3,3 @@ yt-dlp[default,curl-cffi]
 gallery-dl
 colorlog
 streamlink>=7.0
-discord.py>=2.4

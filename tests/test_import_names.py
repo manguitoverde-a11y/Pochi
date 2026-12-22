@@ -4,7 +4,7 @@ import ast
 import importlib
 from pathlib import Path
 
-THIRD_PARTY = {"aiogram", "discord"}
+THIRD_PARTY = {"aiogram"}
 ROOT = Path(__file__).resolve().parents[1] / "pochi"
 
 

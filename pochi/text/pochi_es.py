@@ -579,7 +579,7 @@ HELP_PAGES = {
     "upkeep": "🔧 mantenimiento\n"
               "/update — mi versión más nueva (las descargas que van terminan primero)\n"
               "/cookies — las sesiones de las páginas\n"
-              "/seedr · /opensubs · /discord — conectar torrents 🏴‍☠️, subtítulos 💬, Discord 🎮\n"
+              "/seedr · /opensubs — conectar torrents 🏴‍☠️ y subtítulos 💬\n"
               "/backup — una copia de mis datos (mándamela de vuelta para restaurar)\n"
               "/perf — cómo va cada página (/perf reddit: una de cerca) · /report — mi semana\n"
               "/phrases · /aimodel — mi 🧠 IA: mis frases y qué modelo las escribe",

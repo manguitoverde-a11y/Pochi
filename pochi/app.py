@@ -50,10 +50,6 @@ from .core.router import default_router
 from .core.scratch import Scratch
 from .delivery.aiogram_api import AiogramApi
 from .engines.http import HttpClient
-from .core.netguard import ensure_public, system_resolve
-from .discord.probe import Health
-from .discord.token import DiscordToken
-from .discord.watcher import Watcher
 from .engines.runner import SubprocessRunner
 from .guards.cookies import COOKIE_SITES, expiring_soon, session_cookie_values
 from .guards.instagram import InstagramGuard
@@ -212,9 +208,6 @@ async def amain() -> None:
     if seedr.token():
         redactor.add([seedr.token()])
     source_router = default_router(seedr)
-    discord_token = DiscordToken(settings.secrets_dir / "discord.json")   # 🎮 the silent link fixer
-    if discord_token.get():
-        redactor.add([discord_token.get()])
     scratch = Scratch(settings.ram_scratch, settings.overflow_dir, settings.ram_margin_bytes)
     cleaner = Cleaner(db, api, settings.cleanup_after_s)   # commands, replies, failures and update notices vanish
     bot.session.middleware(SentMessages())
@@ -395,9 +388,6 @@ async def amain() -> None:
     torrent_watch = asyncio.create_task(app.torrents.loop(stop), name="torrents")
     with contextlib.suppress(Exception):
         await ai_switch.restore()   # 🧠 back on if the boss left it on
-    app.discord = make_discord(discord_token, tell_boss, db, deps.runner)
-    if app.discord is not None:
-        await app.discord.start()   # in the background: Discord trouble never holds up Telegram
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
     finally:
@@ -408,40 +398,8 @@ async def amain() -> None:
         for t in tasks:
             t.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        if app.discord is not None:
-            with contextlib.suppress(Exception):
-                await app.discord.stop()
         await db.close()
         await bot.session.close()
-
-
-def make_discord(token: DiscordToken, notify, db, runner=None):
-    """🎮 The Discord front door, or None if discord.py isn't installed yet (the next /update installs it)."""
-    try:
-        from .discord.client import DiscordFront
-        from .discord.giveaway_glue import Giveaways
-        from .discord.giveaways import GiveawayStore
-        from .discord.corner import CornerStore
-        from .discord.corner_glue import Corner
-        from .discord.modlog import SettingsStore
-        from .discord.modlog_glue import Logger
-        from .discord.mod_glue import Moderation
-        from .discord.guard_glue import Guard
-        from .discord.members_glue import Members
-        from .discord.lives import LiveStore
-        from .discord.lives_glue import Lives
-        from .discord.moderation import WarnStore
-    except ImportError:
-        log.info("Discord: not available yet (discord.py isn't installed)")
-        return None
-    watcher = Watcher(HttpClient(), Health(), check=lambda url: ensure_public(url, system_resolve))
-    settings = SettingsStore(db)
-    logger = Logger(settings)
-    corner = Corner(CornerStore(db), logger=logger)
-    return DiscordFront(token, watcher, notify, giveaways=Giveaways(GiveawayStore(db)), corner=corner,
-                        settings=settings, mod=Moderation(WarnStore(db), logger, corner=corner),
-                        guard=Guard(logger, corner), members=Members(settings, logger, corner=corner),
-                        lives=Lives(LiveStore(db), runner) if runner is not None else None)
 
 
 async def ping_local(token: str) -> bool:

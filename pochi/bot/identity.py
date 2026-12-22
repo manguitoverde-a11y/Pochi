@@ -12,7 +12,6 @@ BOSS_COMMANDS = [   # the rest of the boss's are in /help → 👑 Boss
     ("cookies", "update site logins 🍪"),
     ("seedr", "torrents through Seedr 🏴‍☠️"),
     ("opensubs", "subtitles from OpenSubtitles 💬"),
-    ("discord", "fix link previews on Discord 🎮"),
     ("backup", "save a copy of my data 🗄️"),
 ]
 

@@ -19,7 +19,7 @@ def test_boss_menu_is_the_user_menu_plus_boss_commands():
     users = [c for c, _ in USER_COMMANDS]
     boss = [c for c, _ in ADMIN_COMMANDS]
     assert boss[:len(users)] == users
-    assert set(boss) - set(users) == {"users", "update", "cookies", "seedr", "opensubs", "discord", "backup"}
+    assert set(boss) - set(users) == {"users", "update", "cookies", "seedr", "opensubs", "backup"}
     assert set(users) == {"start", "help", "settings", "info", "status", "audio", "live", "trim", "convert", "subs"}
 
 
@@ -60,3 +60,9 @@ def test_her_profile_and_menu_follow_the_bosss_language(monkeypatch):
 def test_switching_the_language_republishes_the_profile():
     src = Path("pochi/app.py").read_text()
     assert "app.on_language" in src and "apply_identity" in src.split("app.on_language", 1)[1][:200]
+
+
+def test_discord_moved_to_its_own_home():
+    """🎮 Pochi on Discord lives in her own repo now (Pochi-Discord): nothing Discord is left here."""
+    import importlib.util
+    assert importlib.util.find_spec("pochi.discord") is None
