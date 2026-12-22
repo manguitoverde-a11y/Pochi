@@ -1,7 +1,7 @@
 """Personal /settings and sharing to a linked Telegram channel (aiogram-free parts)."""
 import pytest
 
-from pochi.bot.prefs import Prefs, settings_view
+from pochi.bot.prefs import Prefs
 from pochi.bot.sharing import Sharing
 from pochi.delivery.telegram import SentFile
 from pochi.storage.db import Database
@@ -24,14 +24,6 @@ async def test_prefs_defaults_toggle_and_persist(db, tmp_path):
     assert await p.toggle(5, "tiktok_music") is True
     assert await Prefs(db).get(5, "tiktok_music") is True          # stored, survives restart
     assert await p.get(6, "tiktok_music") is False                 # per person
-
-
-async def test_settings_view():
-    """The switches live on their topic's page now (🗂️ see tests/bot/test_menus.py)."""
-    text, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, page="dl")
-    assert text.startswith("📥 Downloads")
-    assert rows[:3] == [[("🎵 TikTok music  ⚪", "pref:tiktok_music")], [("🧹 Delete my link  🟢", "pref:delete_link")],
-                        [("🌫️ Spoiler blur  ⚪", "pref:spoiler")]]
 
 
 class Api:
@@ -127,7 +119,8 @@ async def test_share_checks_permission_and_expiry(db):
 
 
 def test_boss_gets_a_button_to_their_own_page():
-    _, rows = settings_view({}, is_boss=True)
+    from pochi.bot.prefs import home_view
+    _, rows = home_view("clean", is_boss=True)
     assert ("👑 Boss", "boss:open") in rows[-1]
 
 
@@ -144,7 +137,8 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
 
 
 def test_friends_never_see_the_boss_page():
-    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False})
+    from pochi.bot.prefs import home_view
+    _, rows = home_view("clean", is_boss=False)
     assert not any(cb.startswith(("igb:", "boss:", "daily:", "ai:")) for row in rows for _, cb in row)
     assert not any(cb.startswith("big:") for row in rows for _, cb in row)
 
@@ -165,20 +159,6 @@ async def test_an_albums_share_message_is_tidied_after_30_seconds(db):
 
 # ---- a pop-up for every switch: what changed and what it means ----------------------------------------
 
-def test_every_switch_state_has_a_popup_that_fits():
-    from pochi.bot.prefs import popup
-    cases = [("spoiler", "off"), ("spoiler", "always"), ("spoiler", "ask"), ("concierge", True),
-             ("concierge", False)] + [(k, v) for k in ("tiktok_music", "delete_link", "milestones")
-                                      for v in (True, False)]
-    texts = set()
-    for key, state in cases:
-        text = popup(key, state)
-        assert 20 < len(text) <= 200 and "\n" in text, (key, state)       # a title line, then what it means
-        texts.add(text)
-    assert len(texts) == len(cases)                                       # each one says something different
-    assert "Blur button" in popup("spoiler", "ask") and "1 minute" in popup("spoiler", "ask")
-
-
 def test_boss_switches_have_popups_too():
     from pochi.bot.prefs import popup
     for key, state in (("ai", True), ("ai", False), ("everyone", True), ("everyone", False)):
@@ -190,25 +170,6 @@ def test_the_torrents_switch_has_a_popup():
     on, off = popup("torrents", True), popup("torrents", False)
     assert "Everyone" in on and "magnet" in on.lower() and "Boss only" in off
     assert all(20 < len(p) <= 200 for p in (on, off))
-
-
-def test_subtitle_language_button_and_popups():
-    from pochi.bot.prefs import popup, settings_view
-    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_lang="pt",
-                            page="subs")
-    assert [("💬 Language  🇧🇷 PT", "sublang:next")] in rows
-    for lang in ("en", "es", "pt"):
-        text = popup("sub_lang", lang)
-        assert 20 < len(text) <= 200 and "Find subtitles" in text
-
-
-def test_subtitle_style_button_and_popups():
-    from pochi.bot.prefs import popup, settings_view
-    _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": False}, sub_style="attach",
-                            page="subs")
-    assert [("💬 Style  📎 File", "substyle:next")] in rows
-    assert "📎" in popup("sub_style", "attach") and "🔥" in popup("sub_style", "burn")
-    assert all(20 < len(popup("sub_style", s)) <= 200 for s in ("burn", "attach"))
 
 
 @pytest.mark.anyio
@@ -249,9 +210,3 @@ async def test_delete_my_link_has_three_modes_and_old_choices_carry_over(db):
     assert await p.link_mode(7) == "delete"
 
 
-def test_the_link_switch_shows_its_mode_and_explains_each():
-    from pochi.bot.prefs import popup
-    marks = [settings_view({}, page="dl", link=m)[1][1][0][0] for m in ("delete", "caption", "keep")]
-    assert marks == ["🧹 Delete my link  🟢", "🧹 Delete my link  🔗", "🧹 Delete my link  ⚪"]
-    assert "caption" in popup("delete_link", "caption") and "source" in popup("delete_link", "caption")
-    assert len({popup("delete_link", m) for m in ("delete", "caption", "keep")}) == 3

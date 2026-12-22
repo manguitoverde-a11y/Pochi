@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from pochi.bot.blur import BlurOffers
-from pochi.bot.prefs import Prefs, settings_view
+from pochi.bot.prefs import Prefs
 from pochi.delivery.telegram import SentFile
 from pochi.storage.db import Database
 
@@ -32,13 +32,6 @@ async def test_the_switch_cycles_off_always_per_video(db):
 async def test_an_old_on_still_means_always(db):
     await db.pref_set(5, "spoiler", "1")
     assert await Prefs(db).spoiler_mode(5) == "always"
-
-
-def test_the_menu_shows_the_three_states():
-    for mode, mark in (("off", "⚪"), ("always", "🟢"), ("ask", "🕵️‍♀️")):
-        text, rows = settings_view({}, spoiler=mode, page="dl")
-        assert (f"🌫️ Spoiler blur  {mark}", "pref:spoiler") in [b for r in rows for b in r]
-    assert "🕵️‍♀️ you choose" in text
 
 
 # ---- the 🕵️‍♀️ button -------------------------------------------------------------------------------

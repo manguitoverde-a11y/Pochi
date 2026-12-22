@@ -1,6 +1,7 @@
-"""/settings (personal on/off options), the Share button, and /channel (admin)."""
+"""/settings (🗂️ pick a vibe, or one by one), 👑 Boss settings, the Share button, and /channel (admin)."""
 from __future__ import annotations
 
+import contextlib
 import logging
 
 from aiogram import Bot, F, Router
@@ -11,30 +12,34 @@ from ..delivery.aiogram_api import keyboard
 from ..delivery.telegram import PermanentSendError, TransientSendError
 from ..text import messages as M
 from .access import is_admin
-from .prefs import DEFAULTS, PAGE_OF, boss_view, popup, settings_view
+from .prefs import boss_view, popup
+from .settings_flow import screen
 from .state import AppState
 
 log = logging.getLogger(__name__)
 router = Router(name="settings")
 
 
-async def _view(app: AppState, uid: int, persona: str | None = None, page: str = "home"):
-    """One page of this person's /settings menu (🗂️ topics first; the boss also gets 👑 Boss)."""
-    return settings_view(await app.prefs.all(uid), persona or await app.prefs.persona(uid),
-                         is_boss=is_admin(uid, app.settings), spoiler=await app.prefs.spoiler_mode(uid),
-                         sub_lang=await app.prefs.sub_lang(uid), sub_style=await app.prefs.sub_style(uid),
-                         page=page, link=await app.prefs.link_mode(uid))
+async def _view(app: AppState, uid: int, data: str = "set:home"):
+    """🗂️ The /settings screen after a tap (vibes home, the list, one question; old buttons show home)."""
+    return await screen(app.prefs, uid, data, is_admin(uid, app.settings))
 
 
-@router.callback_query(F.data.startswith("set:"))
-async def settings_page(cb: CallbackQuery, app: AppState) -> None:
-    """🗂️ A /settings topic opens in place; ‹ Back returns to the topics."""
+# Every friend's /settings tap, old buttons from before the update included (they just show the new home).
+_TAPS = ("set:", "vibe:", "q:", "a:", "pref:")
+_OLD = {"persona:next", "sublang:next", "substyle:next"}
+
+
+@router.callback_query(F.data.startswith(_TAPS) | F.data.in_(_OLD))
+async def settings_tap(cb: CallbackQuery, app: AppState) -> None:
     if not app.access.is_allowed(cb.from_user.id):
         await cb.answer()
         return
-    text, rows = await _view(app, cb.from_user.id, page=cb.data.split(":", 1)[1])
-    await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    text, rows = await _view(app, cb.from_user.id, cb.data)
     await cb.answer()
+    if cb.message is not None and (cb.message.text != text or cb.data.startswith(("a:", "vibe:"))):
+        with contextlib.suppress(Exception):   # "message is not modified" on a double tap
+            await cb.message.edit_text(text, reply_markup=keyboard(rows))
 
 
 async def _boss_view(app: AppState):
@@ -62,24 +67,6 @@ async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
     text, rows = await _boss_view(app)
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer(f"Instagram: {n} downloads a day")
-
-
-@router.callback_query(F.data == "sublang:next")
-async def next_sub_lang(cb: CallbackQuery, app: AppState) -> None:
-    """💬 Which language 💬 Find subtitles looks for: EN → ES → PT."""
-    lang = await app.prefs.next_sub_lang(cb.from_user.id)
-    _, rows = await _view(app, cb.from_user.id, page="subs")
-    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
-    await cb.answer(popup("sub_lang", lang), show_alert=True)
-
-
-@router.callback_query(F.data == "substyle:next")
-async def next_sub_style(cb: CallbackQuery, app: AppState) -> None:
-    """💬 Subtitles 🔥 burned into the picture, or 📎 as a file next to the video."""
-    style = await app.prefs.next_sub_style(cb.from_user.id)
-    _, rows = await _view(app, cb.from_user.id, page="subs")
-    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
-    await cb.answer(popup("sub_style", style), show_alert=True)
 
 
 @router.callback_query(F.data == "tor:toggle")
@@ -123,36 +110,6 @@ async def boss_page(cb: CallbackQuery, app: AppState) -> None:
     text, rows = await (_boss_view(app) if cb.data == "boss:open" else _view(app, cb.from_user.id))
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer()
-
-
-@router.callback_query(F.data.startswith("pref:"))
-async def toggle_pref(cb: CallbackQuery, app: AppState) -> None:
-    key = cb.data.split(":", 1)[1]
-    if key not in DEFAULTS or not app.access.is_allowed(cb.from_user.id):
-        await cb.answer()
-        return
-    if key == "spoiler":   # 🌫️ three states: off → always → 🕵️‍♀️ per video
-        state = await app.prefs.next_spoiler(cb.from_user.id)
-    elif key == "delete_link":   # 🧹 three states: delete → 🔗 tucked in the caption → keep
-        state = await app.prefs.next_link_mode(cb.from_user.id)
-    else:
-        state = await app.prefs.toggle(cb.from_user.id, key)
-    _, rows = await _view(app, cb.from_user.id, page=PAGE_OF.get(key, "home"))
-    await cb.message.edit_reply_markup(reply_markup=keyboard(rows))
-    await cb.answer(popup(key, state), show_alert=True)   # a pop-up: what changed and what it means
-
-
-@router.callback_query(F.data == "persona:next")
-async def next_persona(cb: CallbackQuery, app: AppState) -> None:
-    uid = cb.from_user.id
-    if not app.access.is_allowed(uid):
-        await cb.answer()
-        return
-    persona = await app.prefs.next_persona(uid)
-    with M.speaking(persona):   # redraw the menu in the new voice right away
-        text, rows = await _view(app, uid, persona, page="me")
-        await cb.message.edit_text(text, reply_markup=keyboard(rows))
-        await cb.answer(popup("concierge", persona == "normal"), show_alert=True)
 
 
 @router.callback_query(F.data.startswith("share:"))

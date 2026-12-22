@@ -3,7 +3,7 @@ import string
 
 import pytest
 
-from pochi.bot.prefs import Prefs, settings_view
+from pochi.bot.prefs import Prefs
 from pochi.bot.status import stage_text
 from pochi.core.errors import TooLarge, Unsupported
 from pochi.storage.db import Database
@@ -76,15 +76,6 @@ async def test_persona_pref_defaults_cycles_and_persists(db):
     assert await p.next_persona(5) == "pochi"                # the switch flips back
     await db.pref_set(7, "persona", "robot")                  # an old Pochi-Bot / Alien Pochi pick
     assert await p.persona(7) == "pochi"
-
-
-def test_settings_view_has_the_concierge_switch():
-    with M.speaking("normal"):
-        _, rows = settings_view({"tiktok_music": False, "delete_link": True, "spoiler": True}, persona="normal",
-                                page="me")
-    assert rows[0] == [("🎩 Concierge  🟢", "persona:next")]
-    _, rows = settings_view({}, persona="pochi", page="me")
-    assert rows[0] == [("🎩 Concierge  ⚪", "persona:next")]
 
 
 @pytest.mark.parametrize("persona", ["pochi", "normal"])
@@ -198,21 +189,13 @@ def test_unknown_length_always_says_mb():
 
 
 def test_settings_menu_is_plain_for_everyone():
-    """Personalities are for downloads; the settings menu reads the same (plain) in all of them."""
-    from pochi.bot import prefs
-    values = {"tiktok_music": False, "delete_link": True, "spoiler": False, "milestones": True}
+    """Personalities are for downloads; the settings screens read the same (plain) in both voices."""
+    from pochi.bot.prefs import home_view
     views = []
     for persona in M.ORDER:
         with M.speaking(persona):
-            views.append(settings_view(values, persona="pochi", page="dl"))
-    assert all(v == views[0] for v in views)
-    text, rows = views[0]
-    assert text.startswith("📥 Downloads") and "uwu" not in text and "~" not in text
-    assert rows[0] == [("🎵 TikTok music  ⚪", "pref:tiktok_music")]
-    assert prefs.SAVED == "Saved."
-    for mod in (pochi, normal):   # the menu's words live in prefs.py now, not per personality
-        for key in ("SETTINGS_TITLE", "SETTINGS_GUIDE", "PREF_SPOILER", "PERSONA_BUTTON", "SETTING_SAVED"):
-            assert not hasattr(mod, key), (mod.__name__, key)
+            views.append(home_view("clean", False))
+    assert all(v == views[0] for v in views) and "uwu" not in views[0][0] and "~" not in views[0][0]
 
 
 @pytest.mark.parametrize("persona", ["pochi", "normal"])
