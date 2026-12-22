@@ -59,6 +59,10 @@ class FakeSource:
                             str(v)], check=True)
             return FetchResult([MediaItem(v, "video")], "cap", self.name)
         p.write_bytes(b"\xff\xd8\xff\xe0" + b"fake jpeg")   # starts like a real JPEG
+        if b == "album":
+            q = workdir / "b.jpg"
+            q.write_bytes(b"\xff\xd8\xff\xe0" + b"fake jpeg 2")
+            return FetchResult([MediaItem(p, "photo"), MediaItem(q, "photo")], "cap", self.name)
         return FetchResult([MediaItem(p, "photo")], "cap", self.name)
 
 
@@ -1348,3 +1352,41 @@ async def test_tuck_it_in_the_caption_adds_the_source_but_the_cache_never_keeps_
                  site="youtube")
     await run(deps, friend)
     assert got[-1] == "cap"                                        # 🧹 their default: nothing tucked in
+
+
+async def test_an_album_gets_one_note_with_share_and_blur_side_by_side(env):
+    """🔘 Albums can't carry buttons: one small note with both, on one line, gone after a minute."""
+    from pochi.bot.blur import BlurOffers
+    from pochi.bot.prefs import DEFAULTS
+    deps, src, tmp = env
+
+    class P:
+        async def spoiler_mode(self, uid):
+            return "ask"
+
+        async def get(self, uid, key):
+            return DEFAULTS[key]
+
+    class Share:
+        async def offer(self, *a):
+            return [[(M.SHARE_BUTTON, "share:t")]]
+
+        async def channel(self):
+            return (-100, "Pochi Cloud")
+
+    class Api(FakeApi):
+        notes = []
+
+        async def send_group(self, chat_id, items, caption):
+            return [SentFile(i.kind, f"F{n}", message_id=70 + n) for n, i in enumerate(items)]
+
+        async def send_text(self, chat_id, text, reply_to=None, buttons=None):
+            self.notes.append((text, buttons))
+            return 99
+    deps.prefs, deps.sharing, deps.api = P(), Share(), Api()
+    deps.blur = BlurOffers(deps.api)
+    src.behaviour = ["album"]
+    await run(deps, link())
+    (text, buttons), = deps.api.notes
+    assert "Pochi Cloud" in text and len(buttons) == 1
+    assert [b[0] for b in buttons[0]] == [M.SHARE_BUTTON, "🕵️‍♀️ Blur"]

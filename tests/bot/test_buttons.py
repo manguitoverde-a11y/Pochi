@@ -41,7 +41,7 @@ class Clock:
 async def test_all_groups_show_at_once_in_order(db):
     api = Api()
     await Buttons(db, api).put(5, 10, brief(SHARE, 30), stay(WA), brief(AUDIO), brief(BLUR))
-    assert api.calls == [(5, 10, SHARE + WA + AUDIO + BLUR)]
+    assert api.calls == [(5, 10, [SHARE[0] + WA[0], AUDIO[0] + BLUR[0]])]   # short ones side by side
 
 
 @pytest.mark.anyio
@@ -51,7 +51,7 @@ async def test_each_group_leaves_on_its_own_time_and_stays_stay(db):
     await b.put(5, 10, brief(SHARE, 30), stay(WA), brief(AUDIO))
     clock.now += 31
     await b.sweep()
-    assert api.calls[-1] == (5, 10, WA + AUDIO)
+    assert api.calls[-1] == (5, 10, [WA[0] + AUDIO[0]])
     clock.now += 30
     await b.sweep()
     assert api.calls[-1] == (5, 10, WA)
@@ -94,7 +94,7 @@ async def test_what_is_showing_now_can_be_asked(db):
     clock = Clock()
     b = Buttons(db, Api(), clock=clock)
     await b.put(5, 10, stay(WA), brief(BLUR))
-    assert await b.current(5, 10) == WA + BLUR
+    assert await b.current(5, 10) == [WA[0] + BLUR[0]]
     clock.now += 61
     assert await b.current(5, 10) == WA
     assert await b.current(5, 99) is None             # never seen
@@ -150,3 +150,14 @@ async def test_the_last_button_tapped_leaves_no_buttons(db):
     api = Api()
     await Buttons(db, api).tapped(Msg(5, 10, AUDIO), "au:t")
     assert api.calls == [(5, 10, [])]
+
+
+def test_short_buttons_share_a_line_and_long_ones_keep_their_own():
+    """🔘 Two or three short buttons fit on one line; a long one would be cut off, so it gets its own."""
+    from pochi.bot.buttons import pack
+    assert pack(SHARE + BLUR) == [SHARE[0] + BLUR[0]]
+    assert pack([[("📢 Compartir", "s")], [("🕵️‍♀️ Blur", "b")]]) == [[("📢 Compartir", "s"), ("🕵️‍♀️ Blur", "b")]]
+    long = [[("💬 Find subtitles for: The Very Long Movie Name", "x")]]
+    assert pack(SHARE + long + BLUR) == [SHARE[0], long[0], BLUR[0]]
+    picker = [[("A", "1"), ("B", "2")]]                      # a row that already has several stays as it is
+    assert pack(picker + SHARE) == [picker[0], SHARE[0]]

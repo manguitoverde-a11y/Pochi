@@ -1,6 +1,6 @@
 """🔘 The one rule for buttons under a message Pochi sent.
 
-Every feature hands its rows to `Buttons.put` as a group that either stays (`stay`: 📱 WhatsApp?, 💬 Find
+Short buttons share a line (pack). Every feature hands its rows to `Buttons.put` as a group that either stays (`stay`: 📱 WhatsApp?, 💬 Find
 subtitles) or goes after a while (`brief`: 📢 Share, 🎧 Just the audio, 🕵️‍♀️ Blur). All groups show at once,
 in the order given. The "goes after" times live in the database and the cleaner's sweep acts on them, so
 a restart or /update never leaves a button behind.
@@ -32,6 +32,29 @@ def _rows(raw) -> list:
     return [[tuple(b) for b in row] for row in raw]
 
 
+LINE = 30   # letters that fit on one line of buttons on a phone, about
+
+
+def pack(rows: list) -> list:
+    """Short one-button rows share a line (up to 3, if their labels fit); a long label or a row that already
+    holds several buttons keeps its own line."""
+    out, line = [], []
+    for row in rows:
+        if len(row) != 1 or len(row[0][0]) > LINE // 2 + 4:
+            if line:
+                out.append(line)
+                line = []
+            out.append(list(row))
+            continue
+        if line and (len(line) == 3 or sum(len(b[0]) for b in line) + len(row[0][0]) > LINE):
+            out.append(line)
+            line = []
+        line.append(row[0])
+    if line:
+        out.append(line)
+    return out
+
+
 class Buttons:
     def __init__(self, db, api, clock=time.time):
         self.db, self.api, self.clock = db, api, clock
@@ -45,7 +68,7 @@ class Buttons:
 
     @staticmethod
     def _showing(groups: list, now: float) -> list:
-        return [row for g in groups if g["until"] is None or g["until"] > now for row in _rows(g["rows"])]
+        return pack([row for g in groups if g["until"] is None or g["until"] > now for row in _rows(g["rows"])])
 
     async def put(self, chat_id: int, message_id: int, *groups: dict) -> None:
         """Show these groups under the message now; brief ones are removed later on their own."""

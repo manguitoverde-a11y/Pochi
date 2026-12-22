@@ -53,21 +53,15 @@ class Sharing:
 
     async def offer(self, user_id: int, chat_id: int, files: list[SentFile], caption: str,
                     message_ids: list[int]) -> list:
-        """The Share row for a single message (the caller shows it, brief, via bot/buttons.py).
-        An album gets a small "Share this?" message instead (albums can't carry buttons); [] then."""
+        """The Share row (the caller shows it, brief, via bot/buttons.py). Albums can't carry buttons: the
+        pipeline puts this row in one small note with 🕵️‍♀️ Blur."""
         ch = await self.channel()
         if ch is None or not files or not await self.can_share(user_id):
             return []
         token = secrets.token_urlsafe(9)
         await self.db.share_put(token, user_id, [{"kind": f.kind, "file_id": f.file_id} for f in files],
                                 caption, self.clock())
-        rows = [[(M.SHARE_BUTTON.format(channel=ch[1]), f"share:{token}")]]
-        if len(message_ids) == 1:
-            return rows
-        note = await self.api.send_text(chat_id, M.SHARE_PROMPT.format(channel=ch[1]), buttons=rows)
-        if self.cleaner is not None and note:
-            await self.cleaner.later(chat_id, note, after=SHOW_S)
-        return []
+        return [[(M.SHARE_BUTTON.format(channel=ch[1]), f"share:{token}")]]
 
     async def share(self, token: str, user_id: int) -> tuple[str, bool]:
         ch = await self.channel()

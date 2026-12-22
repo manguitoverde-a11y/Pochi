@@ -176,10 +176,11 @@ PROGRESS_ON, PROGRESS_OFF = "▰", "▱"
 TIME_LEFT = "faltan {left}"
 
 # --- compartir al canal --------------------------------------------------------------------------
-SHARE_BUTTON = "📢 Compartir en {channel}"
+SHARE_BUTTON = '📢 Compartir'   # short, so it fits beside 🕵️‍♀️ Blur on one line
 SHARE_PROMPT = "📢 ¿Lo comparto en {channel}?"
 SHARED = "📢 Compartido en {channel}. Excelente elección."
-SHARED_BUTTON = "✅ Compartido en {channel}"
+SHARED_BUTTON = '✅ Compartido'
+ALBUM_NOTE = '📢 ¿Lo comparto en {channel}, o lo difumino?'   # 🔘 under an album: Share and Blur in one note
 SHARE_ALREADY = "Ya está compartido."
 SHARE_EXPIRED = "Me temo que este ya es muy antiguo para compartirlo."
 SHARE_NOT_ALLOWED = "🔒 Solo el patrón puede compartir en el canal."

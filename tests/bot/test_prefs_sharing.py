@@ -79,15 +79,15 @@ async def test_single_video_gets_the_share_row_back(db):
     rows = await s.offer(ADMIN, ADMIN, [SentFile("video", "F1")], "cap", [10])
     assert api.calls == []
     label, data = rows[0][0]
-    assert label == "📢 Share to Mango Vidz" and data.startswith("share:")
+    assert label == "📢 Share" and data.startswith("share:")
 
 
-async def test_album_gets_a_small_message_with_the_button(db):
+async def test_an_album_gets_the_row_too_and_the_pipeline_puts_it_in_one_note(db):
+    """Albums can't carry buttons: the pipeline sends one note for Share and Blur together (no note here)."""
     api = Api()
     s = await linked(db, api)
-    await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
-    kind, chat, text, buttons = api.calls[0]
-    assert kind == "text" and text == M.SHARE_PROMPT.format(channel="Mango Vidz") and buttons[0][0][1].startswith("share:")
+    rows = await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
+    assert api.calls == [] and rows[0][0][0] == M.SHARE_BUTTON and rows[0][0][1].startswith("share:")
 
 
 async def test_friends_only_get_the_button_when_allowed(db):
@@ -101,8 +101,8 @@ async def test_friends_only_get_the_button_when_allowed(db):
 async def test_share_posts_the_same_files_once(db):
     api = Api()
     s = await linked(db, api)
-    await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
-    token = api.calls[0][3][0][0][1].split(":", 1)[1]
+    rows = await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11])
+    token = rows[0][0][1].split(":", 1)[1]
     text, done = await s.share(token, ADMIN)
     assert done and text == M.SHARED.format(channel="Mango Vidz")
     assert ("post_group", -100777, ["A", "B"], "cap") in api.calls
@@ -142,20 +142,6 @@ def test_friends_never_see_the_boss_page():
     _, rows = home_view("clean", is_boss=False)
     assert not any(cb.startswith(("igb:", "boss:", "daily:", "ai:")) for row in rows for _, cb in row)
     assert not any(cb.startswith("big:") for row in rows for _, cb in row)
-
-
-async def test_an_albums_share_message_is_tidied_after_30_seconds(db):
-    """Saved in the cleaner's list, so a restart doesn't leave it behind."""
-    class C:
-        later_calls = []
-
-        async def later(self, chat_id, *ids, after=None):
-            self.later_calls.append((chat_id, ids, after))
-    api, c = Api(), C()
-    s = Sharing(db, api, ADMIN, cleaner=c)
-    await s.link(-100777, "Mango Vidz", by=ADMIN)
-    assert await s.offer(ADMIN, ADMIN, [SentFile("photo", "A"), SentFile("photo", "B")], "cap", [10, 11]) == []
-    assert c.later_calls == [(ADMIN, (99,), 30)]
 
 
 # ---- a pop-up for every switch: what changed and what it means ----------------------------------------

@@ -607,7 +607,7 @@ PROGRESS_ON, PROGRESS_OFF = "💗", "🤍"   # the progress bar
 TIME_LEFT = "{left} to go 💕"
 
 # --- sharing to the linked channel ---------------------------------------------------------------
-SHARE_BUTTON = "📢 Share to {channel}"
+SHARE_BUTTON = '📢 Share'   # short, so it fits beside 🕵️‍♀️ Blur on one line
 SHARE_PROMPT = (
     "wanna show it off in {channel}? 👉👈",
     "should i post this to {channel} too? ✨",
@@ -632,7 +632,8 @@ SHARED = (
     "sent to {channel}, anything for u 🤭",
     "boom, posted in {channel} ✨",
 )
-SHARED_BUTTON = "✅ Shared to {channel}"
+SHARED_BUTTON = '✅ Shared'
+ALBUM_NOTE = 'share it in {channel} or blur it? tap below 👇'   # 🔘 under an album: Share and Blur in one note
 SHARE_ALREADY = (
     "already shared, silly 🤭",
     "u already posted that one 💕",

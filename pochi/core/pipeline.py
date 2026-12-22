@@ -19,7 +19,7 @@ from ..logging import job_id_var, user_var
 from ..delivery.naming import pochi_names
 from ..engines.live_ytdlp import record_from_page, record_live_ytdlp
 from ..engines.streamlink import is_cam_site, is_live_channel, live_caption, record_live
-from ..bot.buttons import BRIEF_S, brief, stay
+from ..bot.buttons import BRIEF_S, brief, pack, stay
 from ..bot.status import sending_stage
 from ..bot.sharing import SHOW_S as SHARE_S
 from ..processors.audio_only import extract_audio
@@ -317,11 +317,17 @@ class Pipeline:
             await self._safe(self._buttons().put(
                 job.chat_id, message_ids[0],
                 brief(share_rows, SHARE_S), stay(wa), stay(subs_rows), brief(audio_rows), brief(blur_rows)))
-        elif blur_tok:               # an album: a small note under it, gone after a minute
-            note = await self._safe(self.d.api.send_text(job.chat_id, M.BLUR_ALBUM,
-                                                         buttons=self.d.blur.rows(blur_tok)))
+        elif blur_tok or share_rows:   # 🔘 an album can't carry buttons: ONE small note with both, on one line
+            channel = ""
+            if share_rows:
+                ch = await self._safe(self.d.sharing.channel())
+                channel = ch[1] if ch else ""
+            text = (M.ALBUM_NOTE.format(channel=channel) if blur_tok and share_rows
+                    else M.SHARE_PROMPT.format(channel=channel) if share_rows else M.BLUR_ALBUM)
+            rows = pack(share_rows + (self.d.blur.rows(blur_tok) if blur_tok else []))
+            note = await self._safe(self.d.api.send_text(job.chat_id, text, buttons=rows))
             if note and self.d.cleaner is not None:
-                await self._safe(self.d.cleaner.later(job.chat_id, note, after=BRIEF_S))
+                await self._safe(self.d.cleaner.later(job.chat_id, note, after=BRIEF_S if blur_tok else SHARE_S))
         if await self._link_mode(job) != "keep" and not job.payload.get("keep_message"):
             # the link, or the message with /trim, /convert or /audio (💬 Find subtitles keeps the video)
             if not await self.d.queue.pending_for_message(job.chat_id, job.message_id, job.id):
