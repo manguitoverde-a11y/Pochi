@@ -64,3 +64,13 @@ def test_no_markdown_asterisks_in_plain_text_messages():
     from pochi.text import normal, pochi
     texts = [v for mod in (pochi, normal) for k, v in vars(mod).items() if k.isupper() and isinstance(v, str)]
     assert texts and not any("**" in t for t in texts)
+
+
+def test_too_big_says_how_big_it_really_was():
+    """A torrent listed as 1.7 GB can arrive at 2.1 GB: the person sees the real size next to the limit."""
+    text = TooLarge(2_134_000_000, message="this one's over 2 GB").user_message
+    assert text.startswith("this one's over 2 GB") and "2.13 GB" in text
+    assert "312 MB" in TooLarge(312_400_000, limit_mb=50).user_message
+    with M.speaking("normal"):
+        assert "2.13 GB" in TooLarge(2_134_000_000, message="Too large.").user_message
+    assert TooLarge(0).user_message == "way too thicc for telegram 💀 max 50 MB"   # size unknown: nothing added

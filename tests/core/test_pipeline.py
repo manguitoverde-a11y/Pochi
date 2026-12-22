@@ -241,7 +241,8 @@ async def test_too_large(env):
     deps, src, tmp = env
     src.behaviour = ["huge"]
     await run(deps, link())
-    assert deps.status.events[-1][1] == M.TOO_BIG.format(limit=50) and deps.api.sent == []
+    first, real = deps.status.events[-1][1].split("\n")
+    assert first == M.TOO_BIG.format(limit=50) and "MB" in real and deps.api.sent == []   # + how big it really was
 
 
 async def test_job_timeout(env):

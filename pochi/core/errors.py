@@ -50,11 +50,18 @@ class NotFound(UserFacingError):
         super().__init__(M.NOT_FOUND, detail)
 
 
+def exact_size(n: int) -> str:
+    """2_134_000_000 -> '2.13 GB', 312_400_000 -> '312 MB': the real size, for 'this one was...'."""
+    return f"{n / 1e9:.2f} GB" if n >= 1e9 else f"{round(n / 1e6)} MB"
+
+
 class TooLarge(UserFacingError):
     def __init__(self, size: int, limit_mb: int = 50, message: str | None = None):
         self.size = size
-        super().__init__(message or M.TOO_BIG.format(limit=limit_mb),
-                         f"size={size}")
+        text = message or M.TOO_BIG.format(limit=limit_mb)
+        if size >= 1_000_000:   # say the real size: a torrent listed as 1.7 GB can arrive bigger
+            text += "\n" + M.REAL_SIZE.format(size=exact_size(size))
+        super().__init__(text, f"size={size}")
 
 
 class TimedOut(UserFacingError):

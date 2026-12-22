@@ -61,6 +61,7 @@ DOWNLOAD_FAILED = (
     "My apologies, the download failed. Please try again.",
 )
 TOO_BIG = "Regrettably, this file exceeds the {limit} MB limit."
+REAL_SIZE = "(This one came to {size}.)"
 TOO_BIG_TO_DOWNLOAD = "This video is over {size}. Too large for me to collect, I'm afraid."
 TOO_LONG_EVEN_COMPRESSED = "Regrettably, this one won't fit within 50 MB, even tailored. It's simply too long."
 UNKNOWN_LENGTH = "It's over {limit} MB and won't say how long it is, so I can't tailor it. My apologies."

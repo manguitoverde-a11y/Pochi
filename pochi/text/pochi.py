@@ -169,6 +169,18 @@ TOO_BIG = (
     "over {limit} MB 🤡 telegram is being picky again",
     "too big to upload~ max is {limit} MB 🎀",
 )
+REAL_SIZE = (
+    "(it came out at {size} btw 📦)",
+    "(this one was {size} 😭)",
+    "(it's {size}, way chonkier than it looked 🫪)",
+    "(real size: {size} 💀)",
+    "(it ended up {size} (╥﹏╥))",
+    "(turns out it's {size} 🤡)",
+    "(the scale says {size} 😌)",
+    "({size}, i checked 🥺)",
+    "(it weighed in at {size} ✨)",
+    "(it weighs {size}, oop 🤭)",
+)
 TOO_BIG_TO_DOWNLOAD = (
     "it's over {size}?? i can't even lift that 💀",
     "way over {size} 😭 too huge to download",
