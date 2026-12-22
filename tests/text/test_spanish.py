@@ -132,3 +132,9 @@ def test_every_saved_spanish_line_passes_the_rules_her_ai_must_follow():
     for mod in (pochi_es, normal_es):
         for line in all_lines(mod):
             assert problem(line) is None, line
+
+
+def test_pet_names_with_a_gender_are_caught():
+    """'querida' or 'guapo' at the user: the boss keeps gender out of it (her AI wrote 'de nada querida')."""
+    assert problem("de nada querida 💖") == "gendered at the user"
+    assert problem("hola guapo") == "gendered at the user"
