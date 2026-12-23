@@ -245,3 +245,10 @@ def test_a_placeholders_name_left_in_the_text_is_thrown_away():
     from pochi.ai.writer import check_line
     assert "leftover" in check_line("pos. va #{pos}, ya te atiendo 💖", "pochi", "QUEUED", "es")
     assert check_line("vas #{pos} en la fila, ya casi te toca 💕", "pochi", "QUEUED", "es") is None
+
+
+def test_curly_apostrophes_are_straightened_so_spelling_isnt_fooled():
+    """'don’t' was flagged as misspelled ['t']."""
+    from pochi.ai.writer import check_line, clean
+    assert clean("don’t worry, i‘m here") == "don't worry, i'm here"
+    assert check_line(clean("#{pos} in line? don’t worry, i’m here cutie 💕"), "pochi", "QUEUED", "en") is None

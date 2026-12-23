@@ -146,3 +146,10 @@ def test_more_ways_of_gendering_the_user_are_caught():
                  "te sientes cansada"):
         assert problem(line) == "gendered at the user", line
     assert problem("el video quedó listo para ti") is None              # things, not the user
+
+
+def test_an_opened_exclamation_or_question_must_be_closed():
+    """'¡me abrumó, bestie, eres magia pura ✨' (her AI): ¡ without !"""
+    assert problem("¡me abrumó, bestie, eres magia pura ✨") == "unclosed ¡ or ¿"
+    assert problem("¿lo mando otra vez") == "unclosed ¡ or ¿"
+    assert problem("¡listo! ¿otro?") is None and problem("me lo mandas otra vez?") is None

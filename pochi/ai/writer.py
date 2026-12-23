@@ -227,6 +227,7 @@ def clean(text: str) -> str:
     text = re.sub(r"<think>.*?(</think>|$)", "", text or "", flags=re.S)
     text = re.sub(r"[\u200b\u200c\u2060\ufeff]", "", text)   # invisible characters (emoji joiners stay)
     text = re.sub(r"\u200d{2,}", "\u200d", text)
+    text = text.replace("\u2019", "'").replace("\u2018", "'")   # curly apostrophes: "don’t" is one word
     for line in text.splitlines():
         line = line.strip().strip("\"'`“”").strip()
         line = re.sub(r"^(?:[-*•]|\d+[.)])\s*", "", line)

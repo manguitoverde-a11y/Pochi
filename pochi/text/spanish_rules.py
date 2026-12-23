@@ -34,6 +34,8 @@ def problem(line: str) -> str | None:
         return "english pet name"
     if any(b in low for b in BROKEN):
         return "broken spanish"
+    if low.count("¡") > low.count("!") or low.count("¿") > low.count("?"):
+        return "unclosed ¡ or ¿"
     return None
 
 
