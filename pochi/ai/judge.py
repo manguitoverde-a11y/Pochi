@@ -8,6 +8,7 @@ passes them is read once more by a model, which answers three yes/no questions:
 Only three yeses keep it. A judge that doesn't answer keeps nothing."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 
@@ -21,11 +22,31 @@ VOICE = {
 }
 
 
+SHAPE = {"type": "object",   # Ollama forces the answer into this shape, whatever the model
+         "properties": {"means": {"type": "boolean"}, "makes_sense": {"type": "boolean"},
+                        "her_voice": {"type": "boolean"}},
+         "required": ["means", "makes_sense", "her_voice"]}
+
+
+def _unclear(answer: str) -> str:
+    said = re.sub(r"\s+", " ", (answer or "").strip().lower())[:40]
+    return f"judge: unclear answer ({said})" if said else "judge: unclear answer"
+
+
 def verdict(answer: str) -> str | None:
-    """None for three yeses, else the first question that got a no (or 'unclear answer')."""
+    """None for three yeses, else the first question that got a no (or 'unclear answer', with what it said)."""
+    try:
+        data = json.loads(answer)
+        if isinstance(data, dict) and all(isinstance(data.get(k), bool) for k in SHAPE["required"]):
+            for why, k in zip(QUESTIONS, SHAPE["required"]):
+                if not data[k]:
+                    return why
+            return None
+    except (ValueError, TypeError):
+        pass
     said = re.findall(r"\b(yes|no|s[ií])\b", (answer or "").lower())[:3]
     if len(said) < 3:
-        return "judge: unclear answer"
+        return _unclear(answer)
     for why, word in zip(QUESTIONS, said):
         if word == "no":
             return why
@@ -53,7 +74,11 @@ async def judge(engine, line: str, persona: str, key: str, lang: str) -> str | N
     from .writer import _pool
     system, prompt = _ask(line, _pool("normal", key, lang)[0], persona, lang)
     try:
-        answer = await engine.generate(prompt, system=system, max_tokens=10, temperature=0, timeout=120)
+        try:
+            answer = await engine.generate(prompt, system=system, max_tokens=40, temperature=0, timeout=120,
+                                           fmt=SHAPE)
+        except TypeError:   # an engine without fixed-shape answers: three words it is
+            answer = await engine.generate(prompt, system=system, max_tokens=10, temperature=0, timeout=120)
     except Exception as e:
         log.info("AI judge: no answer (%s)", type(e).__name__)
         return "judge: no answer"

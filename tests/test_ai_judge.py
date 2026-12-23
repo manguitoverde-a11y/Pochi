@@ -20,7 +20,7 @@ def no_hunspell(monkeypatch):
 @pytest.mark.parametrize("answer, why", [
     ("yes yes yes", None), ("Sí, sí, sí.", None), ("1. yes\n2. yes\n3. yes", None),
     ("no yes yes", "judge: doesn't mean that"), ("yes no yes", "judge: doesn't make sense"),
-    ("sí sí no", "judge: not her voice"), ("maybe", "judge: unclear answer"), ("", "judge: unclear answer"),
+    ("sí sí no", "judge: not her voice"), ("maybe", "judge: unclear answer (maybe)"), ("", "judge: unclear answer"),
 ])
 def test_reading_the_verdict(answer, why):
     assert J.verdict(answer) == why
@@ -94,3 +94,45 @@ def test_the_switch_turns_judging_on_for_her_real_lines():
     assert lines.judging is False                                               # off unless asked (tests, tools)
     AiSwitch(None, Engine(), lines)
     assert lines.judging is True
+
+
+# --- after the first real round: Fiendish ignored the format, Qwen looped on invisible characters ------------
+
+def test_a_forced_json_answer_is_read_too():
+    assert J.verdict('{"means": true, "makes_sense": true, "her_voice": true}') is None
+    assert J.verdict('{"means": true, "makes_sense": false, "her_voice": true}') == "judge: doesn't make sense"
+
+
+def test_an_unclear_answer_shows_what_the_judge_said():
+    assert J.verdict("As an AI, I think it's cute") == "judge: unclear answer (as an ai, i think it's cute)"
+    assert len(J.verdict("x" * 200)) < 70
+
+
+async def test_the_judge_asks_ollama_for_a_fixed_shape_of_answer():
+    class E(Engine):
+        async def generate(self, prompt, system="", max_tokens=60, temperature=0.9, timeout=60, fmt=None):
+            self.fmt = fmt
+            return '{"means": true, "makes_sense": true, "her_voice": true}'
+
+    e = E()
+    assert await J.judge(e, "aww stop it, ur making me blush 🥹", "pochi", "THANKED", "en") is None
+    assert set(e.fmt["required"]) == {"means", "makes_sense", "her_voice"}
+
+
+def test_ollama_stops_a_model_stuck_on_invisible_characters_and_passes_the_shape():
+    from pochi.ai.ollama import Ollama
+    sent = {}
+    o = Ollama("http://x", "m")
+    o._call = lambda path, body, timeout, method: sent.update(body or {}) or {"response": "{}"}
+    import asyncio
+    asyncio.run(o.generate("p", fmt={"type": "object"}))
+    assert "\u200c\u200c\u200c" in sent["options"]["stop"] and sent["options"]["repeat_penalty"] > 1.1
+    assert sent["format"] == {"type": "object"}
+    sent.clear()
+    asyncio.run(o.generate("p"))                                             # a normal line: no fixed shape
+    assert "format" not in sent
+
+
+def test_the_scoreboard_says_the_judge_counts_now():
+    text = B.scoreboard({"a": {"kept": 1, "total": 2, "seconds": 3, "runs": 1, "day": "d"}}, on_pi=set())
+    assert "checks and the judge" in text

@@ -69,11 +69,15 @@ class Ollama:
                         raise OSError(err)
 
     async def generate(self, prompt: str, system: str = "", max_tokens: int = 60, temperature: float = 0.9,
-                       timeout: float = 60) -> str:
+                       timeout: float = 60, fmt: dict | None = None) -> str:
+        """fmt: a JSON schema the answer must follow (the ⚖️ judge's three yes/no boxes)."""
         body = {"model": self.model, "prompt": prompt, "system": system, "stream": False, "keep_alive": KEEP_ALIVE,
                 "think": False,   # Qwen 3 / 3.5 would think out loud first: slow, and it could leak into replies
                 "options": {"num_thread": THREADS, "num_predict": max_tokens, "temperature": temperature,
-                            "num_ctx": CONTEXT}}
+                            "num_ctx": CONTEXT, "repeat_penalty": 1.2,
+                            "stop": ["\u200c\u200c\u200c"]}}   # stuck repeating an invisible character: stop
+        if fmt is not None:
+            body["format"] = fmt
         return (await self._req("/api/generate", body, timeout=timeout)).get("response", "")
 
     async def ram(self) -> int:

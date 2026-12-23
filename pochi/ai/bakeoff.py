@@ -212,8 +212,8 @@ def scoreboard(h: dict, on_pi: set, active: str | None = None) -> str:
         mark = "✅" if model == active else "💾" if model in on_pi else "🗑"
         rounds = f" · {s['runs']} rounds" if s["runs"] > 1 else ""
         out.append(f"{i + 1}. {mark} {short_model(model)} · {_rate(s)}% kept · {s['seconds']:.0f} s{rounds}")
-    out += ["", "✅ in use · 💾 on the Pi · 🗑 deleted (score kept)", "Kept % only counts the checks: ⭐ the lines "
-            "that also make sense."]
+    out += ["", "✅ in use · 💾 on the Pi · 🗑 deleted (score kept)", "Kept % counts the checks and the judge "
+            "(scores from before Dec 23 had no judge). ⭐ any line you like anyway."]
     return "\n".join(out)
 
 
