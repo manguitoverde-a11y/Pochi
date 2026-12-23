@@ -63,14 +63,26 @@ def _seconds(token: str) -> int | None:
     return total
 
 
+_BARE_LINK = re.compile(r"^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/\S*)?$", re.I)
+
+
+def _as_link(token: str) -> str | None:
+    """A link, with https:// added when Telegram shows it bare ('www.tiktok.com/@x/live')."""
+    if token.lower().startswith(("http://", "https://")):
+        return token
+    if _BARE_LINK.match(token) and ("/" in token or token.lower().startswith("www.")):
+        return "https://" + token
+    return None
+
+
 def parse_live(args: str, max_s: int = LIVE_MAX_S) -> tuple[str, int]:
     """'/live <link> [m:ss]' -> (link, seconds), at most max_s (3:30, or 45 min with 🚀 Big files)."""
     from ..text import messages as M
     LIVE_USAGE = M.LIVE_USAGE.format(max=live_max_text(max_s))
     url, seconds = None, max_s
     for token in (args or "").split():
-        if token.lower().startswith(("http://", "https://")) and url is None:
-            url = token
+        if url is None and (link := _as_link(token)):
+            url = link
         elif (s := _seconds(token)) is not None:
             seconds = s
         else:

@@ -387,3 +387,13 @@ async def test_the_moment_line_stays_on_top_the_whole_time():
     await r.stage(j, "sending")
     assert not api.texts[-1].startswith("4chan")                    # most jobs: no extra line
     await r.done(j)
+
+
+def test_live_takes_a_link_without_https():
+    """🔴 Telegram shows 'www.tiktok.com/@someone/live' without https://: Pochi must still see the link."""
+    from pochi.bot.parsing import parse_live
+    assert parse_live("www.tiktok.com/@someone/live")[0] == "https://www.tiktok.com/@someone/live"
+    assert parse_live("tiktok.com/@someone/live 1:00") == ("https://tiktok.com/@someone/live", 60)
+    assert parse_live("twitch.tv/someone")[0] == "https://twitch.tv/someone"
+    with pytest.raises(ValueError):
+        parse_live("hola 1:00")                                  # still no link: the how-to
