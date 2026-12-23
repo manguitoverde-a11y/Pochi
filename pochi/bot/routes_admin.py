@@ -431,8 +431,8 @@ async def aitest_pick(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         with contextlib.suppress(Exception):
             await cb.message.edit_reply_markup(reply_markup=None)
-        lines = len(bakeoff.KEYS) * len(bakeoff.LANGS)
-        await cb.message.answer(f"🧪 Testing {len(pick)} model(s), {lines} lines each (English and Spanish).\n"
+        lang = bakeoff.LANG_NAMES.get(M.language, M.language)
+        await cb.message.answer(f"🧪 Testing {len(pick)} model(s), {len(bakeoff.KEYS)} lines each, in {lang}.\n"
                                 "About a minute or two per model. Her daily AI lines wait meanwhile.")
         asyncio.create_task(_run_aitest(cb.message.chat.id, pick, app), name="aitest")
     else:

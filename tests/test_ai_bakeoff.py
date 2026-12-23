@@ -259,3 +259,39 @@ def test_her_apostrophe_style_isnt_a_spelling_mistake():
     from pochi.ai.words import unknown
     assert unknown("i'm comin' soon, nothin' to worry 'bout, lil' cutie, y'all wait 'cause it's cute") == []
     assert unknown("i'm comn' soon") == ["comn"]                          # a real typo still counts
+
+
+# --- 🌐 only the boss's language: English is the easy part, Spanish is what matters ------------------------
+
+async def test_the_test_writes_only_in_the_bosss_language_8_different_messages(monkeypatch):
+    monkeypatch.setattr(M, "language", "es")
+
+    class E:
+        async def has_model(self):
+            return True
+
+        async def generate(self, *a, **k):
+            return "vas #{pos} en la fila, ya casi te toca 💕"
+
+        async def unload(self):
+            pass
+
+    [r] = await B.run(["m"], lambda m: E())
+    assert len(r.lines) == 8 and {t.lang for t in r.lines} == {"es"}
+    assert len({t.key for t in r.lines}) == 8
+
+
+async def test_each_language_has_its_own_scoreboard(db, monkeypatch):
+    monkeypatch.setattr(M, "language", "es")
+    await B.record(db, [res("qwen", 6, 8, 30.0)], day="2026-12-23")
+    assert (await B.history(db))["qwen"]["kept"] == 6
+    monkeypatch.setattr(M, "language", "en")
+    assert await B.history(db) == {}
+    assert "Spanish" in B.scoreboard({"qwen": {"kept": 6, "total": 8, "seconds": 3, "runs": 1, "day": "d"}},
+                                     on_pi=set(), lang="es")
+
+
+def test_the_picker_says_which_language_it_tests(monkeypatch):
+    monkeypatch.setattr(M, "language", "es")
+    text, _ = B.picker(["a"], {}, None)
+    assert "8 lines each, in Spanish" in text

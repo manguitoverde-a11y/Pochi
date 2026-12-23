@@ -143,8 +143,9 @@ Every user-facing line lives in **four files with the same keys and the same `{p
   model answers three yes/no questions (means what it should? makes sense? her voice?) and only three yeses
   keep it. In `/aitest` the model in use judges every model's lines at the end. The boss's ⭐ still overrides.
 - `/aimodel` lists, switches and deletes models (several kept on the Pi, a disk-space check before each
-  download). `/aitest` (`bakeoff.py`) has the ticked models write the same 8 lines (4 messages × English and
-  Spanish) and remembers every model's score even after it's deleted (🏆 scoreboard). ⭐ keeps a line for good
+  download). `/aitest` (`bakeoff.py`) has the ticked models write the same 8 messages **in the boss's language
+  only** (her lines are never written in another one) and remembers every model's score even after it's
+  deleted (🏆 one scoreboard per language). ⭐ keeps a line for good
   (kv `ai_keepers`, merged into her pools by `messages._with_keepers`).
 - **RAM is the Pi's tightest resource** (`ram.py`): a model may use at most half the Pi's RAM, and 1.5 GB
   always stays free for Pochi. Anything new that loads a model must go through `ram.why_not()`.

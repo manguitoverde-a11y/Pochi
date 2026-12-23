@@ -16,8 +16,9 @@ from .switch import short_model
 from .writer import build_prompt, check_line, clean, lowercase
 
 log = logging.getLogger(__name__)
-KEYS = ("THANKED", "QUEUED", "WORKING", "DOWNLOAD_FAILED")   # a thank-you, a wait, a status and bad news
-LANGS = ("en", "es")
+KEYS = ("THANKED", "QUEUED", "WORKING", "SENDING",          # chat, waiting, status...
+        "DOWNLOAD_FAILED", "NOT_FOUND", "TOO_BIG", "NO_LINK")   # ...and bad news: 8 different messages
+LANG_NAMES = {"en": "English", "es": "Spanish"}
 FLAGS = {"en": "🇺🇸", "es": "🇪🇸"}
 PERSONA = "pochi"
 RESULTS_KV, KEEPERS_KV = "aitest_last", "ai_keepers"
@@ -56,9 +57,11 @@ def usable(t: Tried) -> bool:
     return bool(t.text) and (t.why is None or not t.why.startswith(UNUSABLE))
 
 
-async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic, rng=random,
+async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, rng=random,
               room=None) -> list[Result]:
-    """Each model, one after the other (only one in RAM at a time). room(size) -> why it can't load, or None."""
+    """Each model, one after the other (only one in RAM at a time), in the boss's language only: that's the
+    language her lines are written in. room(size) -> why it can't load, or None."""
+    langs = langs or (M.language,)
     from .ram import why_not
     room = room or why_not
     results = []
@@ -173,19 +176,20 @@ async def star(db, model_index: int, line_index: int) -> bool | None:
 
 # ---- 🏆 every model ever tested, even after it's deleted from the Pi -------------------------------------
 
-HISTORY_KV, PICK_KV = "aitest_history", "aitest_pick"
+HISTORY_KV, PICK_KV = "aitest_history_{lang}", "aitest_pick"   # 🌐 one scoreboard per language
 
 
-async def history(db) -> dict:
+async def history(db, lang: str | None = None) -> dict:
     try:
-        return json.loads(await db.kv_get(HISTORY_KV) or "{}")
+        return json.loads(await db.kv_get(HISTORY_KV.format(lang=lang or M.language)) or "{}")
     except ValueError:
         return {}
 
 
-async def record(db, results: list[Result], day: str) -> dict:
+async def record(db, results: list[Result], day: str, lang: str | None = None) -> dict:
     """Add a round's scores to each model's totals (a model that stopped before writing isn't scored)."""
-    h = await history(db)
+    lang = lang or M.language
+    h = await history(db, lang)
     for r in results:
         if not r.lines:
             continue
@@ -194,7 +198,7 @@ async def record(db, results: list[Result], day: str) -> dict:
         h[r.model] = {"kept": old["kept"] + sum(1 for t in r.lines if t.why is None), "total": total,
                       "seconds": round((old["seconds"] * old["total"] + r.seconds * len(r.lines)) / total, 1),
                       "runs": old["runs"] + 1, "day": day}
-    await db.kv_set(HISTORY_KV, json.dumps(h))
+    await db.kv_set(HISTORY_KV.format(lang=lang), json.dumps(h))
     return h
 
 
@@ -202,12 +206,12 @@ def _rate(score: dict) -> int:
     return round(100 * score["kept"] / max(1, score["total"]))
 
 
-def scoreboard(h: dict, on_pi: set, active: str | None = None) -> str:
+def scoreboard(h: dict, on_pi: set, active: str | None = None, lang: str | None = None) -> str:
     """🏆 Best first: % of lines that passed every check, and seconds per line. ✅ in use · 💾 on the Pi · 🗑 gone."""
     if not h:
         return "🏆 No scores yet: /aitest to start."
     ranked = sorted(h.items(), key=lambda kv: (-_rate(kv[1]), kv[1]["seconds"]))
-    out = ["🏆 Every model tested"]
+    out = [f"🏆 Every model tested ({LANG_NAMES.get(lang or M.language, lang or M.language)})"]
     for i, (model, s) in enumerate(ranked):
         mark = "✅" if model == active else "💾" if model in on_pi else "🗑"
         rounds = f" · {s['runs']} rounds" if s["runs"] > 1 else ""
@@ -253,6 +257,6 @@ def picker(models: list[str], h: dict, chosen: set[str] | None) -> tuple[str, li
         rows.append([(f"{'☑' if m in pick else '☐'} {short_model(m)[:24]} · {score}", f"aip:t:{i}")])
     rows.append([(f"▶️ Test {len(pick)}", "aip:go"), ("🏆 Scores", "aip:board")])
     text = ("🧪 Which models should write the test lines?\n"
-            f"{len(KEYS) * len(LANGS)} lines each, English and Spanish. Scores are kept even after a model is "
-            "deleted, so you can make room and try new ones.")
+            f"{len(KEYS)} lines each, in {LANG_NAMES.get(M.language, M.language)} (her language). Scores are "
+            "kept even after a model is deleted, so you can make room and try new ones.")
     return text, rows
