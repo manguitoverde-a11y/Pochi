@@ -252,3 +252,10 @@ def test_curly_apostrophes_are_straightened_so_spelling_isnt_fooled():
     from pochi.ai.writer import check_line, clean
     assert clean("don’t worry, i‘m here") == "don't worry, i'm here"
     assert check_line(clean("#{pos} in line? don’t worry, i’m here cutie 💕"), "pochi", "QUEUED", "en") is None
+
+
+def test_her_apostrophe_style_isnt_a_spelling_mistake():
+    """comin', nothin', 'cause, lil', y'all: dropped letters are her style."""
+    from pochi.ai.words import unknown
+    assert unknown("i'm comin' soon, nothin' to worry 'bout, lil' cutie, y'all wait 'cause it's cute") == []
+    assert unknown("i'm comn' soon") == ["comn"]                          # a real typo still counts

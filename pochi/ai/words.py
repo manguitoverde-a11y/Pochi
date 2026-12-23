@@ -21,6 +21,7 @@ CUTE = set("uwu owo kawaii arigatou arigato sugoi yatta senpai hehe teehee".spli
 TEXTSPEAK = set("dat dis dem dey da dere wat".split())   # dictionary words, but not how she spells
 _SUFFIXES = (("'s", ""), ("s", ""), ("es", ""), ("ies", "y"), ("ed", ""), ("ed", "e"), ("d", ""), ("ied", "y"),
              ("ing", ""), ("ing", "e"), ("ly", ""), ("er", ""), ("est", ""), ("'ll", ""), ("'re", ""), ("'ve", ""))
+STYLE = {"y'all", "lil", "bout", "cause", "em", "til", "cuz", "gimme", "lemme", "ya", "tryna"}   # her apostrophe style
 _WORD = re.compile(r"(?<![\w'])[a-z][a-z']*")
 
 
@@ -59,5 +60,12 @@ def _all() -> frozenset:
 def unknown(line: str) -> list[str]:
     """The words in a line that aren't spelled right (placeholders, commands and 50mb-style units are skipped)."""
     text = re.sub(r"\{\w+\}|/\w+|\d+[a-z]*", " ", line.lower())
-    words = [w.strip("'") for w in _WORD.findall(text)]
-    return [w for w in words if w and not _known(w)]
+    wrong = []
+    for token in _WORD.findall(text):
+        w = token.strip("'")
+        if not w or w in STYLE or _known(w):
+            continue
+        if token.endswith("in'") and _known(w + "g"):   # comin', nothin': her dropped g
+            continue
+        wrong.append(w)
+    return wrong
