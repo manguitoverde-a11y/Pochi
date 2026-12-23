@@ -50,6 +50,7 @@ def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:
 
 MIN_FREE = 4_000_000_000   # a new model needs this much room on the SD card (a 3B model is about 2 GB)
 MODELS_KV = "ai_models"
+DOWNLOADS_KV = "ai_downloading"
 
 
 class NotEnoughSpace(Exception):
@@ -75,12 +76,14 @@ MISSING = ("🧠 The AI engine (Ollama) isn't installed on the Pi yet. Run the i
 
 class AiSwitch:
     def __init__(self, db, engine, lines, notify=None, clock=time.monotonic, free_ram=free_ram,
-                 free_disk=free_disk, total_ram=None):
+                 free_disk=free_disk, total_ram=None, make_engine=None):
         from . import ram
         self.db, self.engine, self.lines, self.notify = db, engine, lines, notify
         self.clock, self.free_ram, self.free_disk = clock, free_ram, free_disk
         self.total_ram = total_ram or ram.total_ram
         self.why_off = ""    # 💾 why the AI couldn't turn on (a model too big for this Pi)
+        self.make_engine = make_engine or (lambda name: type(engine)(engine.url, name))
+        self._downloads = None   # ⬇️ the task downloading /aimodel models, one at a time
         lines.room = self._room
         lines.judging = True   # ⚖️ her real lines are judged for meaning too
         self.testing = False   # 🧪 /aitest is running
@@ -197,6 +200,11 @@ class AiSwitch:
             names = []
         return names or [self.engine.model]
 
+    async def ready_models(self) -> list[str]:
+        """🧪 The kept models that are really on the Pi (what /aitest can test)."""
+        there = await self.on_pi()
+        return [n for n in await self.kept() if not there or self._on(n, there)]
+
     async def _keep(self, names: list[str]) -> None:
         await self.db.kv_set(MODELS_KV, json.dumps(list(dict.fromkeys(names))))
 
@@ -210,15 +218,20 @@ class AiSwitch:
         except Exception:
             return {}
 
+    @staticmethod
+    def _on(name: str, there: dict) -> bool:
+        names = {k.lower() for k in there}
+        return name.lower() in names or f"{name}:latest".lower() in names
+
     async def set_model(self, name: str | None) -> str:
-        """/aimodel: switch to another model (None = back to the default). The old one stays on the Pi for 🧪
-        /aitest; the numbers start fresh, for a fair comparison. NotEnoughSpace if a new download won't fit."""
+        """✅ Use: put a model that's on the Pi in use (None = the default). The old one stays for 🧪 /aitest;
+        the numbers start fresh, for a fair comparison. LookupError if it isn't downloaded (/aimodel <name>)."""
         old, new = self.engine.model, name or DEFAULT_MODEL
         if new == old:
             return new
         there = await self.on_pi()
-        if new not in there and f"{new}:latest" not in there and self.free_disk() < MIN_FREE:
-            raise NotEnoughSpace(self.free_disk())
+        if there and not self._on(new, there):
+            raise LookupError(new)
         kept = await self.kept()
         was_on = self.state in ("on", "downloading")
         if was_on:
@@ -233,6 +246,66 @@ class AiSwitch:
         if was_on:
             await self.turn_on()
         return new
+
+    # ---- ⬇️ downloads: /aimodel <name> only downloads, one at a time, AI on or off ----
+
+    async def downloading(self) -> list[str]:
+        try:
+            return json.loads(await self.db.kv_get(DOWNLOADS_KV) or "[]")
+        except ValueError:
+            return []
+
+    async def add_model(self, name: str) -> int:
+        """Download a model to try (the one in use stays). 0 = already on the Pi, else its place in line.
+        NotEnoughSpace if a new download won't fit."""
+        if self._on(name, await self.on_pi()):
+            await self._keep([*await self.kept(), name])
+            return 0
+        line = await self.downloading()
+        if name in line:
+            return line.index(name) + 1
+        if self.free_disk() < MIN_FREE:
+            raise NotEnoughSpace(self.free_disk())
+        line.append(name)
+        await self.db.kv_set(DOWNLOADS_KV, json.dumps(line))
+        log.info("AI model: %s added to the downloads (#%d)", short_model(name), len(line))
+        self._start_downloads()
+        return len(line)
+
+    def _start_downloads(self) -> None:
+        if self._downloads is None or self._downloads.done():
+            self._downloads = asyncio.create_task(self._download_all(), name="ai-downloads")
+
+    async def resume_downloads(self) -> None:
+        """At startup: finish downloads a restart interrupted."""
+        if await self.downloading():
+            self._start_downloads()
+
+    async def downloads_done(self) -> None:
+        if self._downloads is not None:
+            await self._downloads
+
+    async def _download_all(self) -> None:
+        while line := await self.downloading():
+            name = line[0]
+            try:
+                await self.make_engine(name).pull()
+            except Exception as e:
+                log.warning("AI model: couldn't download %s (%s)", short_model(name), type(e).__name__)
+                await self._tell(f"🧠 Couldn't download {name}: {str(e)[:150]}\nCheck the name, or try another /aimodel.")
+            else:
+                await self._keep([*await self.kept(), name])
+                size = (await self.on_pi()).get(name)
+                about = f" ({_gb(size)})" if size else ""
+                log.info("AI model: %s downloaded", short_model(name))
+                await self._tell(f"🧠 {short_model(name)} is ready{about}. ✅ Use it in /aimodel, or 🧪 /aitest it.")
+            line = await self.downloading()
+            await self.db.kv_set(DOWNLOADS_KV, json.dumps([n for n in line if n != name]))
+
+    async def _tell(self, text: str) -> None:
+        if self.notify:
+            with contextlib.suppress(Exception):
+                await self.notify(text)
 
     async def remove_model(self, name: str) -> bool:
         """🗑 Delete a kept model from the Pi (never the one in use)."""
@@ -300,7 +373,9 @@ async def models_view(sw: AiSwitch) -> tuple[str, list]:
         lines.append(f"{mark} {short_model(name)} · {about}")
         if name != sw.engine.model:
             rows.append([(f"✅ Use {short_model(name)[:22]}", f"aim:use:{i}"), ("🗑", f"aim:del:{i}")])
+    for name in await sw.downloading():
+        lines.append(f"⏳ {short_model(name)} · downloading")
     lines += [f"💾 {_gb(sw.free_disk())} free", "",
               "🧪 /aitest: each one writes the same lines, side by side",
-              "➕ /aimodel name: try another (ollama.com, or hf.co/… from Hugging Face)"]
+              "➕ /aimodel name: download another to try (ollama.com, or hf.co/… from Hugging Face)"]
     return "\n".join(lines), rows

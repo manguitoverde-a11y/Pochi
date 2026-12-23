@@ -392,6 +392,7 @@ async def amain() -> None:
     torrent_watch = asyncio.create_task(app.torrents.loop(stop), name="torrents")
     with contextlib.suppress(Exception):
         await ai_switch.restore()   # 🧠 back on if the boss left it on
+        await ai_switch.resume_downloads()   # ⬇️ /aimodel downloads a restart interrupted
     try:
         await dp.start_polling(bot, app=app, allowed_updates=dp.resolve_used_update_types())
     finally:

@@ -27,7 +27,7 @@ from ..core.updater import self_update, update_reply, update_when_idle
 from ..text.captions import set_custom_label
 from ..text import messages as M
 from ..ai import bakeoff
-from ..ai.switch import MISSING, NotEnoughSpace, models_view, short_model, valid_model
+from ..ai.switch import DEFAULT_MODEL, MISSING, NotEnoughSpace, models_view, short_model, valid_model
 from ..ai.writer import phrases_text, phrases_view
 from .access import is_admin
 from .autodelete import keep, tidy
@@ -346,15 +346,18 @@ async def aimodel_cmd(message: Message, app: AppState, command: CommandObject) -
     if arg.lower() != "default" and not valid_model(arg):
         await message.answer("🧠 That doesn't look like a model name. Example: /aimodel llama3.2:3b")
         return
+    name = DEFAULT_MODEL if arg.lower() == "default" else arg
     try:
-        model = await app.ai.set_model(None if arg.lower() == "default" else arg)
+        place = await app.ai.add_model(name)
     except NotEnoughSpace as e:
         await message.answer(f"🧠 Not enough room on the SD card ({human_size(e.free)} free, about 4 GB needed). "
                              "Delete a model in /aimodel first.")
         return
-    note = {"downloading": "\nDownloading it first (a few minutes). I'll tell you when it's ready.",
-            "off": "\nThe AI is off: turn it on in /settings → 👑 Boss → 🧠 AI to use it."}.get(app.ai.state, "")
-    await message.answer(f"🧠 Now using {short_model(model)}. The other ones stay for 🧪 /aitest.{note}")
+    if place == 0:
+        await message.answer(f"🧠 {short_model(name)} is already on the Pi. Tap ✅ Use in /aimodel to switch to it.")
+    else:
+        await message.answer(f"⬇️ Downloading {short_model(name)} (#{place} in line). I'll tell you when it's ready. "
+                             f"Until then {short_model(app.ai.engine.model)} stays in use.")
 
 
 @router.callback_query(F.data.startswith("aim:"))
@@ -372,8 +375,8 @@ async def aimodel_tap(cb: CallbackQuery, app: AppState) -> None:
     if action == "use":
         try:
             await app.ai.set_model(name)
-        except NotEnoughSpace:
-            await cb.answer("🧠 Not enough room on the SD card.", show_alert=True)
+        except LookupError:
+            await cb.answer("⏳ That one isn't downloaded yet.", show_alert=True)
             return
         await cb.answer(f"✅ Now using {short_model(name)}")
     elif action == "del":
@@ -396,7 +399,7 @@ async def aitest_cmd(message: Message, app: AppState) -> None:
     if not await app.ai.engine.available():
         await message.answer(MISSING)
         return
-    models = await app.ai.kept()
+    models = await app.ai.ready_models()
     await bakeoff.forget_pick(app.db)   # fresh ticks: the models never tested
     text, rows = bakeoff.picker(models, await bakeoff.history(app.db), None)
     await message.answer(text, reply_markup=keyboard(rows))
@@ -408,7 +411,7 @@ async def aitest_pick(cb: CallbackQuery, app: AppState) -> None:
     if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
         await cb.answer()
         return
-    models, h = await app.ai.kept(), await bakeoff.history(app.db)
+    models, h = await app.ai.ready_models(), await bakeoff.history(app.db)
     action = cb.data.split(":")
     if action[1] == "t" and len(action) == 3 and action[2].isdigit():
         pick = await bakeoff.toggle(app.db, models, h, int(action[2]))

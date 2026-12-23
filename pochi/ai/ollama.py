@@ -43,8 +43,8 @@ class Ollama:
 
     async def has_model(self) -> bool:
         tags = await self._req("/api/tags", timeout=5)
-        names = {m.get("name", "") for m in tags.get("models", [])}
-        return self.model in names or f"{self.model}:latest" in names
+        names = {m.get("name", "").lower() for m in tags.get("models", [])}
+        return self.model.lower() in names or f"{self.model}:latest".lower() in names
 
     async def models(self) -> dict[str, int]:
         """🧪 Every model on the Pi and its size in bytes."""

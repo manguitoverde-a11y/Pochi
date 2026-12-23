@@ -69,7 +69,7 @@ def switch(db, eng, free=50 * GB):
 # --- keeping several models -------------------------------------------------------------------------------
 
 async def test_trying_a_model_keeps_the_old_one(db):
-    eng = Engine()
+    eng = Engine(on_pi={DEFAULT_MODEL: 2 * GB, "gemma3:1b": GB})
     sw = switch(db, eng)
     await sw.set_model("gemma3:1b")
     assert eng.deleted == [] and await sw.kept() == [DEFAULT_MODEL, "gemma3:1b"]
@@ -78,7 +78,7 @@ async def test_trying_a_model_keeps_the_old_one(db):
 async def test_no_room_no_download(db):
     sw = switch(db, Engine(), free=3 * GB)
     with pytest.raises(NotEnoughSpace):
-        await sw.set_model("big:7b")
+        await sw.add_model("big:7b")
     assert sw.engine.model == DEFAULT_MODEL
 
 
@@ -89,7 +89,7 @@ async def test_a_model_already_on_the_pi_needs_no_room(db):
 
 
 async def test_removing_a_model_frees_its_space_but_never_the_one_in_use(db):
-    eng = Engine()
+    eng = Engine(on_pi={DEFAULT_MODEL: 2 * GB, "gemma3:1b": GB})
     sw = switch(db, eng)
     await sw.set_model("gemma3:1b")
     assert await sw.remove_model("gemma3:1b") is False                  # in use

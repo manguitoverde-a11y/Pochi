@@ -142,8 +142,9 @@ Every user-facing line lives in **four files with the same keys and the same `{p
 - The checks can't judge **meaning**, so a line that passes them goes to the ⚖️ **judge** (`judge.py`): the
   model answers three yes/no questions (means what it should? makes sense? her voice?) and only three yeses
   keep it. In `/aitest` the model in use judges every model's lines at the end. The boss's ⭐ still overrides.
-- `/aimodel` lists, switches and deletes models (several kept on the Pi, a disk-space check before each
-  download). `/aitest` (`bakeoff.py`) has the ticked models write the same 8 messages **in the boss's language
+- `/aimodel <name>` **only downloads** a model to try: downloads wait in line and run one at a time (AI on or
+  off), each ending with a ready/failed message; the model in use changes only with ✅ Use in `/aimodel`,
+  which also deletes (🗑) and checks disk space first. `/aitest` (`bakeoff.py`) has the ticked models write the same 8 messages **in the boss's language
   only** (her lines are never written in another one) and remembers every model's score even after it's
   deleted (🏆 one scoreboard per language). ⭐ keeps a line for good
   (kv `ai_keepers`, merged into her pools by `messages._with_keepers`).

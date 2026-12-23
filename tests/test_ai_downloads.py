@@ -1,0 +1,128 @@
+"""⬇️ /aimodel <name> only downloads: one at a time, in line, AI on or off, each ending with a message. The
+model in use changes only with ✅ Use. (Before, each /aimodel switched models and cancelled the last download.)"""
+import pytest
+
+from pochi.ai.switch import DEFAULT_MODEL, AiSwitch, NotEnoughSpace, models_view
+from pochi.ai.writer import AiLines
+
+pytestmark = pytest.mark.anyio
+GB = 1_000_000_000
+
+
+@pytest.fixture
+async def db(tmp_path):
+    from pochi.storage.db import Database
+    d = await Database.open(tmp_path / "d.db")
+    yield d
+    await d.close()
+
+
+class Pi:
+    """What Ollama has on the SD card, shared by every engine (like the real one)."""
+
+    def __init__(self, fail=()):
+        self.models, self.fail, self.pulls = {DEFAULT_MODEL: 2 * GB}, set(fail), []
+
+
+class Engine:
+    def __init__(self, pi, model=DEFAULT_MODEL):
+        self.pi, self.model, self.url = pi, model, "http://x"
+
+    async def available(self):
+        return True
+
+    async def has_model(self):
+        return self.model.lower() in {m.lower() for m in self.pi.models}
+
+    async def models(self):
+        return dict(self.pi.models)
+
+    async def pull(self, on_progress=None):
+        self.pi.pulls.append(self.model)
+        if self.model in self.pi.fail:
+            raise OSError("pull model manifest: file does not exist")
+        self.pi.models[self.model] = 2 * GB
+
+    async def delete(self, name):
+        self.pi.models.pop(name, None)
+
+    async def unload(self):
+        pass
+
+
+def make(db, pi, free=50 * GB):
+    told = []
+
+    async def notify(text):
+        told.append(text)
+
+    eng = Engine(pi)
+    sw = AiSwitch(db, eng, AiLines(eng), notify=notify, free_disk=lambda: free,
+                  make_engine=lambda name: Engine(pi, name))
+    return sw, told
+
+
+async def test_adding_models_downloads_them_one_at_a_time_without_switching(db):
+    pi = Pi()
+    sw, told = make(db, pi)
+    assert await sw.add_model("qwen3.5:4b") == 1                         # first in line
+    assert await sw.add_model("gemma3:4b") == 2
+    await sw.downloads_done()
+    assert pi.pulls == ["qwen3.5:4b", "gemma3:4b"]
+    assert sw.engine.model == DEFAULT_MODEL                               # the model in use didn't change
+    assert await sw.kept() == [DEFAULT_MODEL, "qwen3.5:4b", "gemma3:4b"]
+    assert sum("ready" in t for t in told) == 2
+
+
+async def test_a_failed_download_is_dropped_and_the_boss_hears_why(db):
+    pi = Pi(fail={"hf.co/nope/Model-GGUF:Q4_K_M"})
+    sw, told = make(db, pi)
+    await sw.add_model("hf.co/nope/Model-GGUF:Q4_K_M")
+    await sw.downloads_done()
+    assert await sw.kept() == [DEFAULT_MODEL]
+    assert "file does not exist" in told[-1] and "Model-GGUF" in told[-1]
+
+
+async def test_a_model_already_on_the_pi_is_just_added(db):
+    pi = Pi()
+    pi.models["gemma3:4b"] = GB
+    sw, told = make(db, pi)
+    assert await sw.add_model("gemma3:4b") == 0
+    assert pi.pulls == [] and "gemma3:4b" in await sw.kept()
+
+
+async def test_no_room_no_download(db):
+    sw, _ = make(db, Pi(), free=3 * GB)
+    with pytest.raises(NotEnoughSpace):
+        await sw.add_model("big:7b")
+
+
+async def test_the_same_model_twice_is_one_download(db):
+    pi = Pi()
+    sw, _ = make(db, pi)
+    await sw.add_model("gemma3:4b")
+    assert await sw.add_model("gemma3:4b") == 1
+    await sw.downloads_done()
+    assert pi.pulls == ["gemma3:4b"]
+
+
+async def test_the_models_screen_shows_downloads_waiting(db):
+    pi = Pi()
+    sw, _ = make(db, pi)
+    sw._start_downloads = lambda: None                                   # keep them waiting for this test
+    await sw.add_model("qwen3.5:4b")
+    text, _ = await models_view(sw)
+    assert "⏳ qwen3.5:4b · downloading" in text
+
+
+async def test_only_models_on_the_pi_can_be_put_in_use(db):
+    sw, _ = make(db, Pi())
+    with pytest.raises(LookupError):
+        await sw.set_model("not-downloaded:1b")
+
+
+async def test_the_test_only_offers_models_really_on_the_pi(db):
+    pi = Pi()
+    sw, _ = make(db, pi)
+    await sw._keep([DEFAULT_MODEL, "never-downloaded:3b"])                # left over from the old /aimodel
+    assert await sw.ready_models() == [DEFAULT_MODEL]
