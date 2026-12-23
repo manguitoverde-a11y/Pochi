@@ -311,6 +311,7 @@ class AiLines:
         self._resting: dict[tuple[str, str], float] = {}   # slot -> when to try it again
         self._quiet_until = 0.0            # someone is using Pochi: wait until it's quiet
         self.room = None                   # 💾 async () -> why the model can't load now (low RAM), or None
+        self.judging = False               # ⚖️ after the checks, the model judges its own line (the switch turns it on)
         self.rush = False                  # the boss tapped 🔄: write now, chatting doesn't hold it back
 
     def hold(self, seconds: float) -> None:
@@ -440,6 +441,9 @@ class AiLines:
         self.stats.seconds += took
         self.perf.record("lines", took, cpu)
         why = await asyncio.to_thread(check_line, out, persona, key, lang)   # hunspell runs outside the loop
+        if why is None and self.judging:   # ⚖️ well formed: does it also make sense?
+            from .judge import judge
+            why = await judge(self.engine, out, persona, key, lang)
         self._batch.append((took, cpu, why is None))
         if len(self._batch) >= LOG_EVERY:   # a summary now and then, not a line every few seconds
             secs, avg_cpu, n = self.perf.avg("lines")

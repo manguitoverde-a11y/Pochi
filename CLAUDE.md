@@ -139,7 +139,9 @@ Every user-facing line lives in **four files with the same keys and the same `{p
   `words.txt.gz`; Spanish through `hunspell` + `hunspell-es` if installed), and the Spanish rules.
   Fix what's safe to fix instead of throwing lines away (e.g. `lowercase()`, invisible characters, curly
   apostrophes in `clean()`). Her apostrophe style (comin', 'cause, y'all) is not a typo.
-- The checks can't judge **meaning**. That's what the boss's ⭐ in `/aitest` is for.
+- The checks can't judge **meaning**, so a line that passes them goes to the ⚖️ **judge** (`judge.py`): the
+  model answers three yes/no questions (means what it should? makes sense? her voice?) and only three yeses
+  keep it. In `/aitest` the model in use judges every model's lines at the end. The boss's ⭐ still overrides.
 - `/aimodel` lists, switches and deletes models (several kept on the Pi, a disk-space check before each
   download). `/aitest` (`bakeoff.py`) has the ticked models write the same 8 lines (4 messages × English and
   Spanish) and remembers every model's score even after it's deleted (🏆 scoreboard). ⭐ keeps a line for good

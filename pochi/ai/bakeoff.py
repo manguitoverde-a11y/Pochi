@@ -100,6 +100,15 @@ async def run(models, make_engine, keys=KEYS, langs=LANGS, clock=time.monotonic,
     return results
 
 
+async def judge_all(results: list[Result], engine) -> None:
+    """⚖️ One judge (the model in use) reads every line that passed the checks, from every model: fair."""
+    from .judge import judge
+    for r in results:
+        for t in r.lines:
+            if t.why is None:
+                t.why = await judge(engine, t.text, PERSONA, t.key, t.lang)
+
+
 def report(r: Result, index: int) -> tuple[str, list]:
     """One model's results, numbered, with a ⭐ button for each line that could join her saved ones."""
     if r.error and not r.lines:

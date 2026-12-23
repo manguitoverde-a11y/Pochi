@@ -82,6 +82,7 @@ class AiSwitch:
         self.total_ram = total_ram or ram.total_ram
         self.why_off = ""    # 💾 why the AI couldn't turn on (a model too big for this Pi)
         lines.room = self._room
+        lines.judging = True   # ⚖️ her real lines are judged for meaning too
         self.testing = False   # 🧪 /aitest is running
         self.since: float | None = None
         self.state = "off"

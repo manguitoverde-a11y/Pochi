@@ -447,6 +447,16 @@ async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
         with contextlib.suppress(Exception):
             await engine.unload()   # one model in RAM at a time
         results = await bakeoff.run(models, lambda name: Ollama(engine.url, name))
+        judge = Ollama(engine.url, engine.model)   # ⚖️ the model in use judges everyone's lines
+        if await judge.has_model():
+            await app.api.send_text(chat_id, f"⚖️ Now {short_model(engine.model)} reads every line to check it "
+                                             "makes sense.")
+            await bakeoff.judge_all(results, judge)
+            with contextlib.suppress(Exception):
+                await judge.unload()
+        else:
+            await app.api.send_text(chat_id, "⚖️ No judge this time: the model in use isn't on the Pi "
+                                             "(/aimodel to pick one).")
         await bakeoff.save_results(app.db, results)
         for i, result in enumerate(results):
             text, rows = bakeoff.report(result, i)
