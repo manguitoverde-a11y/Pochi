@@ -153,3 +153,10 @@ def test_an_opened_exclamation_or_question_must_be_closed():
     assert problem("¡me abrumó, bestie, eres magia pura ✨") == "unclosed ¡ or ¿"
     assert problem("¿lo mando otra vez") == "unclosed ¡ or ¿"
     assert problem("¡listo! ¿otro?") is None and problem("me lo mandas otra vez?") is None
+
+
+def test_vos_is_regional_pochi_uses_tu():
+    """'siempre por vos' (her AI): voseo is regional; neutral Spanish uses tú."""
+    for line in ("lindura, siempre por vos", "vos sos lo máximo", "¿qué querés?", "mirá esto"):
+        assert problem(line) == "regional slang", line
+    assert problem("¿qué quieres ver?") is None and problem("mira esto") is None

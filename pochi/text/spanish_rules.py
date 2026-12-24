@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 
 REGIONAL = r"\b(neta|chido|g[üu]ey|mae|pura vida|diay|pana|chamo|boludo|pa')(?!\w)"
+VOSEO_STRICT = (r"\b(vos|sos|querés|tenés|podés|sabés|hacés|decís|sentís|venís|mirá|vení|decime|contame|"
+                r"fijate|tomá|andá|esperá|probá|mandá|hablás|pensás|mandás)(?!\w)")   # tú, not vos
 MORE_REGIONAL = r"\b(tantito|de plano|porras|manita de gato|qué onda|apachurr\w*|al toque)\b|\bde una(?=$|[\n,.!?])"
 GENDERED_AT_USER = (r"\b(est[áa]s|est[ée]s|eres|seas|quedaste|quedes|qu[ée]date|te quedas|te ves|te veas|te sientes|"
                     r"te sientas)\s+(?:muy\s+|tan\s+|bien\s+)?((?!demasiad)\w{2,}(?:ad|id)[oa]s?|list[oa]s?|lind[oa]s?|bonit[oa]s?|"
@@ -24,7 +26,7 @@ def problem(line: str) -> str | None:
     """None if a Spanish line follows the rules, else why not (in a few words)."""
     low = line.lower()
     words = re.findall(r"[a-záéíóúñü@']+", re.sub(r"\{\w+\}|/\w+", "", low))
-    if re.search(REGIONAL, low) or re.search(MORE_REGIONAL, low):
+    if re.search(REGIONAL, low) or re.search(MORE_REGIONAL, low) or re.search(VOSEO_STRICT, low):
         return "regional slang"
     if [w for w in words if "@" in w.strip("@")] or [w for w in words if w.endswith(("x", "xs")) and w not in OK_X]:
         return "x or @ endings"
