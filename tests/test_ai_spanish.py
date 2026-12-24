@@ -146,3 +146,9 @@ async def test_the_bakeoff_lowercases_too(spanish):
     [r] = await bakeoff.run(["m"], lambda m: E("Vas #{pos} En La Fila, Ya Casi Te Toca 💕"),
                             keys=("QUEUED",), langs=("es",))
     assert r.lines[0].text == "vas #{pos} en la fila, ya casi te toca 💕" and r.lines[0].why is None
+
+
+def test_spanish_chat_sounds_arent_spelling_mistakes():
+    from pochi.ai.spelling import hunspell_speller
+    speller = hunspell_speller(lambda argv, text: "ayy\njaja\njejeje\nfilaa\n", dictionary="es_ES")
+    assert speller("ayy jaja jejeje, la filaa") == ["filaa"]

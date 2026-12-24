@@ -33,6 +33,7 @@ def _run(argv: list[str], text: str) -> str:
 def hunspell_speller(run: Callable[[list[str], str], str], dictionary: str,
                      known: Iterable[str] = ()) -> Callable[[str], list[str]]:
     known = {w.lower() for w in known}
+    chat = re.compile(r"^(a+y+|a+w+|j+[aeiou]+(?:j+[aeiou]+)+|u+f+|u+y+|m+h*m+|o+h+|e+h+)$")   # ayy, jaja, jejeje, uff
 
     def unknown(line: str) -> list[str]:
         text = re.sub(r"\{\w+\}|/\w+|#|\d+[a-z]*", " ", line.lower())
@@ -40,7 +41,7 @@ def hunspell_speller(run: Callable[[list[str], str], str], dictionary: str,
         if not words:
             return []
         flagged = set(run(["hunspell", "-d", dictionary, "-l"], " ".join(words)).split())
-        return [w for w in dict.fromkeys(words) if w in flagged and w not in known]
+        return [w for w in dict.fromkeys(words) if w in flagged and w not in known and not chat.match(w)]
 
     return unknown
 

@@ -22,6 +22,7 @@ LANG_NAMES = {"en": "English", "es": "Spanish"}
 FLAGS = {"en": "🇺🇸", "es": "🇪🇸"}
 PERSONA = "pochi"
 RESULTS_KV, KEEPERS_KV = "aitest_last", "ai_keepers"
+MEMORY_WAITS, MEMORY_WAIT_S = 6, 5   # up to 30 s for the Pi to free the last model's memory
 UNUSABLE = ("empty", "broken braces", "placeholders", "dropped", "garbled", "chinese", "not english",
             "not spanish")   # lines that would break a message or speak the wrong language: no ⭐
 
@@ -58,7 +59,7 @@ def usable(t: Tried) -> bool:
 
 
 async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, rng=random,
-              room=None) -> list[Result]:
+              room=None, sleep=asyncio.sleep) -> list[Result]:
     """Each model, one after the other (only one in RAM at a time), in the boss's language only: that's the
     language her lines are written in. room(size) -> why it can't load, or None."""
     langs = langs or (M.language,)
@@ -74,7 +75,13 @@ async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, 
                 results.append(result)
                 continue
             sizes = await engine.models() if hasattr(engine, "models") else {}
-            too_big = room(sizes.get(model) or sizes.get(f"{model}:latest") or 0)
+            size = sizes.get(model) or sizes.get(f"{model}:latest") or 0
+            too_big = room(size)
+            for _ in range(MEMORY_WAITS):   # the last model's memory comes back a few seconds after it unloads
+                if not too_big or too_big.startswith("too big"):
+                    break
+                await sleep(MEMORY_WAIT_S)
+                too_big = room(size)
             if too_big:
                 result.error = f"🧠 skipped: {too_big}"
                 results.append(result)

@@ -133,3 +133,40 @@ async def test_the_models_screen_flags_models_too_big_for_this_pi(tmp_path):
     text, _ = await models_view(sw)
     assert "huge · 9.0 GB · ⚠️ too big for this Pi" in text and "small · 2.0 GB\n" in text
     await db.close()
+
+
+async def test_the_test_waits_for_the_last_models_memory_to_come_back():
+    """Qwen was skipped 'needs ~3.1 GB, 3.1 GB free' right after the previous model unloaded: the Pi frees the
+    memory a few seconds later. The test waits (up to 30 s) before saying there isn't enough."""
+    free = iter([2 * GB, 2 * GB, 6 * GB])
+    waited = []
+
+    async def sleep(s):
+        waited.append(s)
+
+    engines = {"small": Engine("small", 2 * GB)}
+    [r] = await B.run(["small"], engines.get, keys=("QUEUED",), langs=("en",), sleep=sleep,
+                      room=lambda size: ram.why_not(size, free=next(free), total=8 * GB))
+    assert r.error is None and r.lines and len(waited) == 2
+
+
+async def test_it_gives_up_after_waiting_if_memory_never_comes_back():
+    async def sleep(s):
+        pass
+
+    engines = {"small": Engine("small", 2 * GB)}
+    [r] = await B.run(["small"], engines.get, keys=("QUEUED",), langs=("en",), sleep=sleep,
+                      room=lambda size: ram.why_not(size, free=2 * GB, total=8 * GB))
+    assert "not enough memory" in r.error
+
+
+async def test_too_big_ever_doesnt_wait():
+    waited = []
+
+    async def sleep(s):
+        waited.append(s)
+
+    engines = {"big": Engine("big", 6 * GB)}
+    [r] = await B.run(["big"], engines.get, keys=("QUEUED",), langs=("en",), sleep=sleep,
+                      room=lambda size: ram.why_not(size, free=7 * GB, total=8 * GB))
+    assert "too big" in r.error and waited == []
