@@ -160,3 +160,41 @@ async def test_download_progress_is_read_from_ollama_while_it_downloads(db):
     await sw.downloads_done()
     assert seen[0]["qwen3.5:4b"] == (500_000_000, 2_000_000_000)
     assert "qwen3.5:4b" not in sw.progress                                 # done: nothing left to show
+
+
+# --- ⚖️ /aijudge: the boss picks who judges /aitest -----------------------------------------------------------
+
+async def test_the_judge_is_the_model_in_use_until_the_boss_picks_one(db):
+    pi = Pi()
+    pi.models["qwen"] = GB
+    sw, _ = make(db, pi)
+    assert await sw.judge_model() == DEFAULT_MODEL
+    await sw.set_judge("qwen")
+    assert await sw.judge_model() == "qwen"
+    await sw.set_judge("off")
+    assert await sw.judge_model() is None
+    await sw.set_judge(None)                                                # back to the model in use
+    assert await sw.judge_model() == DEFAULT_MODEL
+
+
+async def test_a_picked_judge_that_was_deleted_falls_back_to_the_model_in_use(db):
+    pi = Pi()
+    pi.models["qwen"] = GB
+    sw, _ = make(db, pi)
+    await sw.set_judge("qwen")
+    del pi.models["qwen"]
+    assert await sw.judge_model() == DEFAULT_MODEL
+
+
+async def test_the_judge_screen_marks_the_judge_and_offers_every_model_on_the_pi(db):
+    from pochi.ai.switch import judge_view
+    pi = Pi()
+    pi.models["qwen"] = GB
+    sw, _ = make(db, pi)
+    await sw._keep([DEFAULT_MODEL, "qwen"])
+    await sw.set_judge("qwen")
+    text, rows = await judge_view(sw)
+    assert "⚖️ Judge: qwen" in text
+    assert [b for row in rows for b in row] == [
+        ("⚖️ Fiendish_LLAMA_3B", "aij:0"), ("✅ qwen", "aij:1"),
+        ("🧠 The model in use", "aij:use"), ("🚫 No judge", "aij:off")]

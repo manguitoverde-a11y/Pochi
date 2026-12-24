@@ -27,7 +27,7 @@ from ..core.updater import self_update, update_reply, update_when_idle
 from ..text.captions import set_custom_label
 from ..text import messages as M
 from ..ai import bakeoff
-from ..ai.switch import DEFAULT_MODEL, MISSING, NotEnoughSpace, models_view, short_model, valid_model
+from ..ai.switch import DEFAULT_MODEL, MISSING, NotEnoughSpace, judge_view, models_view, short_model, valid_model
 from ..ai.writer import phrases_text, phrases_view
 from .access import is_admin
 from .autodelete import keep, tidy
@@ -393,6 +393,37 @@ async def aimodel_tap(cb: CallbackQuery, app: AppState) -> None:
         await cb.message.edit_text(text, reply_markup=keyboard(rows) if rows else None)
 
 
+@router.message(Command("aijudge"))
+async def aijudge_cmd(message: Message, app: AppState) -> None:
+    """⚖️ The boss: who judges /aitest's lines (or no judge)."""
+    if not is_admin(message.from_user.id, app.settings) or app.ai is None:
+        await message.answer(M.NO_LINK)
+        return
+    text, rows = await judge_view(app.ai)
+    await message.answer(text, reply_markup=keyboard(rows))
+
+
+@router.callback_query(F.data.startswith("aij:"))
+async def aijudge_tap(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
+        await cb.answer()
+        return
+    choice = cb.data.split(":", 1)[1]
+    if choice == "use":
+        await app.ai.set_judge(None)
+    elif choice == "off":
+        await app.ai.set_judge("off")
+    elif choice.isdigit() and int(choice) < len(models := await app.ai.ready_models()):
+        await app.ai.set_judge(models[int(choice)])
+    else:
+        await cb.answer(M.OLD_BUTTON)
+        return
+    text, rows = await judge_view(app.ai)
+    with contextlib.suppress(Exception):
+        await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    await cb.answer("⚖️ Saved")
+
+
 @router.message(Command("aitest"))
 async def aitest_cmd(message: Message, app: AppState) -> None:
     """🧪 The boss: every model on the Pi writes the same lines (English and Spanish), side by side."""
@@ -466,17 +497,20 @@ async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
             return update
 
         results = await bakeoff.run(models, lambda name: Ollama(engine.url, name), on_progress=show("write"))
-        judge = Ollama(engine.url, engine.model)   # ⚖️ the model in use judges everyone's lines
-        if await judge.has_model():
-            await app.api.send_text(chat_id, f"⚖️ Now {short_model(engine.model)} reads every line to check it "
+        judge_name = await app.ai.judge_model()   # ⚖️ the boss's pick (/aijudge), or the model in use
+        judge = Ollama(engine.url, judge_name) if judge_name else None
+        if judge is None:
+            await app.api.send_text(chat_id, "⚖️ No judge (/aijudge): lines are kept on her checks alone.")
+        elif await judge.has_model():
+            await app.api.send_text(chat_id, f"⚖️ Now {short_model(judge_name)} reads every line to check it "
                                              "makes sense.")
             started = time.monotonic()
             await bakeoff.judge_all(results, judge, on_progress=show("judge"))
             with contextlib.suppress(Exception):
                 await judge.unload()
         else:
-            await app.api.send_text(chat_id, "⚖️ No judge this time: the model in use isn't on the Pi "
-                                             "(/aimodel to pick one).")
+            await app.api.send_text(chat_id, "⚖️ No judge this time: the judge isn't on the Pi "
+                                             "(/aijudge to pick one).")
         await bakeoff.save_results(app.db, results)
         for i, result in enumerate(results):
             text, rows = bakeoff.report(result, i)

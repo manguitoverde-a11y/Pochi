@@ -51,6 +51,7 @@ def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:
 MIN_FREE = 4_000_000_000   # a new model needs this much room on the SD card (a 3B model is about 2 GB)
 MODELS_KV = "ai_models"
 DOWNLOADS_KV = "ai_downloading"
+JUDGE_KV = "ai_judge"   # ⚖️ who judges /aitest: a model's name, "off", or nothing (= the model in use)
 
 
 class NotEnoughSpace(Exception):
@@ -200,6 +201,22 @@ class AiSwitch:
         except ValueError:
             names = []
         return names or [self.engine.model]
+
+    async def judge_model(self) -> str | None:
+        """⚖️ The model that judges /aitest lines; None = no judge. A picked judge that's gone from the Pi
+        falls back to the model in use."""
+        picked = await self.db.kv_get(JUDGE_KV)
+        if picked == "off":
+            return None
+        if picked:
+            there = await self.on_pi()
+            if not there or self._on(picked, there):
+                return picked
+        return self.engine.model
+
+    async def set_judge(self, name: str | None) -> None:
+        """A model's name, "off", or None for the model in use."""
+        await self.db.kv_set(JUDGE_KV, name or None)
 
     async def ready_models(self) -> list[str]:
         """🧪 The kept models that are really on the Pi (what /aitest can test)."""
@@ -405,3 +422,22 @@ async def models_view(sw: AiSwitch) -> tuple[str, list]:
     if waiting:
         rows.append([("🔄 Refresh", "aim:ref")])
     return "\n".join(lines), rows
+
+
+async def judge_view(sw: AiSwitch) -> tuple[str, list]:
+    """/aijudge: who reads /aitest's lines to check they make sense."""
+    picked, judge, models = await sw.db.kv_get(JUDGE_KV), await sw.judge_model(), await sw.ready_models()
+    if judge is None:
+        now = "🚫 no judge (lines are kept on her checks alone)"
+    elif not picked:
+        now = f"{short_model(judge)} (the model in use)"
+    else:
+        now = short_model(judge)
+    text = (f"⚖️ Judge: {now}\n\nThe judge reads every /aitest line and says if it means what it should, makes "
+            "sense and sounds like her. Pick your best model: small ones are harsh judges.\n"
+            "Her daily lines are judged by the model in use.")
+    buttons = [(f"{'✅' if picked and m == judge else '⚖️'} {short_model(m)[:24]}", f"aij:{i}")
+               for i, m in enumerate(models)]
+    buttons += [("🧠 The model in use", "aij:use"), ("🚫 No judge", "aij:off")]
+    from ..bot.buttons import pack
+    return text, pack([[b] for b in buttons])

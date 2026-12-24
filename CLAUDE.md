@@ -141,7 +141,7 @@ Every user-facing line lives in **four files with the same keys and the same `{p
   apostrophes in `clean()`). Her apostrophe style (comin', 'cause, y'all) is not a typo.
 - The checks can't judge **meaning**, so a line that passes them goes to the ⚖️ **judge** (`judge.py`): the
   model answers three yes/no questions (means what it should? makes sense? her voice?) and only three yeses
-  keep it. In `/aitest` the model in use judges every model's lines at the end. The boss's ⭐ still overrides.
+  keep it. In `/aitest` one judge reads every model's lines at the end: the boss picks it with `/aijudge` (default: the model in use; or 🚫 no judge). Daily lines are judged by the model in use. The boss's ⭐ still overrides.
 - `/aimodel <name>` **only downloads** a model to try: downloads wait in line and run one at a time (AI on or
   off), each ending with a ready/failed message; the model in use changes only with ✅ Use in `/aimodel`,
   which also deletes (🗑) and checks disk space first. `/aitest` (`bakeoff.py`) has the ticked models write the same 8 messages **in the boss's language
