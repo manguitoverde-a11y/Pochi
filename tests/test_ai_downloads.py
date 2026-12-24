@@ -126,3 +126,37 @@ async def test_the_test_only_offers_models_really_on_the_pi(db):
     sw, _ = make(db, pi)
     await sw._keep([DEFAULT_MODEL, "never-downloaded:3b"])                # left over from the old /aimodel
     assert await sw.ready_models() == [DEFAULT_MODEL]
+
+
+# --- 📶 progress: downloads in /aimodel, and /aitest's time left ----------------------------------------------
+
+async def test_the_models_screen_shows_how_far_each_download_is(db):
+    pi = Pi()
+    sw, _ = make(db, pi)
+    sw._start_downloads = lambda: None
+    await sw.add_model("qwen3.5:4b")
+    await sw.add_model("gemma3:4b")
+    sw.progress["qwen3.5:4b"] = (1_150_000_000, 2_700_000_000)
+    text, rows = await models_view(sw)
+    assert "⏳ qwen3.5:4b · 42% of 2.7 GB" in text and "⏳ gemma3:4b · waiting (#2)" in text
+    assert rows[-1] == [("🔄 Refresh", "aim:ref")]
+
+
+async def test_download_progress_is_read_from_ollama_while_it_downloads(db):
+    import json
+    pi = Pi()
+    seen = []
+
+    class Feeding(Engine):
+        async def pull(self, on_progress=None):
+            on_progress(json.dumps({"status": "pulling", "digest": "sha256:a", "total": 2_000_000_000,
+                                    "completed": 500_000_000}))
+            seen.append(dict(sw.progress))
+            self.pi.models[self.model] = 2 * GB
+
+    sw, _ = make(db, pi)
+    sw.make_engine = lambda name: Feeding(pi, name)
+    await sw.add_model("qwen3.5:4b")
+    await sw.downloads_done()
+    assert seen[0]["qwen3.5:4b"] == (500_000_000, 2_000_000_000)
+    assert "qwen3.5:4b" not in sw.progress                                 # done: nothing left to show

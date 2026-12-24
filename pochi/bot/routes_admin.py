@@ -367,6 +367,12 @@ async def aimodel_tap(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         return
     _, action, index = (cb.data.split(":") + ["", ""])[:3]
+    if action == "ref":   # 🔄 how far the downloads are
+        text, rows = await models_view(app.ai)
+        with contextlib.suppress(Exception):
+            await cb.message.edit_text(text, reply_markup=keyboard(rows) if rows else None)
+        await cb.answer()
+        return
     kept = await app.ai.kept()
     if not index.isdigit() or int(index) >= len(kept):
         await cb.answer(M.OLD_BUTTON)
@@ -449,12 +455,23 @@ async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
     try:
         with contextlib.suppress(Exception):
             await engine.unload()   # one model in RAM at a time
-        results = await bakeoff.run(models, lambda name: Ollama(engine.url, name))
+        status = await app.api.send_text(chat_id, bakeoff.progress_text("write", 0, 1, 0))
+        started = time.monotonic()
+
+        def show(phase):   # 📶 one message that keeps its time left up to date
+            async def update(done, total):
+                with contextlib.suppress(Exception):
+                    await app.api.edit_text(chat_id, status,
+                                            bakeoff.progress_text(phase, done, total, time.monotonic() - started))
+            return update
+
+        results = await bakeoff.run(models, lambda name: Ollama(engine.url, name), on_progress=show("write"))
         judge = Ollama(engine.url, engine.model)   # ⚖️ the model in use judges everyone's lines
         if await judge.has_model():
             await app.api.send_text(chat_id, f"⚖️ Now {short_model(engine.model)} reads every line to check it "
                                              "makes sense.")
-            await bakeoff.judge_all(results, judge)
+            started = time.monotonic()
+            await bakeoff.judge_all(results, judge, on_progress=show("judge"))
             with contextlib.suppress(Exception):
                 await judge.unload()
         else:

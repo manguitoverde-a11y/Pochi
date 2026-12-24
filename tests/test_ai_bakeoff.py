@@ -295,3 +295,31 @@ def test_the_picker_says_which_language_it_tests(monkeypatch):
     monkeypatch.setattr(M, "language", "es")
     text, _ = B.picker(["a"], {}, None)
     assert "8 lines each, in Spanish" in text
+
+
+async def test_the_test_reports_its_progress_line_by_line(monkeypatch):
+    monkeypatch.setattr(M, "language", "es")
+    seen = []
+
+    class E:
+        async def has_model(self):
+            return True
+
+        async def generate(self, *a, **k):
+            return "vas #{pos} en la fila, ya casi te toca 💕"
+
+        async def unload(self):
+            pass
+
+    async def progress(done, total):
+        seen.append((done, total))
+
+    await B.run(["a", "b"], lambda m: E(), keys=("QUEUED", "THANKED"), on_progress=progress)
+    assert seen[-1] == (4, 4) and seen[0] == (1, 4)
+
+
+def test_time_left_is_worked_out_from_the_lines_so_far():
+    assert B.progress_text("write", 5, 24, elapsed=100) == \
+        "🧪 Writing: 5 of 24 lines\n⏱️ about 7 min left, then ⚖️ the judge"
+    assert B.progress_text("judge", 9, 18, elapsed=45) == "⚖️ Judging: 9 of 18 lines\n⏱️ about 1 min left"
+    assert B.progress_text("write", 0, 24, elapsed=0) == "🧪 Writing: 0 of 24 lines\n⏱️ working out the time…"

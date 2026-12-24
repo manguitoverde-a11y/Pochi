@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import logging
 import random
 import time
@@ -59,10 +60,16 @@ def usable(t: Tried) -> bool:
 
 
 async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, rng=random,
-              room=None, sleep=asyncio.sleep) -> list[Result]:
+              room=None, sleep=asyncio.sleep, on_progress=None) -> list[Result]:
     """Each model, one after the other (only one in RAM at a time), in the boss's language only: that's the
     language her lines are written in. room(size) -> why it can't load, or None."""
     langs = langs or (M.language,)
+    per_model = len(keys) * len(langs)
+    planned, done = per_model * len(models), 0
+
+    async def tick():
+        if on_progress is not None:
+            await on_progress(done, planned)
     from .ram import why_not
     room = room or why_not
     results = []
@@ -73,6 +80,7 @@ async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, 
             if not await engine.has_model():
                 result.error = "not on the Pi"
                 results.append(result)
+                planned -= per_model
                 continue
             sizes = await engine.models() if hasattr(engine, "models") else {}
             size = sizes.get(model) or sizes.get(f"{model}:latest") or 0
@@ -85,6 +93,7 @@ async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, 
             if too_big:
                 result.error = f"🧠 skipped: {too_big}"
                 results.append(result)
+                planned -= per_model
                 continue
             total = 0.0
             for lang in langs:
@@ -97,6 +106,8 @@ async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, 
                     total += clock() - t0
                     why = await asyncio.to_thread(check_line, out, PERSONA, key, lang) if out else "empty"
                     result.lines.append(Tried(lang, key, out, why))
+                    done += 1
+                    await tick()
             result.seconds = total / max(1, len(result.lines))
         except Exception as e:
             result.error = why_stopped(e)
@@ -110,13 +121,25 @@ async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, 
     return results
 
 
-async def judge_all(results: list[Result], engine) -> None:
+async def judge_all(results: list[Result], engine, on_progress=None) -> None:
     """⚖️ One judge (the model in use) reads every line that passed the checks, from every model: fair."""
     from .judge import judge
-    for r in results:
-        for t in r.lines:
-            if t.why is None:
-                t.why = await judge(engine, t.text, PERSONA, t.key, t.lang)
+    todo = [t for r in results for t in r.lines if t.why is None]
+    for i, t in enumerate(todo, 1):
+        t.why = await judge(engine, t.text, PERSONA, t.key, t.lang)
+        if on_progress is not None:
+            await on_progress(i, len(todo))
+
+
+def progress_text(phase: str, done: int, total: int, elapsed: float) -> str:
+    """📶 '🧪 Writing: 5 of 24 lines / ⏱️ about 7 min left', worked out from the lines so far."""
+    head = (f"🧪 Writing: {done} of {total} lines" if phase == "write"
+            else f"⚖️ Judging: {done} of {total} lines")
+    if done == 0:
+        return f"{head}\n⏱️ working out the time…"
+    left = max(1, math.ceil(elapsed / done * (total - done) / 60))
+    tail = ", then ⚖️ the judge" if phase == "write" else ""
+    return f"{head}\n⏱️ about {left} min left{tail}"
 
 
 def report(r: Result, index: int) -> tuple[str, list]:

@@ -84,6 +84,7 @@ class AiSwitch:
         self.why_off = ""    # 💾 why the AI couldn't turn on (a model too big for this Pi)
         self.make_engine = make_engine or (lambda name: type(engine)(engine.url, name))
         self._downloads = None   # ⬇️ the task downloading /aimodel models, one at a time
+        self.progress: dict[str, tuple[int, int]] = {}   # 📶 model -> (bytes done, bytes total) while downloading
         lines.room = self._room
         lines.judging = True   # ⚖️ her real lines are judged for meaning too
         self.testing = False   # 🧪 /aitest is running
@@ -289,7 +290,7 @@ class AiSwitch:
         while line := await self.downloading():
             name = line[0]
             try:
-                await self.make_engine(name).pull()
+                await self.make_engine(name).pull(on_progress=self._tracker(name))
             except Exception as e:
                 log.warning("AI model: couldn't download %s (%s)", short_model(name), type(e).__name__)
                 await self._tell(f"🧠 Couldn't download {name}: {str(e)[:150]}\nCheck the name, or try another /aimodel.")
@@ -299,8 +300,23 @@ class AiSwitch:
                 about = f" ({_gb(size)})" if size else ""
                 log.info("AI model: %s downloaded", short_model(name))
                 await self._tell(f"🧠 {short_model(name)} is ready{about}. ✅ Use it in /aimodel, or 🧪 /aitest it.")
+            self.progress.pop(name, None)
             line = await self.downloading()
             await self.db.kv_set(DOWNLOADS_KV, json.dumps([n for n in line if n != name]))
+
+    def _tracker(self, name: str):
+        """Ollama's download updates -> pochi-logs (every 10%) and self.progress (for /aimodel)."""
+        from .ollama import PullLog, _json
+        logger = PullLog(name)
+
+        def feed(line: str) -> None:
+            logger.feed(line)
+            data = _json(line)
+            total = data.get("total") or 0
+            if data.get("digest") and total >= PullLog.BIG:
+                self.progress[name] = (data.get("completed") or 0, total)
+
+        return feed
 
     async def _tell(self, text: str) -> None:
         if self.notify:
@@ -373,9 +389,19 @@ async def models_view(sw: AiSwitch) -> tuple[str, list]:
         lines.append(f"{mark} {short_model(name)} · {about}")
         if name != sw.engine.model:
             rows.append([(f"✅ Use {short_model(name)[:22]}", f"aim:use:{i}"), ("🗑", f"aim:del:{i}")])
-    for name in await sw.downloading():
-        lines.append(f"⏳ {short_model(name)} · downloading")
+    waiting = await sw.downloading()
+    for place, name in enumerate(waiting):
+        done_total = sw.progress.get(name)
+        if place == 0 and done_total and done_total[1]:
+            done, total = done_total
+            lines.append(f"⏳ {short_model(name)} · {done * 100 // total}% of {_gb(total)}")
+        elif place == 0:
+            lines.append(f"⏳ {short_model(name)} · downloading")
+        else:
+            lines.append(f"⏳ {short_model(name)} · waiting (#{place + 1})")
     lines += [f"💾 {_gb(sw.free_disk())} free", "",
               "🧪 /aitest: each one writes the same lines, side by side",
               "➕ /aimodel name: download another to try (ollama.com, or hf.co/… from Hugging Face)"]
+    if waiting:
+        rows.append([("🔄 Refresh", "aim:ref")])
     return "\n".join(lines), rows
