@@ -21,10 +21,22 @@ LOG="$HOME/pochi-install.log"
 die() { printf '\n❌ %s\n   (everything the installer did is in %s)\n' "$*" "$LOG" >&2; exit 1; }
 step() { printf '   … %s\n' "$*"; }
 # Show progress, one short line per package or download; the full output goes to the log.
+# On a screen the line rewrites itself (\r) instead of scrolling; anywhere else every line is kept.
+[ -t 1 ] && POCHI_TTY=${POCHI_TTY:-1} || POCHI_TTY=${POCHI_TTY:-0}
+one_line() {
+  if [ "${POCHI_TTY:-0}" = 1 ]; then
+    local l seen=0
+    while IFS= read -r l; do printf '\r\033[K%s' "${l:0:70}"; seen=1; done
+    [ "$seen" = 1 ] && printf '\n'
+  else
+    cat
+  fi
+  return 0
+}
 show_apt() { tee -a "$LOG" | { grep --line-buffered -E '^(Unpacking|Setting up) ' \
-                                 | sed -u -E 's/^(Unpacking|Setting up) ([^ ]+).*/   · \1 \2/' || true; }; }
+                                 | sed -u -E 's/^(Unpacking|Setting up) ([^ ]+).*/   · \1 \2/' || true; } | one_line; }
 show_pip() { tee -a "$LOG" | { grep --line-buffered -E '^(Collecting|Successfully installed)' \
-                                 | sed -u -E 's/^(Collecting [^ ]+).*/   · \1/; s/^(Successfully installed).*/   · \1/' || true; }; }
+                                 | sed -u -E 's/^(Collecting [^ ]+).*/   · \1/; s/^(Successfully installed).*/   · \1/' || true; } | one_line; }
 apt_install() {
   sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 NEEDRESTART_MODE=l \
     apt-get install -y -o Dpkg::Use-Pty=0 "$@" 2>&1 | show_apt

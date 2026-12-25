@@ -95,3 +95,23 @@ def test_installer_big_files_can_be_skipped(tmp_path, monkeypatch):
     monkeypatch.setattr(builtins, "input", lambda *_: "")
     assert main(["x", str(conf)]) == 0
     assert "TELEGRAM_API" not in conf.read_text()
+
+
+def _run_one_line(text, tty):
+    """Runs the installer's one_line helper on its own, as if its output were a terminal or not."""
+    import re
+    import subprocess
+    from pathlib import Path
+    src = Path(__file__).parent.parent.joinpath("install.sh").read_text()
+    fn = re.search(r"^one_line\(\) \{.*?^\}", src, re.S | re.M).group(0)
+    return subprocess.run(["bash", "-c", fn + "\none_line"], input=text.encode(), capture_output=True,
+                          env={"PATH": "/usr/bin:/bin", "POCHI_TTY": tty}).stdout.decode()   # bytes: keep the \r
+
+
+def test_package_progress_rewrites_one_line_on_a_screen():
+    out = _run_one_line("   · Unpacking ffmpeg\n   · Setting up ffmpeg\n", "1")
+    assert out.count("\n") == 1 and out.count("\r") == 2 and out.endswith("Setting up ffmpeg\n")
+
+
+def test_package_progress_keeps_every_line_when_not_on_a_screen():
+    assert _run_one_line("   · a\n   · b\n", "0") == "   · a\n   · b\n"
