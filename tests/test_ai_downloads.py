@@ -164,26 +164,39 @@ async def test_download_progress_is_read_from_ollama_while_it_downloads(db):
 
 # --- ⚖️ /aijudge: the boss picks who judges /aitest -----------------------------------------------------------
 
-async def test_the_judge_is_the_model_in_use_until_the_boss_picks_one(db):
+async def test_there_is_no_judge_until_the_boss_picks_one(db):
+    """⚖️ Small models made harsh, unreliable judges (they rejected good lines), so judging is off by default."""
     pi = Pi()
     pi.models["qwen"] = GB
     sw, _ = make(db, pi)
-    assert await sw.judge_model() == DEFAULT_MODEL
+    assert await sw.judge_model() is None
     await sw.set_judge("qwen")
     assert await sw.judge_model() == "qwen"
+    await sw.set_judge("use")
+    assert await sw.judge_model() == DEFAULT_MODEL
     await sw.set_judge("off")
     assert await sw.judge_model() is None
-    await sw.set_judge(None)                                                # back to the model in use
-    assert await sw.judge_model() == DEFAULT_MODEL
 
 
-async def test_a_picked_judge_that_was_deleted_falls_back_to_the_model_in_use(db):
+async def test_a_picked_judge_that_was_deleted_means_no_judge(db):
     pi = Pi()
     pi.models["qwen"] = GB
     sw, _ = make(db, pi)
     await sw.set_judge("qwen")
     del pi.models["qwen"]
-    assert await sw.judge_model() == DEFAULT_MODEL
+    assert await sw.judge_model() is None
+
+
+async def test_daily_lines_are_judged_only_when_the_judge_is_the_model_in_use(db):
+    pi = Pi()
+    pi.models["qwen"] = GB
+    sw, _ = make(db, pi)
+    await sw.set_judge("qwen")
+    assert sw.lines.judging is False                                        # another model: no swapping per line
+    await sw.set_judge("use")
+    assert sw.lines.judging is True
+    await sw.set_judge("off")
+    assert sw.lines.judging is False
 
 
 async def test_the_judge_screen_marks_the_judge_and_offers_every_model_on_the_pi(db):
@@ -192,6 +205,7 @@ async def test_the_judge_screen_marks_the_judge_and_offers_every_model_on_the_pi
     pi.models["qwen"] = GB
     sw, _ = make(db, pi)
     await sw._keep([DEFAULT_MODEL, "qwen"])
+    assert "⚖️ Judge: 🚫 none" in (await judge_view(sw))[0]
     await sw.set_judge("qwen")
     text, rows = await judge_view(sw)
     assert "⚖️ Judge: qwen" in text

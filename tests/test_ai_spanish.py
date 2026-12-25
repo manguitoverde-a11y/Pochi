@@ -152,3 +152,10 @@ def test_spanish_chat_sounds_arent_spelling_mistakes():
     from pochi.ai.spelling import hunspell_speller
     speller = hunspell_speller(lambda argv, text: "ayy\njaja\njejeje\nfilaa\n", dictionary="es_ES")
     assert speller("ayy jaja jejeje, la filaa") == ["filaa"]
+
+
+def test_her_pet_names_and_their_cute_forms_are_spelled_right():
+    """'lindurita' was flagged as a typo."""
+    from pochi.ai import spelling
+    words = spelling._her_words()
+    assert {"lindura", "lindurita", "tesorito", "cielito", "corazoncito"} <= set(words)

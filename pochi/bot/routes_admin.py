@@ -410,7 +410,7 @@ async def aijudge_tap(cb: CallbackQuery, app: AppState) -> None:
         return
     choice = cb.data.split(":", 1)[1]
     if choice == "use":
-        await app.ai.set_judge(None)
+        await app.ai.set_judge("use")
     elif choice == "off":
         await app.ai.set_judge("off")
     elif choice.isdigit() and int(choice) < len(models := await app.ai.ready_models()):

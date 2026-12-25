@@ -30,7 +30,7 @@ def problem(line: str) -> str | None:
         return "regional slang"
     if [w for w in words if "@" in w.strip("@")] or [w for w in words if w.endswith(("x", "xs")) and w not in OK_X]:
         return "x or @ endings"
-    if re.search(GENDERED_AT_USER, low) or re.search(MASCULINE_AT_USER, low):
+    if re.search(GENDERED_AT_USER, low) or re.search(MASCULINE_AT_USER, low) or re.search(r"\b\w+[oa]s?/[oa]s?\b", low):
         return "gendered at the user"
     if re.search(ENGLISH_PET_NAMES, low):
         return "english pet name"

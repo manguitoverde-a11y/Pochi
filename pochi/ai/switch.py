@@ -51,7 +51,7 @@ def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:
 MIN_FREE = 4_000_000_000   # a new model needs this much room on the SD card (a 3B model is about 2 GB)
 MODELS_KV = "ai_models"
 DOWNLOADS_KV = "ai_downloading"
-JUDGE_KV = "ai_judge"   # ⚖️ who judges /aitest: a model's name, "off", or nothing (= the model in use)
+JUDGE_KV = "ai_judge"   # ⚖️ who judges: a model's name, "use" (the model in use), or nothing/"off" = no judge
 
 
 class NotEnoughSpace(Exception):
@@ -87,7 +87,7 @@ class AiSwitch:
         self._downloads = None   # ⬇️ the task downloading /aimodel models, one at a time
         self.progress: dict[str, tuple[int, int]] = {}   # 📶 model -> (bytes done, bytes total) while downloading
         lines.room = self._room
-        lines.judging = True   # ⚖️ her real lines are judged for meaning too
+        lines.judging = False  # ⚖️ off unless the boss picks the model in use as the judge (/aijudge)
         self.testing = False   # 🧪 /aitest is running
         self.since: float | None = None
         self.state = "off"
@@ -131,6 +131,7 @@ class AiSwitch:
                 if self.notify:
                     await self.notify(self.why_off)
                 return self.state
+            await self._sync_judging()
             self._go()
         else:
             self.state = "downloading"
@@ -203,20 +204,25 @@ class AiSwitch:
         return names or [self.engine.model]
 
     async def judge_model(self) -> str | None:
-        """⚖️ The model that judges /aitest lines; None = no judge. A picked judge that's gone from the Pi
-        falls back to the model in use."""
+        """⚖️ The model that judges lines; None = no judge (the default: small models made harsh, unreliable
+        judges). A picked judge that's gone from the Pi means no judge."""
         picked = await self.db.kv_get(JUDGE_KV)
-        if picked == "off":
+        if not picked or picked == "off":
             return None
-        if picked:
-            there = await self.on_pi()
-            if not there or self._on(picked, there):
-                return picked
-        return self.engine.model
+        if picked == "use":
+            return self.engine.model
+        there = await self.on_pi()
+        return picked if not there or self._on(picked, there) else None
 
     async def set_judge(self, name: str | None) -> None:
-        """A model's name, "off", or None for the model in use."""
-        await self.db.kv_set(JUDGE_KV, name or None)
+        """A model's name, "use" (the model in use) or "off"/None (no judge)."""
+        await self.db.kv_set(JUDGE_KV, None if name in (None, "off") else name)
+        await self._sync_judging()
+
+    async def _sync_judging(self) -> None:
+        """Daily lines are judged only by the model that writes them (swapping models per line is too slow)."""
+        judge = await self.judge_model()
+        self.lines.judging = judge is not None and judge == getattr(self.engine, "model", None)
 
     async def ready_models(self) -> list[str]:
         """🧪 The kept models that are really on the Pi (what /aitest can test)."""
@@ -259,6 +265,7 @@ class AiSwitch:
         await self._keep([*kept, old, new])
         await self.db.kv_set("ai_model", new)
         await self.db.kv_set("ai_model_by", "aimodel")   # the boss's own pick: kept as it is
+        await self._sync_judging()
         self.lines.stats = type(self.lines.stats)()
         self.lines.perf = AiPerf()
         if was_on:
@@ -428,15 +435,15 @@ async def judge_view(sw: AiSwitch) -> tuple[str, list]:
     """/aijudge: who reads /aitest's lines to check they make sense."""
     picked, judge, models = await sw.db.kv_get(JUDGE_KV), await sw.judge_model(), await sw.ready_models()
     if judge is None:
-        now = "🚫 no judge (lines are kept on her checks alone)"
-    elif not picked:
+        now = "🚫 none (lines are kept on her checks alone)"
+    elif picked == "use":
         now = f"{short_model(judge)} (the model in use)"
     else:
         now = short_model(judge)
     text = (f"⚖️ Judge: {now}\n\nThe judge reads every /aitest line and says if it means what it should, makes "
-            "sense and sounds like her. Pick your best model: small ones are harsh judges.\n"
-            "Her daily lines are judged by the model in use.")
-    buttons = [(f"{'✅' if picked and m == judge else '⚖️'} {short_model(m)[:24]}", f"aij:{i}")
+            "sense and sounds like her. Off by default: small models turned out to be harsh, unreliable judges.\n"
+            "Her daily lines are judged only if the judge is the model in use.")
+    buttons = [(f"{'✅' if picked not in (None, 'use') and m == judge else '⚖️'} {short_model(m)[:24]}", f"aij:{i}")
                for i, m in enumerate(models)]
     buttons += [("🧠 The model in use", "aij:use"), ("🚫 No judge", "aij:off")]
     from ..bot.buttons import pack

@@ -122,7 +122,7 @@ async def run(models, make_engine, keys=KEYS, langs=None, clock=time.monotonic, 
 
 
 async def judge_all(results: list[Result], engine, on_progress=None) -> None:
-    """⚖️ One judge (the model in use) reads every line that passed the checks, from every model: fair."""
+    """⚖️ One judge (picked with /aijudge) reads every line that passed the checks, from every model: fair."""
     from .judge import judge
     todo = [t for r in results for t in r.lines if t.why is None]
     for i, t in enumerate(todo, 1):

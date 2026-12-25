@@ -160,3 +160,10 @@ def test_vos_is_regional_pochi_uses_tu():
     for line in ("lindura, siempre por vos", "vos sos lo máximo", "¿qué querés?", "mirá esto"):
         assert problem(line) == "regional slang", line
     assert problem("¿qué quieres ver?") is None and problem("mira esto") is None
+
+
+def test_a_slash_gender_ending_is_gendered_at_the_user():
+    """'otro intento, lindurito/a?' (her AI)."""
+    assert problem("otro intento, lindurito/a?") == "gendered at the user"
+    assert problem("bienvenidos/as") == "gendered at the user"
+    assert problem("usa /trim o /convert") is None

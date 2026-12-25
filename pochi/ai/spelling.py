@@ -46,11 +46,15 @@ def hunspell_speller(run: Callable[[list[str], str], str], dictionary: str,
     return unknown
 
 
+PET_NAMES = {"lindura", "lindurita", "tesoro", "tesorito", "cielo", "cielito", "corazón", "corazoncito", "cariñito",
+             "bestie", "patrón"}   # her pet names and their cute forms
+
+
 @functools.cache
 def _her_words() -> frozenset:
     from ..text import normal_es, pochi_es
     from .words import CUTE, SITES, SLANG
-    words = set(SLANG | SITES | CUTE)
+    words = set(SLANG | SITES | CUTE) | PET_NAMES
     for mod in (pochi_es, normal_es):
         for key, value in vars(mod).items():
             if key.isupper():
