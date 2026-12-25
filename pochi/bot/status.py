@@ -87,10 +87,18 @@ def stage_text(stage: str, seed: str | None = None) -> str:
         if _AI_STAGE[memo]:
             return _AI_STAGE[memo]
     lines = M.pool(key)
-    return random.Random(f"{seed}:{stage}").choice(lines) if seed else random.choice(lines)
+    if not seed:
+        return M.choose(lines)
+    memo = (seed, stage, M.persona_var.get(), M.language)   # 🔁 one line per job, a different one for each new job
+    if memo not in _STAGE:
+        _STAGE[memo] = M.choose(lines)
+        while len(_STAGE) > 500:
+            _STAGE.pop(next(iter(_STAGE)))
+    return _STAGE[memo]
 
 
 _AI_STAGE: dict[tuple, str | None] = {}   # (job, step, personality) -> the AI line it got
+_STAGE: dict[tuple, str] = {}             # (job, step, personality, language) -> its saved line
 
 
 @dataclass

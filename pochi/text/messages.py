@@ -54,7 +54,29 @@ async def set_language(db, lang: str) -> None:
     language = lang
 
 
-choose = random.choice   # tests swap this for a predictable pick
+_bags: dict[tuple, list] = {}   # 🔁 lines not used yet, per pool
+_last: dict[tuple, str] = {}    # the last line each pool gave
+
+
+def from_bag(lines: tuple):
+    """A random line, but never the same one twice until every line has been used, and never the same one
+    twice in a row when the bag starts over (like shuffling a deck of cards)."""
+    bag = _bags.get(lines)
+    if not bag:
+        bag = list(lines)
+        random.shuffle(bag)
+        if len(bag) > 1 and bag[-1] == _last.get(lines):
+            bag[0], bag[-1] = bag[-1], bag[0]
+        _bags[lines] = bag
+        while len(_bags) > 1000:
+            _bags.pop(next(iter(_bags)))
+    _last[lines] = line = bag.pop()
+    while len(_last) > 1000:
+        _last.pop(next(iter(_last)))
+    return line
+
+
+choose = from_bag   # tests swap this for a predictable pick
 
 
 def _pick(value):

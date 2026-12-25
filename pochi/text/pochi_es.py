@@ -21,6 +21,9 @@ QUEUED = (
     "vas #{pos}, vale la pena la espera, te lo juro 💕",
     "#{pos} en la fila, cielito, te veo esperando tan bien 🥺",
     "vas #{pos}~ acompáñame mientras termino lo de los demás ✨",
+    'estás #{pos} en la fila, guárdame tu sonrisa mientras ✨',
+    '#{pos} en la fila, tesorito… ya voy por ti 💨',
+    'tu turno es el #{pos}, prometo no tardar 🤞💕',
 )
 QUEUED_IG_AT = (
     "#{pos} en la fila~ insta está dormidito, te lo tengo ~{time} 💕",
@@ -93,6 +96,9 @@ SENDING = (
     "ahí va~ ojalá te saque una sonrisa 🥺",
     "te lo dejo aquí, piensa en mí cuando lo veas 🤭",
     "listo!! me esforcé muchísimo en esto por ti 😭💕",
+    'listo, aquí lo tienes, recién salidito del horno 🍪💕',
+    'toma, hecho con cariño para ti 🎀',
+    'aquí va, cielito, disfrútalo mucho ✨',
 )
 WORKING = (
     "trabajando durísimo por ti… luego me echas un piropito? 🥺",
@@ -105,6 +111,9 @@ WORKING = (
     "shhh, te estoy tratando de impresionar 💀",
     "déjamelo a mí, siempre te cuido 💕",
     "dando lo mejor de mí por aquí (｡•̀ᴗ-)✧",
+    'manos a la obra, esto va con todo mi cariño 💪💕',
+    'ya casi, corazón, le estoy poniendo amor extra ✨',
+    'trabajando… no me distraigas con tanta lindura 🤭',
 )
 FAILED_PREFIX = "❌ "
 FAILED_LINK = "🔗 tu link, tócalo para intentar luego"
@@ -134,6 +143,9 @@ NOT_FOUND = (
     "no puedo espiar publicaciones privadas, o a lo mejor la borraron 🤭",
     "esa publicación se nos esfumó 💀",
     "perdoncito, amix, es privada o la borraron (｡•́︿•̀｡)",
+    'toqué la puerta y nadie abrió 🚪 la borraron o es privada',
+    'se esfumó 💨 la borraron o la hicieron privada',
+    'no la encuentro, corazón 🥺 es privada o ya no existe',
 )
 TIMED_OUT = (
     "{mins} min para nada 😭 me hubiera hecho mi skincare, intenta más tarde",
@@ -158,6 +170,9 @@ DOWNLOAD_FAILED = (
     "perdoncito, algo se rompió de mi lado 🥺 lo intentamos otra vez?",
     "no lo pude sacar 😭 intenta otra vez y cruza los dedos",
     "yo vs ese link: ganó el link 🤡 otra vez?",
+    'ay no, esa se me resbaló 😭 lo intentamos otra vez?',
+    'no pude con esa, tesorito (╥﹏╥) me la mandas de nuevo?',
+    'algo salió mal y me da penita 🥺 otro intento?',
 )
 TOO_BIG = (
     "demasiado grandote para telegram 💀 máximo {limit} MB",
@@ -170,6 +185,9 @@ TOO_BIG = (
     "perdoncito, telegram lo limita a {limit} MB 💀",
     "más de {limit} MB 🤡 telegram ya se puso exigente otra vez",
     "muy grande para subirlo~ el máximo es {limit} MB 🎀",
+    'está enorme 😭 telegram solo me deja hasta {limit} MB',
+    'ay, no cabe 🫠 el límite de telegram es {limit} MB',
+    'es demasiado pesado para mí, cielito, máximo {limit} MB 🥺',
 )
 REAL_SIZE = (
     "(por cierto, quedó en {size} 📦)",
@@ -477,6 +495,9 @@ THANKED = (
     "lo haría todo otra vez por ti (｡•̀ᴗ-)✧",
     "estoy toda sonrojada, no me veas 🫪",
     "aww, de nada amix, tqm, vuelve prontito 🥺",
+    'ay, gracias a ti, cielito 🥺💕',
+    'me derretí un poquito, no te voy a mentir 🫠',
+    'de nada, lindura, para eso estoy (˶ᵔ ᵕ ᵔ˶)',
 )
 PRIVATE_BOT = (
     "perdoncito, solo hablo con mis besties 🎀",
@@ -518,6 +539,9 @@ NO_LINK = (
     "dame un link 🥺 o manda un video con /trim o /convert, toca /help",
     "me aburro sin link 😭 manda uno o prueba /trim /convert (/help)",
     "mándame un link para sacarlo 💕 o prueba /trim /convert, en /help está todo",
+    'me falta el link, lindura 🥺 o usa /trim o /convert, y en /help está todo',
+    'sin link no puedo hacer magia ✨ manda uno, o prueba /trim, /convert o /help',
+    'hola 👋 mándame un link, o responde /trim o /convert a un video (más en /help)',
 )
 WELCOME = (
     "omg holi, soy pochi 🥺 el patrón te dejó entrar, así que ya somos amix 💕\n\nmándame cualquier link de un video o publicación y te lo traigo rapidito\nmanda /help si quieres ver todo lo que sé hacer ✨",

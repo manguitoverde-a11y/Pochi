@@ -125,8 +125,9 @@ def test_no_pet_stuff_or_normie_faces_anywhere():
             assert bad not in t.lower(), (bad, t)
 
 
-def test_pochi_picks_a_line_from_a_pool_and_keeps_it_for_the_job():
+def test_pochi_picks_a_line_from_a_pool_and_keeps_it_for_the_job(monkeypatch):
     from pochi.bot.status import stage_text
+    monkeypatch.setattr(M, "choose", M.from_bag)   # the real picks, not the tests' predictable ones
     assert isinstance(pochi.DOWNLOADING, tuple) and len(pochi.DOWNLOADING) >= 8
     with M.speaking("pochi"):
         first = stage_text("downloading", seed="JOB111")
