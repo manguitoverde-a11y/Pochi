@@ -134,6 +134,8 @@ Every user-facing line lives in **four files with the same keys and the same `{p
 
 - A small local model through **Ollama** on the Pi writes a fresh batch of lines each day while Pochi is idle
   (`writer.py`, `AiLines`), in the boss's language. Saved lines stay the backbone; AI lines are mixed in.
+- **Spanish is off** (`writer.WRITES_IN = ("en",)`): no model that fits the Pi wrote Spanish well enough in the
+  boss's `/aitest` rounds, so in Spanish she uses her saved lines only. The Spanish checks stay for `/aitest`.
 - **Every AI line must pass `check_line()`** before use: same placeholders, no leftover placeholder names,
   real words (not just emoji), length, banned words and emoji, slang limits, spelling (English word list in
   `words.txt.gz`; Spanish through `hunspell` + `hunspell-es` if installed), and the Spanish rules.

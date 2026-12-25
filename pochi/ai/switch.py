@@ -381,7 +381,11 @@ class AiSwitch:
                       f"    {ls.seconds / tries:.1f} s each"]
         else:
             lines.append("  Lines: none yet")
-        lines.append("  Today's lines: " + ("ready ✅" if not self.lines.due() else "next quiet moment"))
+        from .writer import WRITES_IN
+        if M.language not in WRITES_IN:
+            lines.append("  Today's lines: off in Spanish (saved lines only)")
+        else:
+            lines.append("  Today's lines: " + ("ready ✅" if not self.lines.due() else "next quiet moment"))
         lines.append("  Writes once a day, while I'm idle")
         return "\n".join(lines)
 

@@ -290,6 +290,10 @@ class Stats:
                 f"avg {self.seconds / tries:.1f} s · {self.used} used")
 
 
+WRITES_IN = ("en",)   # 🌐 languages her AI writes in. Spanish is off: no model that fits the Pi wrote it well
+                      # enough (the boss's /aitest rounds, Dec 2026), so Spanish uses her saved lines only.
+
+
 class AiLines:
     def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic, cpu=read_cpu,
                  today=lambda: time.strftime("%Y-%m-%d"), store=None, rng=random.random):
@@ -328,7 +332,7 @@ class AiLines:
     def take(self, persona: str, key: str) -> str | None:
         if not self.enabled or persona not in self.personas or key not in self.keys:
             return None
-        if self.lang != M.language:   # 🌐 lines only ever reach a chat in the language they were written in
+        if self.lang != M.language or M.language not in WRITES_IN:   # 🌐 only in the language they were written in
             return None
         q = self.ready.get((persona, key))
         if not q or self.rng() >= MIX:     # today's lines mix with the saved ones, all day long
@@ -372,6 +376,8 @@ class AiLines:
 
     def due(self) -> bool:
         """Today's batch, in Pochi's language, isn't finished yet."""
+        if M.language not in WRITES_IN:
+            return False
         return (self.done_day, self.done_lang) != (self.today(), M.language)
 
     def _start_day(self) -> None:

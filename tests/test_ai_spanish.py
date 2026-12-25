@@ -23,6 +23,7 @@ class Engine:
 def spanish(monkeypatch):
     monkeypatch.setattr(M, "language", "es")
     monkeypatch.setattr(W, "spell_es", lambda line: [])   # every word known, unless a test says otherwise
+    monkeypatch.setattr(W, "WRITES_IN", ("en", "es"))     # the Spanish writer still works, for a better model someday
 
 
 def test_a_good_spanish_line_passes(spanish):
@@ -159,3 +160,18 @@ def test_her_pet_names_and_their_cute_forms_are_spelled_right():
     from pochi.ai import spelling
     words = spelling._her_words()
     assert {"lindura", "lindurita", "tesorito", "cielito", "corazoncito"} <= set(words)
+
+
+async def test_her_daily_ai_lines_are_off_in_spanish(monkeypatch):
+    """The boss tried every model that fits the Pi: none writes Spanish well enough. Saved lines only."""
+    from pochi.ai.writer import AiLines
+    from pochi.text import messages as M
+    monkeypatch.setattr(M, "language", "es")
+    ai = AiLines(None, personas=("pochi",), keys=("QUEUED",), rng=lambda: 0.0)
+    ai.enabled = True
+    ai.ready[("pochi", "QUEUED")].append("vas #{pos} en la fila 🥺")
+    ai.lang = "es"
+    assert not ai.due()                                   # nothing to write: the model never loads
+    assert ai.take("pochi", "QUEUED") is None            # and nothing handed out
+    monkeypatch.setattr(M, "language", "en")
+    assert ai.due()

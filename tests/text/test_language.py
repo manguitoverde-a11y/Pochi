@@ -77,6 +77,7 @@ def test_the_ai_writes_in_spanish_too_once_english_is_done(monkeypatch):
     lines.done_day, lines.done_lang = "2026-12-21", "en"
     assert lines.due() is False
     monkeypatch.setattr(M, "language", "es")
+    monkeypatch.setattr("pochi.ai.writer.WRITES_IN", ("en", "es"))   # if Spanish is ever turned back on
     assert lines.due() is True
 
 

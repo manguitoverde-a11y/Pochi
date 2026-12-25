@@ -55,6 +55,7 @@ async def test_a_judge_that_breaks_never_keeps_a_line():
 
 async def test_daily_lines_are_judged_after_passing_the_checks(monkeypatch):
     monkeypatch.setattr(M, "language", "es")
+    monkeypatch.setattr("pochi.ai.writer.WRITES_IN", ("en", "es"))
     eng = Engine(GOOD, "sí no sí", GOOD.replace("ya casi", "ya mero casi"), "sí sí sí")
     ai = AiLines(eng, keys=("QUEUED",), rng=lambda: 0.0)
     ai.enabled = ai.judging = True
