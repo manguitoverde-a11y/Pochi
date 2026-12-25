@@ -323,3 +323,10 @@ def test_time_left_is_worked_out_from_the_lines_so_far():
         "🧪 Writing: 5 of 24 lines\n⏱️ about 7 min left, then ⚖️ the judge"
     assert B.progress_text("judge", 9, 18, elapsed=45) == "⚖️ Judging: 9 of 18 lines\n⏱️ about 1 min left"
     assert B.progress_text("write", 0, 24, elapsed=0) == "🧪 Writing: 0 of 24 lines\n⏱️ working out the time…"
+
+
+def test_the_scoreboard_note_says_the_judge_is_optional():
+    from pochi.ai import bakeoff
+    text = bakeoff.scoreboard({}, set(), None, "es") if False else bakeoff.scoreboard(
+        {"m": {"kept": 1, "total": 2, "seconds": 3, "runs": 1}}, {"m"}, None, "es")
+    assert "if one is on" in text

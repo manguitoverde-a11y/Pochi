@@ -212,3 +212,14 @@ async def test_the_judge_screen_marks_the_judge_and_offers_every_model_on_the_pi
     assert [b for row in rows for b in row] == [
         ("⚖️ Fiendish_LLAMA_3B", "aij:0"), ("✅ qwen", "aij:1"),
         ("🧠 The model in use", "aij:use"), ("🚫 No judge", "aij:off")]
+
+
+async def test_a_judge_picked_before_it_went_off_by_default_is_dropped_once(db):
+    """The boss picked Qwen3.5 as judge, then said the judge is a waste: that old pick must not linger."""
+    pi = Pi()
+    pi.models["qwen"] = GB
+    sw, _ = make(db, pi)
+    await db.kv_set("ai_judge", "qwen")                         # picked with the old /aijudge
+    assert await sw.judge_model() is None
+    await sw.set_judge("qwen")                                  # a pick made now is kept
+    assert await sw.judge_model() == "qwen"

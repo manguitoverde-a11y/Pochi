@@ -51,7 +51,8 @@ def free_ram(meminfo: Path = Path("/proc/meminfo")) -> int:
 MIN_FREE = 4_000_000_000   # a new model needs this much room on the SD card (a 3B model is about 2 GB)
 MODELS_KV = "ai_models"
 DOWNLOADS_KV = "ai_downloading"
-JUDGE_KV = "ai_judge"   # ⚖️ who judges: a model's name, "use" (the model in use), or nothing/"off" = no judge
+JUDGE_KV = "ai_judge_v2"   # (old "ai_judge" picks are ignored: the judge went off by default)
+# ⚖️ who judges: a model's name, "use" (the model in use), or nothing/"off" = no judge
 
 
 class NotEnoughSpace(Exception):
