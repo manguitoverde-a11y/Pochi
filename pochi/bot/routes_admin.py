@@ -30,6 +30,7 @@ from ..ai import bakeoff
 from ..ai.switch import DEFAULT_MODEL, MISSING, NotEnoughSpace, judge_view, models_view, short_model, valid_model
 from ..ai.writer import phrases_text, phrases_view
 from .access import is_admin
+from . import phrases
 from .autodelete import keep, tidy
 from ..delivery.aiogram_api import keyboard
 from .info import find_people, format_info, people, people_buttons
@@ -436,9 +437,9 @@ async def aitest_cmd(message: Message, app: AppState) -> None:
     if not await app.ai.engine.available():
         await message.answer(MISSING)
         return
-    models = await app.ai.ready_models()
+    models, lang = await app.ai.ready_models(), await bakeoff.test_lang(app.db)
     await bakeoff.forget_pick(app.db)   # fresh ticks: the models never tested
-    text, rows = bakeoff.picker(models, await bakeoff.history(app.db), None)
+    text, rows = bakeoff.picker(models, await bakeoff.history(app.db, lang), None, lang)
     await message.answer(text, reply_markup=keyboard(rows))
 
 
@@ -448,17 +449,22 @@ async def aitest_pick(cb: CallbackQuery, app: AppState) -> None:
     if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
         await cb.answer()
         return
-    models, h = await app.ai.ready_models(), await bakeoff.history(app.db)
     action = cb.data.split(":")
-    if action[1] == "t" and len(action) == 3 and action[2].isdigit():
-        pick = await bakeoff.toggle(app.db, models, h, int(action[2]))
-        text, rows = bakeoff.picker(models, h, pick)
+    if action[1] == "l" and len(action) == 3:   # 🌐 the test's language
+        await bakeoff.set_test_lang(app.db, action[2])
+    lang = await bakeoff.test_lang(app.db)
+    models, h = await app.ai.ready_models(), await bakeoff.history(app.db, lang)
+    if action[1] in ("t", "l") and len(action) == 3:
+        pick = (await bakeoff.toggle(app.db, models, h, int(action[2])) if action[1] == "t" and action[2].isdigit()
+                else await bakeoff.chosen(app.db, models, h))
+        text, rows = bakeoff.picker(models, h, pick, lang)
         with contextlib.suppress(Exception):
             await cb.message.edit_text(text, reply_markup=keyboard(rows))
         await cb.answer()
     elif action[1] == "board":
         await cb.answer()
-        await cb.message.answer(bakeoff.scoreboard(h, set(await app.ai.on_pi()) | set(models), app.ai.engine.model))
+        await cb.message.answer(bakeoff.scoreboard(h, set(await app.ai.on_pi()) | set(models), app.ai.engine.model,
+                                                   lang))
     elif action[1] == "go":
         pick = [m for m in models if m in await bakeoff.chosen(app.db, models, h)]
         if not pick:
@@ -471,15 +477,15 @@ async def aitest_pick(cb: CallbackQuery, app: AppState) -> None:
         await cb.answer()
         with contextlib.suppress(Exception):
             await cb.message.edit_reply_markup(reply_markup=None)
-        lang = bakeoff.LANG_NAMES.get(M.language, M.language)
-        await cb.message.answer(f"🧪 Testing {len(pick)} model(s), {len(bakeoff.KEYS)} lines each, in {lang}.\n"
+        name = bakeoff.LANG_NAMES.get(lang, lang)
+        await cb.message.answer(f"🧪 Testing {len(pick)} model(s), {len(bakeoff.KEYS)} lines each, in {name}.\n"
                                 "About a minute or two per model. Her daily AI lines wait meanwhile.")
-        asyncio.create_task(_run_aitest(cb.message.chat.id, pick, app), name="aitest")
+        asyncio.create_task(_run_aitest(cb.message.chat.id, pick, app, lang), name="aitest")
     else:
         await cb.answer(M.OLD_BUTTON)
 
 
-async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
+async def _run_aitest(chat_id: int, models: list[str], app: AppState, lang: str | None = None) -> None:
     from ..ai.ollama import Ollama
     engine = app.ai.engine
     app.ai.lines.hold(6 * 3600)
@@ -496,7 +502,9 @@ async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
                                             bakeoff.progress_text(phase, done, total, time.monotonic() - started))
             return update
 
-        results = await bakeoff.run(models, lambda name: Ollama(engine.url, name), on_progress=show("write"))
+        lang = lang or M.language
+        results = await bakeoff.run(models, lambda name: Ollama(engine.url, name), langs=(lang,),
+                                    on_progress=show("write"))
         judge_name = await app.ai.judge_model()   # ⚖️ the boss's pick (/aijudge), or the model in use
         judge = Ollama(engine.url, judge_name) if judge_name else None
         if judge is None:
@@ -515,8 +523,8 @@ async def _run_aitest(chat_id: int, models: list[str], app: AppState) -> None:
         for i, result in enumerate(results):
             text, rows = bakeoff.report(result, i)
             await app.api.send_text(chat_id, text, buttons=rows or None)
-        h = await bakeoff.record(app.db, results, day=time.strftime("%Y-%m-%d"))
-        await app.api.send_text(chat_id, bakeoff.scoreboard(h, set(await app.ai.kept()), app.ai.engine.model))
+        h = await bakeoff.record(app.db, results, day=time.strftime("%Y-%m-%d"), lang=lang)
+        await app.api.send_text(chat_id, bakeoff.scoreboard(h, set(await app.ai.kept()), app.ai.engine.model, lang))
         await app.api.send_text(chat_id, "🧪 Done. ⭐ a line to keep it in her saved lines for good "
                                          "(tap again to take it back). /aimodel to switch models or 🗑 delete one: "
                                          "its score stays here.")
@@ -546,16 +554,58 @@ async def aitest_star(cb: CallbackQuery, app: AppState) -> None:
 
 @router.message(Command("phrases"))
 async def phrases_cmd(message: Message, app: AppState) -> None:
-    """The boss: the 🧠 AI phrases in use today, with See all / New ones now / Remove today's."""
-    if not is_admin(message.from_user.id, app.settings) or app.ai is None:
+    """💬 The boss: choose which of her lines Pochi uses, message by message (and 🧠 today's AI lines)."""
+    if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
+    text, rows = phrases.home_view("pochi", M.language, 0)
+    await message.answer(text, reply_markup=keyboard(rows))
+
+
+def _ai_lines_view(app: AppState) -> tuple[str, list]:
     text, rows = phrases_view(app.ai.lines)
-    await message.answer(text, reply_markup=keyboard(rows) if rows else None)
+    return text, rows + [[("‹ Back", "pz:h:pochi:0")]]
+
+
+@router.callback_query(F.data.startswith("pz:"))
+async def phrases_menu(cb: CallbackQuery, app: AppState) -> None:
+    if not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    p, lang = cb.data.split(":"), M.language
+    try:
+        if p[1] == "ai":
+            if app.ai is None:
+                await cb.answer("🧠 The AI isn't set up on this Pi.", show_alert=True)
+                return
+            text, rows = _ai_lines_view(app)
+        elif p[2] not in phrases.NAMES:
+            raise ValueError(p)
+        elif p[1] == "h":
+            text, rows = phrases.home_view(p[2], lang, int(p[3]))
+        elif p[1] == "v":
+            text, rows = phrases.home_view(p[2], lang, 0)
+        elif p[1] == "k":
+            text, rows = phrases.key_view(p[2], lang, int(p[3]))
+        elif p[1] == "t":
+            why = await phrases.toggle(app.db, p[2], lang, int(p[3]), int(p[4]))
+            if why:
+                await cb.answer(why, show_alert=True)
+                return
+            text, rows = phrases.key_view(p[2], lang, int(p[3]))
+        else:
+            raise ValueError(p)
+    except (ValueError, IndexError):
+        await cb.answer(M.OLD_BUTTON)
+        return
+    await cb.answer()
+    with contextlib.suppress(Exception):
+        await cb.message.edit_text(text, reply_markup=keyboard(rows))
 
 
 @router.callback_query(F.data.startswith("ph:"))
 async def phrases_tap(cb: CallbackQuery, app: AppState) -> None:
+    """🧠 Today's AI lines (under 💬 /phrases): See all / New ones now / Remove today's."""
     if not is_admin(cb.from_user.id, app.settings) or app.ai is None:
         await cb.answer()
         return
@@ -571,9 +621,9 @@ async def phrases_tap(cb: CallbackQuery, app: AppState) -> None:
     elif what == "del":
         await lines.remove_all()
         await cb.answer("🗑 Removed. Only her saved phrases until tomorrow.", show_alert=True)
-    text, rows = phrases_view(lines)
+    text, rows = _ai_lines_view(app)
     with contextlib.suppress(Exception):
-        await cb.message.edit_text(text, reply_markup=keyboard(rows) if rows else None)
+        await cb.message.edit_text(text, reply_markup=keyboard(rows))
 
 
 @router.message(Command("report"))

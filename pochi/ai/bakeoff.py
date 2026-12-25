@@ -278,15 +278,33 @@ async def forget_pick(db) -> None:
     await db.kv_set(PICK_KV, None)
 
 
-def picker(models: list[str], h: dict, chosen: set[str] | None) -> tuple[str, list]:
-    """/aitest: tick the models to test (the ones never tested come ticked)."""
+LANG_KV = "aitest_lang"
+FLAGS = {"en": "🇺🇸", "es": "🇪🇸"}
+
+
+async def test_lang(db) -> str:
+    """🌐 The language /aitest writes in: the boss's pick, else Pochi's own language."""
+    saved = await db.kv_get(LANG_KV)
+    return saved if saved in LANG_NAMES else M.language
+
+
+async def set_test_lang(db, lang: str) -> None:
+    if lang in LANG_NAMES:
+        await db.kv_set(LANG_KV, lang)
+
+
+def picker(models: list[str], h: dict, chosen: set[str] | None, lang: str | None = None) -> tuple[str, list]:
+    """/aitest: tick the models to test (the ones never tested come ticked), and pick the language."""
+    lang = lang or M.language
     pick = _default(models, h) if chosen is None else chosen
     rows = []
     for i, m in enumerate(models):
         score = f"{_rate(h[m])}%" if m in h else "new"
         rows.append([(f"{'☑' if m in pick else '☐'} {short_model(m)[:24]} · {score}", f"aip:t:{i}")])
+    rows.append([(f"{FLAGS[code]} {name}{' ✓' if code == lang else ''}", f"aip:l:{code}")
+                 for code, name in LANG_NAMES.items()])
     rows.append([(f"▶️ Test {len(pick)}", "aip:go"), ("🏆 Scores", "aip:board")])
     text = ("🧪 Which models should write the test lines?\n"
-            f"{len(KEYS)} lines each, in {LANG_NAMES.get(M.language, M.language)} (her language). Scores are "
+            f"{len(KEYS)} lines each, in {LANG_NAMES.get(lang, lang)}. Scores are "
             "kept even after a model is deleted, so you can make room and try new ones.")
     return text, rows

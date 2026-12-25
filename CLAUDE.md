@@ -111,6 +111,9 @@ Every user-facing line lives in **four files with the same keys and the same `{p
 **Pochi's voice**
 - Flirty Gen-Z friend, sweet, never bratty, never sexual, never jealous. Lowercase.
 - Pools of **at least 10 lines** per message (`tests/text/test_personas.py`); a job keeps the same line.
+  Picks are a shuffled deck (`messages.from_bag`): no line repeats until all were used.
+- 💬 `/phrases` (`bot/phrases.py`): the boss switches lines off per voice, language and message (kv `phrases_off`,
+  by text; `messages.off`). At least 3 stay on.
 - Pet names: cutie, pookie, bae, bby, bestie, sweetie, cutiepie, hun, cupcake. **"babe" is retired.**
 - Emoji and kaomoji welcome, max 3 emoji. **Never 😳 or 💋.** No pet/dog talk.
 
@@ -144,6 +147,8 @@ Every user-facing line lives in **four files with the same keys and the same `{p
 - The checks can't judge **meaning**. The ⚖️ **judge** (`judge.py`, three yes/no questions, three yeses keep a line)
   is **off by default**: small models on the Pi rejected good lines and wasted time. The boss can turn it on with
   `/aijudge` (one model judges every `/aitest` line; daily lines are judged only if the judge is the model in use).
+- The writer starts after 5 quiet minutes (`IDLE_S`); the last busy time is saved (kv `ai_last_busy`) so a
+  restart or `/update` doesn't start the wait over. `/aitest` has its own language pick (kv `aitest_lang`).
 - `/aimodel <name>` **only downloads** a model to try: downloads wait in line and run one at a time (AI on or
   off), each ending with a ready/failed message; the model in use changes only with ✅ Use in `/aimodel`,
   which also deletes (🗑) and checks disk space first. `/aitest` (`bakeoff.py`) has the ticked models write the same 8 messages **in the boss's language

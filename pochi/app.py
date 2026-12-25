@@ -178,6 +178,8 @@ async def amain() -> None:
     await M.load_language(db)   # 🌐 the language the boss picked (English until switched), before anything is sent
     from .ai.bakeoff import load_keepers
     await load_keepers(db)      # ⭐ AI lines the boss kept from 🧪 /aitest
+    from .bot import phrases as _phrases
+    await _phrases.load(db)     # 💬 lines the boss switched off in /phrases
     keys = BF.keys_from(config_path())
     if keys:
         redactor.add([keys[1]])

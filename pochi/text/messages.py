@@ -92,12 +92,26 @@ def _voice() -> str:
     return persona_var.get() if persona_var.get() in PERSONAS else DEFAULT
 
 
-def _with_keepers(name: str, value):
-    """Her saved lines plus the ones the boss ⭐ kept from the AI, in this voice and language."""
+off: set[tuple[str, str, str, str]] = set()   # 💬 (voice, language, message, line) the boss switched off (/phrases)
+
+
+def all_lines(name: str, value=None):
+    """Her saved lines plus the ones the boss ⭐ kept from the AI, in this voice and language (none left out)."""
+    value = _raw(name) if value is None else value
     extra = keepers.get((_voice(), language, name))
     if not extra or not isinstance(value, tuple):
         return value
     return value + tuple(extra)
+
+
+def _with_keepers(name: str, value):
+    """The lines she uses: all of them, minus the ones the boss switched off in /phrases."""
+    value = all_lines(name, value)
+    if not off or not isinstance(value, tuple):
+        return value
+    voice = _voice()
+    used = tuple(line for line in value if (voice, language, name, line) not in off)
+    return used or value
 
 
 def _line(name: str):

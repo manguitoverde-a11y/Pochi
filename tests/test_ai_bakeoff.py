@@ -330,3 +330,19 @@ def test_the_scoreboard_note_says_the_judge_is_optional():
     text = bakeoff.scoreboard({}, set(), None, "es") if False else bakeoff.scoreboard(
         {"m": {"kept": 1, "total": 2, "seconds": 3, "runs": 1}}, {"m"}, None, "es")
     assert "if one is on" in text
+
+
+def test_the_boss_picks_the_test_language_in_the_picker(monkeypatch):
+    monkeypatch.setattr(M, "language", "es")                        # Pochi speaks Spanish...
+    text, rows = B.picker(["a"], {}, None, lang="en")                # ...but the boss tests in English
+    assert "8 lines each, in English" in text
+    assert rows[-2] == [("🇺🇸 English ✓", "aip:l:en"), ("🇪🇸 Spanish", "aip:l:es")]
+
+
+async def test_the_test_language_is_remembered_and_starts_as_hers(db, monkeypatch):
+    monkeypatch.setattr(M, "language", "es")
+    assert await B.test_lang(db) == "es"
+    await B.set_test_lang(db, "en")
+    assert await B.test_lang(db) == "en"
+    await B.set_test_lang(db, "xx")                                  # not a language she speaks: ignored
+    assert await B.test_lang(db) == "en"

@@ -394,16 +394,52 @@ async def test_a_good_line_clears_the_strikes():
 
 # --- she writes only while idle, and stops the moment she's needed -----------------------------------
 
-async def test_writer_waits_ten_quiet_minutes_after_any_activity():
+async def test_writer_waits_five_quiet_minutes_after_any_activity():
     from pochi.ai.writer import IDLE_S
     clock = [0.0]
     ai = AiLines(Engine("hi"), personas=("pochi",), keys=("QUEUED",), clock=lambda: clock[0])
     ai.poke()
-    assert IDLE_S == 600 and ai.held()
+    assert IDLE_S == 300 and ai.held()
     clock[0] += IDLE_S - 1
     assert ai.held()
     clock[0] += 2
     assert not ai.held()
+
+
+class Store:
+    def __init__(self):
+        self.kv = {}
+
+    async def kv_get(self, k):
+        return self.kv.get(k)
+
+    async def kv_set(self, k, v):
+        self.kv[k] = v
+
+
+async def test_a_restart_or_update_does_not_restart_the_quiet_timer():
+    """The last download was 4 minutes before /update: she starts writing 1 minute after coming back."""
+    from pochi.ai.writer import IDLE_S
+    store, wall, clock = Store(), [10_000.0], [0.0]
+    ai = AiLines(Engine(), store=store, wall=lambda: wall[0], clock=lambda: clock[0])
+    ai.poke()
+    await ai.save_quiet()
+    wall[0] += 4 * 60                                            # 4 min later: /update restarts her
+    again = AiLines(Engine(), store=store, wall=lambda: wall[0], clock=lambda: 0.0)
+    await again.load()
+    assert again.held()
+    assert abs(again._quiet_until - (IDLE_S - 4 * 60)) < 1      # only the minute that's left
+
+
+async def test_after_a_long_quiet_spell_a_restart_lets_her_write_right_away():
+    store, wall = Store(), [10_000.0]
+    ai = AiLines(Engine(), store=store, wall=lambda: wall[0])
+    ai.poke()
+    await ai.save_quiet()
+    wall[0] += 3600
+    again = AiLines(Engine(), store=store, wall=lambda: wall[0])
+    await again.load()
+    assert not again.held()
 
 
 async def test_a_line_in_progress_is_dropped_when_a_download_starts():

@@ -31,7 +31,7 @@ DAILY = 3                                  # new lines per message, written once
 MIX = 0.5                                  # how often a message uses today's AI line instead of a saved one
 STRIKES = 3                                # a message the model gets wrong this many times in a row...
 REST_S = 6 * 3600                          # ...is left alone this long (it keeps its saved lines meanwhile)
-IDLE_S = 10 * 60                           # writes only after this long with no messages or downloads
+IDLE_S = 5 * 60                            # writes only after this long with no messages or downloads
 CHECK_S = 0.5                              # how often a line being written checks if Pochi got busy
 LOG_EVERY = 20                             # pochi-logs: a summary every 20 lines written
 BANNED = ("fetch", "sniff", "good girl", "good boy", "onii", "paw", "woof", "bark", "🐾", "🐶", "🐕", "🦴", ">_<",
@@ -296,8 +296,11 @@ WRITES_IN = ("en",)   # 🌐 languages her AI writes in. Spanish is off: no mode
 
 class AiLines:
     def __init__(self, engine, personas=PERSONAS, keys=None, clock=time.monotonic, cpu=read_cpu,
-                 today=lambda: time.strftime("%Y-%m-%d"), store=None, rng=random.random):
+                 today=lambda: time.strftime("%Y-%m-%d"), store=None, rng=random.random, wall=time.time):
         self.engine, self.personas, self.clock, self.cpu = engine, tuple(personas), clock, cpu
+        self.wall = wall                   # the real time: the quiet timer survives a restart or /update
+        self._last_busy: float | None = None
+        self._busy_saved = 0.0
         self.today, self.store, self.rng = today, store, rng
         self.day = None                    # the day the lines in self.ready were written
         self.lang = M.language             # 🌐 ...and their language (one language at a time, the boss's)
@@ -403,6 +406,10 @@ class AiLines:
         """At startup: today's lines from before a restart, so the batch isn't written twice."""
         if self.store is None:
             return
+        with contextlib.suppress(Exception):   # ⏱️ only what's left of the quiet time from before the restart
+            left = IDLE_S - (self.wall() - float(await self.store.kv_get("ai_last_busy") or "-inf"))
+            if left > 0:
+                self.hold(left)
         with contextlib.suppress(Exception):
             data = json.loads(await self.store.kv_get("ai_lines") or "{}")
             if data.get("day") == self.today():
@@ -477,6 +484,17 @@ class AiLines:
         🔄 batch is being written: then only downloads pause it)."""
         if not self.rush:
             self.hold(IDLE_S)
+        self._last_busy = self.wall()
+        if self.store is not None and self._last_busy - self._busy_saved >= 30:   # not on every tap
+            self._busy_saved = self._last_busy
+            with contextlib.suppress(RuntimeError):   # no event loop (some tests): nothing to save into
+                asyncio.get_running_loop().create_task(self.save_quiet())
+
+    async def save_quiet(self) -> None:
+        """⏱️ When Pochi was last busy, in real time, so a restart doesn't start the quiet timer over."""
+        if self.store is not None and self._last_busy is not None:
+            with contextlib.suppress(Exception):
+                await self.store.kv_set("ai_last_busy", str(self._last_busy))
 
     async def _write_unless_busy(self, busy) -> bool | None:
         """One line, dropped half-way (None) the moment Pochi gets busy: downloads get the whole Pi."""
