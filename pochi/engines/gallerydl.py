@@ -11,9 +11,9 @@ FILENAME = "{category}_{id}_{num:>02}.{extension}"
 
 
 def build_command(url: str, outdir: Path, *, cookies: Path | None = None, user_agent: str | None = None,
-                  sleep_request: str | None = None, extra: list[str] | None = None) -> list[str]:
+                  sleep_request: str | None = None, extra: list[str] | None = None, retries: int = 2) -> list[str]:
     cmd = ["gallery-dl", "-D", str(outdir), "-o", "directory=", "-f", FILENAME, "--write-metadata",
-           "--retries", "2"]
+           "--retries", str(retries)]
     if cookies is not None:
         cmd += ["--cookies", str(cookies), "-o", "cookies-update=true"]
     user_agent = user_agent or ua_for_cookies(cookies)   # 🍪 look like the browser the cookies came from
@@ -28,10 +28,10 @@ def build_command(url: str, outdir: Path, *, cookies: Path | None = None, user_a
 
 async def run_raw(runner: Runner, url: str, outdir: Path, *, cookies: Path | None = None,
                   user_agent: str | None = None, sleep_request: str | None = None,
-                  timeout: float = 600, extra: list[str] | None = None) -> RunResult:
+                  timeout: float = 600, extra: list[str] | None = None, retries: int = 2) -> RunResult:
     outdir.mkdir(parents=True, exist_ok=True)
     cmd = build_command(url, outdir, cookies=cookies, user_agent=user_agent, sleep_request=sleep_request,
-                        extra=extra)
+                        extra=extra, retries=retries)
     return await runner.run(cmd, timeout=timeout, stage="download")
 
 

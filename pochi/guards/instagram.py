@@ -22,6 +22,10 @@ DAY = 24 * 3600
 
 
 BUDGET_KEY = "ig_daily_budget"
+STREAK_KEY = "ig_streak"            # ☕ links since the last break, the streak's length, when the last one ran
+STREAK_MIN, STREAK_MAX = 8, 12      # links in a row before a coffee break
+BREAK_MIN_S, BREAK_MAX_S = 600, 1200  # the break: 10 to 20 minutes
+QUIET_RESET_S = 600                 # this long with no Instagram link counts as a break
 BUDGET_MIN, BUDGET_MAX = 5, 200
 
 
@@ -84,10 +88,31 @@ class InstagramGuard:
             st = await self.db.site_state_get(SITE)
             st.last_request_at = now
             await self.db.site_state_put(st)
+            await self._count_link(now)
+
+    async def _streak(self) -> tuple[int, int, float]:
+        try:
+            n, target, last = (await self.db.kv_get(STREAK_KEY) or "").split(":")
+            return int(n), int(target), float(last)
+        except ValueError:
+            return 0, self.rng.randint(STREAK_MIN, STREAK_MAX), 0.0
+
+    async def _count_link(self, now: float) -> None:
+        n, target, last = await self._streak()
+        if now - last > QUIET_RESET_S:   # she already had a rest
+            n, target = 0, self.rng.randint(STREAK_MIN, STREAK_MAX)
+        await self.db.kv_set(STREAK_KEY, f"{n + 1}:{target}:{now}")
 
     async def end_request(self) -> None:
         st = await self.db.site_state_get(SITE)
-        st.next_ok_at = self.clock() + self.rng.uniform(self.settings.ig_min_gap_s, self.settings.ig_max_gap_s)
+        now = self.clock()
+        gap = self.rng.uniform(self.settings.ig_min_gap_s, self.settings.ig_max_gap_s)
+        n, target, _ = await self._streak()
+        if n >= target:   # ☕ a coffee break, then a new streak
+            gap = max(gap, self.rng.uniform(BREAK_MIN_S, BREAK_MAX_S))
+            await self.db.kv_set(STREAK_KEY, f"0:{self.rng.randint(STREAK_MIN, STREAK_MAX)}:{now}")
+            log.info("instagram coffee break: %d min", round(gap / 60))
+        st.next_ok_at = now + gap
         await self.db.site_state_put(st)
 
     async def inspect(self, text: str) -> None:

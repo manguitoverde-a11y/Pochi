@@ -169,6 +169,8 @@ Every user-facing line lives in **four files with the same keys and the same `{p
   `SiteCoolingDown`). Instagram and Reddit links **wait in line** during a rest instead of failing, with an
   arrival time that updates. Reddit links then go one at a time, 2 minutes apart, up to 3 tries, max 3 waiting
   per friend (the boss has no cap), and the same link resent is not queued twice (`guards/reddit.py`).
+- Instagram (`guards/instagram.py`): 1–3 min between links, a ☕ 10–20 min break after every 8–12 links, a daily
+  budget, and gallery-dl `--retries 0` (a refusal is read by `inspect()` and rested on, never re-asked).
 - Reddit blocks logged-out access and rate-limits the boss's account and home IP. Don't promise fixes that
   depend on Reddit's API: new API access is closed.
 

@@ -191,3 +191,30 @@ async def test_boss_can_change_the_daily_budget(db, clock):
     assert await g.set_daily_budget(60) == 60
     assert await guard(db, clock).daily_budget() == 60        # saved, survives restarts
     assert await g.set_daily_budget(1000) == 200 and await g.set_daily_budget(0) == 5   # kept sensible
+
+
+async def test_a_coffee_break_after_a_streak_of_links(db, clock):
+    """☕ After 8 to 12 Instagram links in a row, a 10 to 20 minute pause, like putting the phone down."""
+    g = guard(db, clock, ig_min_gap_s=0, ig_max_gap_s=0)
+    gaps = []
+    for _ in range(30):
+        await g.begin_job()
+        await g.end_request()
+        st = await g.status()
+        gap = (st.until - clock()) if st.state == "waiting" else 0
+        gaps.append(gap)
+        clock.advance(gap + 1)
+    breaks = [i for i, gap in enumerate(gaps) if gap > 0]
+    assert breaks and all(600 <= gaps[i] <= 1200 for i in breaks)
+    streaks = [b - a for a, b in zip([-1] + breaks, breaks)]
+    assert all(8 <= n <= 12 for n in streaks)
+
+
+async def test_a_long_quiet_spell_counts_as_a_break(db, clock):
+    g = guard(db, clock, ig_min_gap_s=0, ig_max_gap_s=0)
+    for _ in range(7):
+        await g.begin_job(); await g.end_request()
+    clock.advance(30 * 60)                                  # nobody sent anything for half an hour
+    for _ in range(7):
+        await g.begin_job(); await g.end_request()
+        assert (await g.status()).state == "ok"           # the streak started over

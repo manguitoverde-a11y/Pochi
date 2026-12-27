@@ -61,7 +61,8 @@ class Instagram(BaseSource):
             outdir = workdir / "a"
             res = await gallerydl.run_raw(ctx.runner, url, outdir, cookies=existing(ctx.settings.ig_cookies),
                                           user_agent=ua_for_cookies(existing(ctx.settings.ig_cookies)) or ctx.settings.ig_user_agent, sleep_request="1.2-2.5",
-                                          timeout=ctx.settings.timeout_engine_s)
+                                          timeout=ctx.settings.timeout_engine_s,
+                                          retries=0)   # 🔁 a "no" is read (inspect) and rested on, never re-asked
             await ctx.ig_guard.inspect(res.stderr)  # stdout lists file paths
             out = gallerydl.result_to_output(res, outdir)
         finally:

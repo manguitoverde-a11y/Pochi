@@ -102,6 +102,8 @@ async def test_instagram_success_caption_and_pacing(tmp_path, db):
     assert [i.kind for i in res.items] == ["photo"] and "@cat.lover" in res.caption and res.source == "instagram"
     argv = runner.calls[0]
     assert "extractor.user-agent=UA/1" in argv and "--sleep-request" in argv
+    i = argv.index("--retries")
+    assert argv[i + 1] == "0"   # 🔁 a refusal isn't asked again on the spot: Pochi reads it and rests instead
     assert (await ctx.ig_guard.status()).state == "waiting" and ctx.reports == ["downloading"]
 
 
