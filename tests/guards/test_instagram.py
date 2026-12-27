@@ -218,3 +218,31 @@ async def test_a_long_quiet_spell_counts_as_a_break(db, clock):
     for _ in range(7):
         await g.begin_job(); await g.end_request()
         assert (await g.status()).state == "ok"           # the streak started over
+
+
+def _cr(hour, minute=0):
+    """A clock reading at this hour in Costa Rica (UTC-6)."""
+    import datetime as dt
+    t = dt.datetime(2026, 12, 27, hour, minute, tzinfo=dt.timezone(dt.timedelta(hours=-6)))
+    return Clock(t.timestamp())
+
+
+@pytest.mark.parametrize("hour", [2, 3, 5])
+async def test_night_rest_from_2_to_6_am(db, hour):
+    """🌙 No Instagram from 2 to 6 am Costa Rica time: links wait in line until morning."""
+    c = _cr(hour, 30)
+    g = guard(db, c)
+    st = await g.status()
+    assert st.state == "waiting" and not await g.is_ready()
+    assert st.until == _cr(6)()
+
+
+@pytest.mark.parametrize("hour", [1, 6, 14, 23])
+async def test_she_works_outside_the_night_rest(db, hour):
+    assert await guard(db, _cr(hour, 30)).is_ready()
+
+
+async def test_the_arrival_time_at_night_counts_until_morning(db):
+    c = _cr(3)
+    g = guard(db, c)
+    assert await g.estimated_wait(ahead=0) >= 3 * 3600

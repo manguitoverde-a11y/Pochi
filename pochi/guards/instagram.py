@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import logging
 import random
 import time
@@ -22,11 +23,21 @@ DAY = 24 * 3600
 
 
 BUDGET_KEY = "ig_daily_budget"
+CR = dt.timezone(dt.timedelta(hours=-6))   # Costa Rica: no daylight saving
+NIGHT_FROM, NIGHT_TO = 2, 6                # 🌙 no Instagram from 2 to 6 am: real people sleep
 STREAK_KEY = "ig_streak"            # ☕ links since the last break, the streak's length, when the last one ran
 STREAK_MIN, STREAK_MAX = 8, 12      # links in a row before a coffee break
 BREAK_MIN_S, BREAK_MAX_S = 600, 1200  # the break: 10 to 20 minutes
 QUIET_RESET_S = 600                 # this long with no Instagram link counts as a break
 BUDGET_MIN, BUDGET_MAX = 5, 200
+
+
+def night_ends(now: float) -> float | None:
+    """🌙 During her night rest: when it ends (6 am Costa Rica time). Otherwise None."""
+    local = dt.datetime.fromtimestamp(now, CR)
+    if NIGHT_FROM <= local.hour < NIGHT_TO:
+        return local.replace(hour=NIGHT_TO, minute=0, second=0, microsecond=0).timestamp()
+    return None
 
 
 @dataclass
@@ -54,8 +65,9 @@ class InstagramGuard:
             return IgStatus("cooling", st.cooldown_until, len(used))
         if len(used) >= await self.daily_budget():
             return IgStatus("budget", used[0] + DAY, len(used))
-        if st.next_ok_at > now:
-            return IgStatus("waiting", st.next_ok_at, len(used))
+        morning = night_ends(now)
+        if morning or st.next_ok_at > now:
+            return IgStatus("waiting", max(morning or 0.0, st.next_ok_at), len(used))
         return IgStatus("ok", None, len(used))
 
     async def is_ready(self) -> bool:
