@@ -246,3 +246,9 @@ async def test_the_arrival_time_at_night_counts_until_morning(db):
     c = _cr(3)
     g = guard(db, c)
     assert await g.estimated_wait(ahead=0) >= 3 * 3600
+
+
+def test_a_redirect_to_the_home_page_means_her_session_is_gone():
+    """Seen after Instagram logged her out: Pochi kept failing friends' links instead of asking for cookies."""
+    assert detect_session_death("instagram", "[instagram][error] HTTP redirect to home page (https://www.instagram.com/)")
+    assert not detect_session_death("instagram", "[instagram][error] HTTP Error 404: Not Found")

@@ -8,6 +8,7 @@ from typing import Callable
 from ..storage.db import Database
 
 _IG_DEAD = ("login_required", "challenge_required", "checkpoint", "/accounts/login", "redirect to login",
+            "redirect to home page",   # logged out by Instagram: it sends her to the front page
             "login page", "please log in")
 _X_DEAD = ("login required", "could not authenticate", "authorization required", "requires authentication",
            "bad guest token")
