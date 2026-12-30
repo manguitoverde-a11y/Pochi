@@ -575,7 +575,9 @@ async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppStat
         await message.answer(str(e))
         return
     log.info("zafarrancho: new table for the boss")
-    await message.answer(M.ZAF_TABLE.format(code=table.code, link=table.link), disable_web_page_preview=True)
+    from aiogram.types import LinkPreviewOptions
+    await message.answer(M.ZAF_TABLE.format(code=table.code, link=table.link),
+                         link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
 @router.message(Command("phrases"))
