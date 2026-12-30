@@ -153,7 +153,8 @@ HELP_PAGES = {
               "/users — quién puede usar el bot\n"
               "/adduser · /removeuser — dar o quitar acceso\n"
               "/info nombre — las estadísticas de alguien (envíe su antiguo stats.json para sumar lo de v1)\n"
-              "/channel — dónde publica el botón 📢 Compartir",
+              "/channel — dónde publica el botón 📢 Compartir\n"
+              "/zafarrancho — una mesa nueva de Zafarrancho, con su enlace",
     "upkeep": "🔧 Mantenimiento\n"
               "/update — la versión más nueva (las descargas en curso terminan primero)\n"
               "/cookies — las sesiones de las páginas\n"
@@ -380,3 +381,6 @@ WRAPPED_CAPTION = (
 )
 WRAPPED_OPT_OUT = "🙈 No me envíe esto"
 WRAPPED_OPTED_OUT = "Entendido. No se lo enviaré el próximo año."
+
+ZAF_TABLE = ("🃏 Su mesa está lista.\nCódigo: {code}\n{link}\n"
+             "Ábrala usted primero para que la mesa sea suya, y luego comparta el enlace.")

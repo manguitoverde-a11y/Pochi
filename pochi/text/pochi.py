@@ -577,7 +577,8 @@ HELP_PAGES = {
               "/users — who can use me\n"
               "/adduser · /removeuser — let someone in or out\n"
               "/info name — someone's stats (send their old stats.json to add v1 numbers)\n"
-              "/channel — where the 📢 Share button posts",
+              "/channel — where the 📢 Share button posts\n"
+              "/zafarrancho — a new Zafarrancho table, with its link 🃏",
     "upkeep": "🔧 upkeep\n"
               "/update — get the newest me (running downloads finish first)\n"
               "/cookies — site logins\n"
@@ -946,3 +947,6 @@ WRAPPED_CAPTION = (
 )
 WRAPPED_OPT_OUT = "🙈 Don't send me this"
 WRAPPED_OPTED_OUT = "okiii, no wrapped for u next year 🙈 still love u tho"
+
+ZAF_TABLE = ("🃏 your table's ready, boss\ncode: {code}\n👉 {link}\n"
+             "tap it first so the table's yours, then send the link to your friends 💕")

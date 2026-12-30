@@ -152,7 +152,8 @@ HELP_PAGES = {
               "/users — who can use the bot\n"
               "/adduser · /removeuser — let someone in or out\n"
               "/info name — someone's stats (send their old stats.json to add v1 numbers)\n"
-              "/channel — where the 📢 Share button posts",
+              "/channel — where the 📢 Share button posts\n"
+              "/zafarrancho — a new Zafarrancho table, with its link",
     "upkeep": "🔧 Upkeep\n"
               "/update — get the newest version (running downloads finish first)\n"
               "/cookies — site logins\n"
@@ -380,3 +381,6 @@ WRAPPED_CAPTION = (
 )
 WRAPPED_OPT_OUT = "🙈 Don't send me this"
 WRAPPED_OPTED_OUT = "Understood. I won't send it next year."
+
+ZAF_TABLE = ("🃏 Your table is ready.\nCode: {code}\n{link}\n"
+             "Open it first so the table is yours, then share the link.")

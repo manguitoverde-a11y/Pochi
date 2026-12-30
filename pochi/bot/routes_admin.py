@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import sys
 import tempfile
 import time
@@ -550,6 +551,31 @@ async def aitest_star(cb: CallbackQuery, app: AppState) -> None:
     got = await bakeoff.star(app.db, int(parts[1]), int(parts[2]))
     await cb.answer({True: "⭐ Kept: she'll use it from now on", False: "Taken back out",
                      None: "That one can't be used (it would break the message)"}[got])
+
+
+@router.message(Command("zafarrancho"))
+async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppState) -> None:
+    """🃏 The boss: a new Zafarrancho table and its link. `/zafarrancho https://…` saves the game's address."""
+    if not is_admin(message.from_user.id, app.settings):
+        await message.answer(M.NO_LINK)
+        return
+    from ..core import zafarrancho
+    arg = (command.args or "").strip()
+    if arg:
+        if not re.fullmatch(r"https://[\w.-]+/?", arg):
+            await message.answer("🃏 That doesn't look like an address. Example: /zafarrancho https://your-pi.ts.net")
+            return
+        await app.db.kv_set(zafarrancho.ADDRESS_KV, arg.rstrip("/"))
+        await message.answer("🃏 Saved. Send /zafarrancho for a table.")
+        return
+    try:
+        table = await zafarrancho.new_table(runner=app.runner,
+                                            address=await app.db.kv_get(zafarrancho.ADDRESS_KV))
+    except zafarrancho.GameTrouble as e:
+        await message.answer(str(e))
+        return
+    log.info("zafarrancho: new table for the boss")
+    await message.answer(M.ZAF_TABLE.format(code=table.code, link=table.link), disable_web_page_preview=True)
 
 
 @router.message(Command("phrases"))

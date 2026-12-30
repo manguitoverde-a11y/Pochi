@@ -176,6 +176,14 @@ Every user-facing line lives in **four files with the same keys and the same `{p
 
 ---
 
+## 🃏 Zafarrancho (the boss's card game)
+
+- `/zafarrancho` (boss only, `core/zafarrancho.py`): Pochi asks the game on the same Pi for an empty table
+  (`POST http://127.0.0.1:<port>/api/mesa`, key from `~/zafarrancho/datos/clave.txt`, port from its systemd unit)
+  and sends the `ts.net` link (from `tailscale status --json`, or saved with `/zafarrancho https://…`, kv
+  `zafarrancho_address`). The game is its own private repo: none of its code lives here, and its key is never
+  logged or shown.
+
 ## 🎁 Seasonal
 
 - **Pochi Wrapped** (`core/wrapped.py`): Dec 25 from 10 am (Costa Rica time) until Dec 31, a picture card per

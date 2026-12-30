@@ -599,7 +599,8 @@ HELP_PAGES = {
               "/users — quién me puede usar\n"
               "/adduser · /removeuser — dejar entrar o sacar a alguien\n"
               "/info nombre — las estadísticas de alguien (manda su viejo stats.json para sumar lo de v1)\n"
-              "/channel — dónde publica el botón 📢 Compartir",
+              "/channel — dónde publica el botón 📢 Compartir\n"
+              "/zafarrancho — una mesa nueva de Zafarrancho, con su link 🃏",
     "upkeep": "🔧 mantenimiento\n"
               "/update — mi versión más nueva (las descargas que van terminan primero)\n"
               "/cookies — las sesiones de las páginas\n"
@@ -965,3 +966,6 @@ WRAPPED_CAPTION = (
 )
 WRAPPED_OPT_OUT = "🙈 No me mandes esto"
 WRAPPED_OPTED_OUT = "vale, el otro año no te mando wrapped 🙈 igual te quiero"
+
+ZAF_TABLE = ("🃏 tu mesa está lista, patrón\ncódigo: {code}\n👉 {link}\n"
+             "entra tú primero para que la mesa sea tuya, y luego pásales el link 💕")
