@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import logging
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -12,6 +13,8 @@ from ..core.progress import parse_ytdlp_progress
 from ..text import messages as M
 from .common import EngineOutput, finish
 from .runner import Runner, RunResult
+
+log = logging.getLogger(__name__)
 
 FORMAT_SORT = "vcodec:h264,res:1080,acodec:m4a"
 
@@ -70,6 +73,30 @@ async def download(runner: Runner, url: str, outdir: Path, *, cookies: Path | No
                    timeout: float = 600, max_bytes: int | None = None,
                    fit_bytes: int | None = None, impersonate: str | None = None, on_progress=None,
                    cap_bytes: int | None = None, headers: dict | None = None, quick: bool = False) -> EngineOutput:
+    result = await _run(runner, url, outdir, cookies=cookies, timeout=timeout, max_bytes=max_bytes,
+                        fit_bytes=fit_bytes, impersonate=impersonate, on_progress=on_progress,
+                        cap_bytes=cap_bytes, headers=headers, quick=quick)
+    if result.returncode != 0 and not impersonate and looks_blocked(result.stderr) and impersonation_available():
+        log.info("site blocked yt-dlp; trying once more as Chrome")
+        outdir = outdir / "chrome"   # 🕵️ a site that turns away non-browsers: one more try looking like Chrome
+        result = await _run(runner, url, outdir, cookies=cookies, timeout=timeout, max_bytes=max_bytes,
+                            fit_bytes=fit_bytes, impersonate="chrome", on_progress=on_progress,
+                            cap_bytes=cap_bytes, headers=headers, quick=quick)
+    check_skipped_for_size(result, max_bytes)
+    return finish("yt-dlp", result, outdir)
+
+
+_BLOCKED = ("http error 403", "forbidden", "cloudflare", "impersonat", "anti-bot", "captcha")
+
+
+def looks_blocked(stderr: str) -> bool:
+    """The site turned yt-dlp away for not being a browser (not 'too many requests', not 'gone')."""
+    t = (stderr or "").lower()
+    return any(s in t for s in _BLOCKED) and "429" not in t
+
+
+async def _run(runner: Runner, url: str, outdir: Path, *, cookies, timeout, max_bytes, fit_bytes, impersonate,
+               on_progress, cap_bytes, headers, quick):
     outdir.mkdir(parents=True, exist_ok=True)
     cmd = build_command(url, outdir, cookies=cookies, max_bytes=max_bytes, fit_bytes=fit_bytes,
                         impersonate=impersonate, cap_bytes=cap_bytes, headers=headers, quick=quick)
@@ -81,5 +108,4 @@ async def download(runner: Runner, url: str, outdir: Path, *, cookies: Path | No
             if pct is not None:
                 await on_progress(pct)
         result = await runner.run(cmd, timeout=timeout, stage="download", on_output=on_line)
-    check_skipped_for_size(result, max_bytes)
-    return finish("yt-dlp", result, outdir)
+    return result

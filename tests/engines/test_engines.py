@@ -142,3 +142,40 @@ def test_ytdlp_impersonate_flag(tmp_path):
 def test_gallerydl_extra_options(tmp_path):
     cmd = gallerydl.build_command("u", tmp_path, extra=["--range", "1-10"])
     assert cmd[-1] == "u" and cmd.index("--range") < cmd.index("--")
+
+
+BLOCKED = RunResult(1, "", "ERROR: [generic] Unable to download webpage: HTTP Error 403: Forbidden "
+                           "(caused by Cloudflare anti-bot challenge)")
+
+
+@pytest.mark.anyio
+async def test_a_blocked_site_gets_one_more_try_looking_like_chrome(tmp_path, monkeypatch):
+    """🕵️ A site that blocks non-browsers (403, Cloudflare): one more try as Chrome before giving up."""
+    monkeypatch.setattr(ytdlp, "impersonation_available", lambda: True)
+    fake = FakeRunner().add(lambda a: "--impersonate" in a, _writer({"abc.mp4": "v"})).add(tool("yt-dlp"), BLOCKED)
+    out = await ytdlp.download(fake, "u", tmp_path, cookies=None, timeout=5)
+    assert out.files and len(fake.calls) == 2
+    assert fake.calls[1][fake.calls[1].index("--impersonate") + 1] == "chrome"
+
+
+@pytest.mark.anyio
+async def test_other_failures_and_a_missing_helper_dont_try_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(ytdlp, "impersonation_available", lambda: True)
+    fake = FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: Unsupported URL: u"))
+    with pytest.raises(Unsupported):
+        await ytdlp.download(fake, "u", tmp_path, cookies=None, timeout=5)
+    assert len(fake.calls) == 1
+    monkeypatch.setattr(ytdlp, "impersonation_available", lambda: False)
+    fake = FakeRunner().add(tool("yt-dlp"), BLOCKED)
+    with pytest.raises(ToolFailed):
+        await ytdlp.download(fake, "u", tmp_path / "b", cookies=None, timeout=5)
+    assert len(fake.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_already_looking_like_chrome_doesnt_try_twice(tmp_path, monkeypatch):
+    monkeypatch.setattr(ytdlp, "impersonation_available", lambda: True)
+    fake = FakeRunner().add(tool("yt-dlp"), BLOCKED)
+    with pytest.raises(ToolFailed):
+        await ytdlp.download(fake, "u", tmp_path, cookies=None, timeout=5, impersonate="chrome")
+    assert len(fake.calls) == 1
