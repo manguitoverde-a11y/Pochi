@@ -70,7 +70,7 @@ class Instagram(BaseSource):
         try:
             await ctx.report("downloading")
             out = None
-            if cookies is None or await guard.stranger_ok():
+            if cookies is None or await guard.stranger_ok() or not await guard.account_ready():
                 # 1. like a stranger visiting: no cookies, so her account isn't used at all
                 res = await self._run(ctx, url, workdir / "a", None)
                 try:

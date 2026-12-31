@@ -7,6 +7,7 @@ from pochi.bot.parsing import media_target_error, parse_media_command
 from pochi.bot.status import ChatStatusReporter, StatusSnapshot, format_status, queued_text, stage_text
 from pochi.core.models import Job
 from pochi.guards.instagram import IgStatus
+from pochi.text import messages as M
 
 
 def test_parse_media_command():
@@ -404,3 +405,13 @@ def test_format_status_shows_the_paused_instagram_account():
     s.ig_paused = "auto"
     text = format_status(s, is_admin=True)
     assert "⏸️" in text
+
+
+def test_format_status_tells_the_boss_about_cookieless_tries():
+    s = snap(IgStatus("needs_cookies", None, 0))
+    text = format_status(s, is_admin=True)
+    assert M.STATUS_IG_STRANGER_ON in text
+    s.ig_stranger_until = 2_000_000_000.0
+    text = format_status(s, is_admin=True)
+    assert "🔓" in text and M.STATUS_IG_STRANGER_ON not in text
+    assert M.STATUS_IG_STRANGER_ON not in format_status(snap(IgStatus("needs_cookies", None, 0)), is_admin=False)

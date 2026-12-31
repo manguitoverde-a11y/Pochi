@@ -417,3 +417,6 @@ ZAF_NO_ADDRESS = ("🃏 La mesa {code} está lista, pero no se encontró la dire
                   "Envíela una vez, así:\n/zafarrancho https://pi.tailnet.ts.net")
 ZAF_BAD_ADDRESS = "🃏 Eso no parece una dirección. Por ejemplo: /zafarrancho https://pi.tailnet.ts.net"
 ZAF_SAVED = "🃏 Guardado. Envíe /zafarrancho cuando desee una mesa."
+
+STATUS_IG_STRANGER_ON = "🔓 Sin la cuenta: se intenta"
+STATUS_IG_STRANGER_REST = "🔓 Sin la cuenta: en pausa\n  hasta las {time} (solo cuenta)"

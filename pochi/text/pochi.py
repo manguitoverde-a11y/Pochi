@@ -991,3 +991,6 @@ ZAF_NO_ADDRESS = ("🃏 table {code} is ready, but i can't find the Pi's ts.net 
                   "send it to me once, like this:\n/zafarrancho https://pi.tailnet.ts.net")
 ZAF_BAD_ADDRESS = "🃏 hmm, that doesn't look like an address 🤔 like this: /zafarrancho https://pi.tailnet.ts.net"
 ZAF_SAVED = "🃏 saved 💕 send /zafarrancho whenever u want a table"
+
+STATUS_IG_STRANGER_ON = "🔓 no-account tries: on"
+STATUS_IG_STRANGER_REST = "🔓 no-account tries: resting\n  till {time} (account only)"

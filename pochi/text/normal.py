@@ -417,3 +417,6 @@ ZAF_NO_ADDRESS = ("🃏 Table {code} is ready, but the Pi's ts.net address could
                   "Please send it once, like this:\n/zafarrancho https://pi.tailnet.ts.net")
 ZAF_BAD_ADDRESS = "🃏 That does not look like an address. For example: /zafarrancho https://pi.tailnet.ts.net"
 ZAF_SAVED = "🃏 Saved. Send /zafarrancho whenever you would like a table."
+
+STATUS_IG_STRANGER_ON = "🔓 Without the account: trying"
+STATUS_IG_STRANGER_REST = "🔓 Without the account: paused\n  until {time} (account only)"

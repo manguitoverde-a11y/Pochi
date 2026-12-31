@@ -398,3 +398,15 @@ async def test_generic_unsupported_by_both(tmp_path, db):
     ctx = make_ctx(tmp_path, db, runner)
     with pytest.raises(Unsupported):
         await Generic().fetch("https://x.example/", ctx.workdir, ctx)
+
+
+@pytest.mark.anyio
+async def test_when_the_account_cant_be_used_she_always_tries_without_it(tmp_path, db):
+    """Logged out (or paused) + cookie-less tries resting: that try is the only chance, so she still makes it."""
+    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    await ctx.ig_guard.stranger_told_to_wait()
+    await ctx.ig_guard.sessions.mark_needs_cookies("instagram")
+    res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert res.items and str(ctx.settings.ig_cookies) not in runner.calls[0]

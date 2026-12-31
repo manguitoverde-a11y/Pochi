@@ -95,6 +95,18 @@ class InstagramGuard:
         if s.state in ("cooling", "budget"):
             raise SiteCoolingDown(SITE, s.until or self.clock(), self.clock())
 
+    async def account_ready(self) -> bool:
+        """Her account can be used right now: not ⏸️ paused and not logged out."""
+        return not await self.paused() and not await self.sessions.needs_cookies(SITE)
+
+    async def stranger_until(self) -> float | None:
+        """Until when cookie-less tries rest (Instagram told a stranger to wait), or None."""
+        try:
+            until = float(await self.db.kv_get(STRANGER_KEY) or 0)
+        except ValueError:
+            return None
+        return until if until > self.clock() else None
+
     async def stranger_ok(self) -> bool:
         """Cookie-less tries are on (Instagram hasn't told a stranger to wait in the last few hours)."""
         try:
