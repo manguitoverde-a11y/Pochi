@@ -252,3 +252,25 @@ def test_a_redirect_to_the_home_page_means_her_session_is_gone():
     """Seen after Instagram logged her out: Pochi kept failing friends' links instead of asking for cookies."""
     assert detect_session_death("instagram", "[instagram][error] HTTP redirect to home page (https://www.instagram.com/)")
     assert not detect_session_death("instagram", "[instagram][error] HTTP Error 404: Not Found")
+
+
+async def test_pause_switch_is_remembered(db, clock):
+    g = guard(db, clock)
+    assert await g.paused() is None
+    await g.set_paused(True)
+    assert await g.paused() == "boss"
+    await g.set_paused(False)
+    assert await g.paused() is None
+
+
+def test_the_broken_site_alert_stays_quiet_while_paused():
+    from pochi.core.metrics import broken_alert
+    rs = [{"ok": 0, "error": "Instagram account paused", "domain": "instagram.com"}] * 5
+    assert broken_alert("instagram", rs) is None
+
+
+def test_the_boss_hears_she_paused_the_account_herself():
+    from pochi.core.summary import session_alert
+    text = session_alert("instagram", "auto")
+    assert "paused" in text and "/settings" in text and "/cookies" in text and "public posts" in text.lower()
+    assert "/cookies" in session_alert("x", None) and "paused" not in session_alert("x", None)

@@ -270,6 +270,8 @@ def broken_alert(site: str, recent_newest_first) -> str | None:
     if len(rs) < BROKEN_AFTER or any(r["ok"] for r in rs):
         return None
     reason = rs[0]["error"] or "no reason recorded"
+    if reason == "Instagram account paused":   # ⏸️ on purpose: nothing is broken
+        return None
     if site == "generic":   # unknown sites: only one site failing over and over is worth a word
         domains = {r["domain"] for r in rs}
         if len(domains) != 1 or not next(iter(domains)):

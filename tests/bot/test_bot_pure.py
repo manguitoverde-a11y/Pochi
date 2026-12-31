@@ -397,3 +397,10 @@ def test_live_takes_a_link_without_https():
     assert parse_live("twitch.tv/someone")[0] == "https://twitch.tv/someone"
     with pytest.raises(ValueError):
         parse_live("hola 1:00")                                  # still no link: the how-to
+
+
+def test_format_status_shows_the_paused_instagram_account():
+    s = snap(IgStatus("ok", None, 3))
+    s.ig_paused = "auto"
+    text = format_status(s, is_admin=True)
+    assert "⏸️" in text

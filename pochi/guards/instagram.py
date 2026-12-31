@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from ..browsers import ua_for_cookies
 from ..config import Settings
-from ..core.errors import SessionExpired, SiteCoolingDown
+from ..core.errors import InstagramResting, SessionExpired, SiteCoolingDown
 from ..storage.db import Database
 from .session import SessionState, detect_rate_limit, detect_session_death
 
@@ -25,6 +25,7 @@ DAY = 24 * 3600
 BUDGET_KEY = "ig_daily_budget"
 CR = dt.timezone(dt.timedelta(hours=-6))   # Costa Rica: no daylight saving
 NIGHT_FROM, NIGHT_TO = 2, 6                # 🌙 no Instagram from 2 to 6 am: real people sleep
+PAUSE_KEY = "ig_paused"             # ⏸️ "boss" or "auto" (a session warning): her account isn't used
 STREAK_KEY = "ig_streak"            # ☕ links since the last break, the streak's length, when the last one ran
 STREAK_MIN, STREAK_MAX = 8, 12      # links in a row before a coffee break
 BREAK_MIN_S, BREAK_MAX_S = 600, 1200  # the break: 10 to 20 minutes
@@ -91,12 +92,38 @@ class InstagramGuard:
         if s.state in ("cooling", "budget"):
             raise SiteCoolingDown(SITE, s.until or self.clock(), self.clock())
 
-    async def begin_job(self) -> None:
+    async def paused(self) -> str | None:
+        """⏸️ Why her account is paused ("boss" or "auto"), or None."""
+        return await self.db.kv_get(PAUSE_KEY) or None
+
+    async def set_paused(self, on: bool, why: str = "boss") -> None:
+        await self.db.kv_set(PAUSE_KEY, why if on else "")
+        log.info("instagram account use %s (%s)", "paused" if on else "resumed", why)
+
+    async def use_account(self) -> None:
+        """Right before a download with her cookies: paused, logged out or out of today's budget stops it here."""
+        async with self._lock:
+            if await self.paused():
+                raise InstagramResting()
+            s = await self.status()
+            if s.state == "needs_cookies":
+                raise SessionExpired(SITE)
+            now = self.clock()
+            used = await self.db.budget_since(SITE, now - DAY)
+            if len(used) >= await self.daily_budget():
+                raise SiteCoolingDown(SITE, used[0] + DAY, now)
+            await self.db.budget_add(SITE, now)
+
+    async def begin_job(self, account: bool = True) -> None:
+        """A link starts. account=False: a try without cookies (doesn't count for the day, works while paused
+        or logged out)."""
         async with self._lock:
             s = await self.status()
-            self._raise_for(s)
+            if account or s.state != "needs_cookies":
+                self._raise_for(s)
             now = self.clock()
-            await self.db.budget_add(SITE, now)
+            if account:
+                await self.db.budget_add(SITE, now)
             st = await self.db.site_state_get(SITE)
             st.last_request_at = now
             await self.db.site_state_put(st)
@@ -127,8 +154,11 @@ class InstagramGuard:
         st.next_ok_at = now + gap
         await self.db.site_state_put(st)
 
-    async def inspect(self, text: str) -> None:
+    async def inspect(self, text: str, account: bool = True) -> None:
+        """Read what Instagram said. A warning while her account was used pauses the account on the spot."""
         if detect_session_death(SITE, text):
+            if account and not await self.paused():
+                await self.set_paused(True, "auto")
             changed = await self.sessions.mark_needs_cookies(SITE)
             log.warning("instagram session looks dead; pausing instagram")
             raise SessionExpired(SITE, first_detection=changed)

@@ -5,7 +5,7 @@ import pytest
 
 from fakes import FakeRunner, tool
 from helpers import make_ctx
-from pochi.core.errors import SessionExpired, SiteCoolingDown, ToolFailed, Unsupported
+from pochi.core.errors import InstagramResting, SessionExpired, SiteCoolingDown, ToolFailed, Unsupported
 from pochi.core.router import default_router
 from pochi.engines.runner import RunResult
 from pochi.sources import base
@@ -126,14 +126,87 @@ async def test_instagram_end_request_called_on_failure(tmp_path, db):
     assert (await ctx.ig_guard.status()).state == "waiting" and len(runner.calls) == 1
 
 
-@pytest.mark.anyio
-async def test_instagram_cookies_passed_when_present(tmp_path, db):
-    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
-    ctx = make_ctx(tmp_path, db, runner)
+def with_cookies(ctx):
     ctx.settings.secrets_dir.mkdir(parents=True)
     ctx.settings.ig_cookies.write_text("c")
+
+
+LOGIN = RunResult(1, "", "[instagram][error] HTTP redirect to login page (https://www.instagram.com/accounts/login/)")
+
+
+@pytest.mark.anyio
+async def test_instagram_tries_without_the_account_first(tmp_path, db):
+    """A public post comes without cookies: her account is never used, and it doesn't count for the day."""
+    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
     await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert str(ctx.settings.ig_cookies) in runner.calls[0]
+    assert len(runner.calls) == 1 and str(ctx.settings.ig_cookies) not in runner.calls[0]
+    assert (await ctx.ig_guard.status()).used_today == 0
+
+
+@pytest.mark.anyio
+async def test_instagram_uses_the_account_only_when_it_has_to(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), [LOGIN, writes({"a_1_01.mp4": "x"})])
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert len(runner.calls) == 2 and str(ctx.settings.ig_cookies) in runner.calls[1]
+    assert (await ctx.ig_guard.status()).used_today == 1
+
+
+@pytest.mark.anyio
+async def test_instagram_paused_never_touches_the_account(tmp_path, db):
+    """⏸️ Paused: the link is tried without cookies only; if it needs a login, the friend hears why."""
+    runner = FakeRunner().add(tool("gallery-dl"), LOGIN)
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    await ctx.ig_guard.set_paused(True)
+    with pytest.raises(InstagramResting):
+        await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert len(runner.calls) == 1 and (await ctx.ig_guard.status()).used_today == 0
+
+
+@pytest.mark.anyio
+async def test_instagram_paused_still_downloads_public_posts(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    await ctx.ig_guard.set_paused(True)
+    res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert res.items
+
+
+@pytest.mark.anyio
+async def test_a_session_warning_pauses_the_account_on_the_spot(tmp_path, db):
+    """🚨 The first warning from Instagram (logged out, checkpoint…) pauses the account by itself."""
+    warning = RunResult(1, "", "[instagram][error] HTTP redirect to home page (https://www.instagram.com/)")
+    runner = FakeRunner().add(tool("gallery-dl"), [LOGIN, warning])
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    with pytest.raises(SessionExpired) as e:
+        await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert e.value.first_detection
+    assert await ctx.ig_guard.paused() == "auto"
+
+
+@pytest.mark.anyio
+async def test_a_login_wall_without_the_account_doesnt_pause_anything(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), LOGIN)
+    ctx = make_ctx(tmp_path, db, runner)                      # no cookies at all
+    with pytest.raises(SessionExpired):
+        await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert await ctx.ig_guard.paused() is None and len(runner.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_a_rate_limit_without_the_account_rests_without_using_it(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "[instagram][error] HTTP 429 Too Many Requests"))
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    with pytest.raises(SiteCoolingDown):
+        await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert len(runner.calls) == 1
 
 
 class ShareHttp:

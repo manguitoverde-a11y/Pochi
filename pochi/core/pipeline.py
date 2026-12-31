@@ -41,7 +41,7 @@ from .netguard import ensure_public, system_resolve
 from .metrics import BROKEN_AFTER, StageTimer, broken_alert
 from .progress import Throttle
 from .report import USER_MILESTONES, milestone_crossed
-from .summary import describe_failure
+from .summary import describe_failure, session_alert
 
 log = logging.getLogger(__name__)
 
@@ -169,9 +169,7 @@ class Pipeline:
                 log.debug("failure detail: %s %s", type(e).__name__, e.log_detail)
                 await self._record_error(job, stage["name"], e, e.log_detail)
                 if isinstance(e, SessionExpired) and e.first_detection:
-                    await self._safe(self.d.notifier.admin(
-                        f"⚠️ {display(e.site)} session expired. Send a new cookies.txt with /cookies "
-                        f"(as a document)."))
+                    await self._safe(self.d.notifier.admin(session_alert(e.site, await self._ig_paused())))
                 if isinstance(e, SiteCoolingDown) and job.site == "reddit":   # 🟧 friends never see the pause
                     err_text = M.DOWNLOAD_FAILED
                 await self._safe(self.d.status.failed(job, err_text))
@@ -199,6 +197,10 @@ class Pipeline:
             M.persona_var.reset(voice)
             user_var.reset(person)
             job_id_var.reset(token)
+
+    async def _ig_paused(self) -> str | None:
+        guard = getattr(self.d, "ig_guard", None)
+        return await guard.paused() if guard is not None else None
 
     def _can_wait(self, job: Job) -> bool:
         if job.kind != "link":

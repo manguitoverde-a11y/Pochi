@@ -400,3 +400,11 @@ ZAF_FAILED = "⚠️ No fue posible actualizar Zafarrancho. {why}"
 ZAF_UNSURE = ("⚠️ No es seguro que Zafarrancho se haya actualizado. Abra el juego para revisar. "
               "Si no carga, en la Pi:\n{command}")
 ZAF_BUSY = "🃏 La actualización ya está en curso."
+
+
+IG_RESTING = (
+    'Esta publicación requiere iniciar sesión en Instagram, y la cuenta está en pausa por ahora. Inténtelo de nuevo mañana, por favor.',
+    'Instagram solo muestra esta publicación con la sesión iniciada, y la cuenta está descansando. Inténtelo más tarde, por favor.',
+)
+
+STATUS_IG_PAUSED = "⏸️ Cuenta de Instagram en pausa\n  (lo público sí funciona)"

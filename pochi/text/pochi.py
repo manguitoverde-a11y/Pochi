@@ -966,3 +966,19 @@ ZAF_FAILED = "⚠️ couldn't update zafarrancho. {why}"
 ZAF_UNSURE = ("⚠️ i can't tell if zafarrancho updated. open the game to check, "
               "and if it's down, on the Pi:\n{command}")
 ZAF_BUSY = "🃏 already updating it, boss, one sec"
+
+
+IG_RESTING = (
+    "instagram wants me logged in for this one, but my account's on a little spa day 🧖\u200d♀️ try it tomorrow?",
+    "this post needs my insta account and she's napping rn 😴 send it again tomorrow, cutie",
+    'oop, insta says login only 🔒 my account is taking a breather, so try this one later 💕',
+    "i'd grab it, but insta wants my account and i'm letting her rest (╥﹏╥) tomorrow, pookie?",
+    "insta's being clingy and wants me logged in 😮‍💨 my account is on vacay, so try later bestie",
+    "this one's behind insta's login and my account is chilling today 🍵 resend it tomorrow?",
+    "can't peek at this one without logging in, and my account needs a break 🥺 try again later",
+    "insta wants my account for this post, but she's getting her beauty sleep 💤 later, sweetie?",
+    'login wall 🧱 and my insta account is resting, so this one has to wait. try tomorrow, hun 💕',
+    'my insta account is off duty for a bit 🏖️ and this post needs it. send it again later, cupcake',
+)
+
+STATUS_IG_PAUSED = "⏸️ my insta account is resting\n  (public posts still work)"

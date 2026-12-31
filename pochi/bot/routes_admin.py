@@ -744,7 +744,8 @@ async def status_cmd(message: Message, app: AppState) -> None:
     own = [(j.id, j.status) for j in await app.queue.jobs_for_user(message.from_user.id)]
     snap = StatusSnapshot(queued=queued, running=running, own_jobs=own, ig=await app.ig_guard.status(),
                           uptime_s=time.time() - app.started_at, versions=app.versions,
-                          ig_budget=await app.ig_guard.daily_budget())
+                          ig_budget=await app.ig_guard.daily_budget(),
+                          ig_paused=await app.ig_guard.paused())
     await message.answer(format_status(snap, is_admin(message.from_user.id, app.settings)))
 
 

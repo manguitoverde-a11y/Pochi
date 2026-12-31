@@ -130,13 +130,19 @@ BIG_LINE = {"on": "🚀 Big files: on · up to 2 GB",
 
 
 def boss_view(budget: int, used: int, ai: str = "off", ai_summary: str = "",
-              ai_model: str = "", big: str = "off", torrents_everyone: bool = False, language: str = "en"
-              ) -> tuple[str, list[list[tuple[str, str]]]]:
+              ai_model: str = "", big: str = "off", torrents_everyone: bool = False, language: str = "en",
+              ig_paused: str | None = None) -> tuple[str, list[list[tuple[str, str]]]]:
     """The boss's page (plain words, no persona)."""
-    text = (f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕.\n\n"
+    paused = ""
+    if ig_paused:
+        paused = (f"⏸️ IG account paused by {'a warning' if ig_paused == 'auto' else 'you'}: public posts still work, "
+                  "posts that need a login don't.\n")
+    text = (f"👑 Boss settings\n\n📸 Instagram used today: {used} / {budget}\nChange the daily limit with ➖ / ➕.\n"
+            + paused + "\n"
             + BIG_LINE.get(big, BIG_LINE["off"])
             + (f"\n\n{ai_summary}" if ai_summary else ""))
     return text, [[("➖ 5", "igb:-5"), (f"📸 {budget}/day", "noop"), ("➕ 5", "igb:+5")],
+                  [("▶️ Resume IG account" if ig_paused else "⏸️ Pause IG account", "igp:toggle")],
                   [(f"🚀 Big files  {BIG_MARK.get(big, OFF)}", "big:ask")],
                   [(f"🧠 AI (experimental)  {AI_MARK.get(ai, OFF)}", "ai:toggle")],
                   [("🏴‍☠️ Torrents  " + ("👥 Everyone" if torrents_everyone else "👑 Boss only"), "tor:toggle")],

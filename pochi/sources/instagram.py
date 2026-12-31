@@ -1,10 +1,13 @@
-"""Instagram posts, reels and stories via gallery-dl, always through the Instagram guard. No fallback."""
+"""Instagram posts, reels and stories via gallery-dl, always through the Instagram guard.
+
+First without cookies (her account isn't used), then with her account only if the post needs it."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from ..browsers import ua_for_cookies
-from ..core.errors import Unsupported
+from ..core.errors import Unsupported, UserFacingError
+from ..guards.session import detect_rate_limit
 from ..core.models import FetchResult, JobContext
 from ..engines import gallerydl
 from ..text.captions import caption
@@ -45,6 +48,13 @@ class Instagram(BaseSource):
         parts = path_parts(url)
         return bool(parts) and (parts[0] in ("share", "stories") or any(s in _KINDS for s in parts[:-1]))
 
+    @staticmethod
+    async def _run(ctx: JobContext, url: str, outdir: Path, cookies: Path | None):
+        return await gallerydl.run_raw(ctx.runner, url, outdir, cookies=cookies,
+                                       user_agent=ua_for_cookies(cookies) or ctx.settings.ig_user_agent,
+                                       sleep_request="1.2-2.5", timeout=ctx.settings.timeout_engine_s,
+                                       retries=0)   # 🔁 a "no" is read (inspect) and rested on, never re-asked
+
     async def fetch(self, url: str, workdir: Path, ctx: JobContext) -> FetchResult:
         url = self.normalize(url)
         if not self.is_downloadable(url):
@@ -55,18 +65,25 @@ class Instagram(BaseSource):
             if not self.is_downloadable(url):
                 raise Unsupported("share link did not resolve to a post")
             keys.append(url)
-        await ctx.ig_guard.begin_job()
+        guard, cookies = ctx.ig_guard, existing(ctx.settings.ig_cookies)
+        await guard.begin_job(account=False)
         try:
             await ctx.report("downloading")
-            outdir = workdir / "a"
-            res = await gallerydl.run_raw(ctx.runner, url, outdir, cookies=existing(ctx.settings.ig_cookies),
-                                          user_agent=ua_for_cookies(existing(ctx.settings.ig_cookies)) or ctx.settings.ig_user_agent, sleep_request="1.2-2.5",
-                                          timeout=ctx.settings.timeout_engine_s,
-                                          retries=0)   # 🔁 a "no" is read (inspect) and rested on, never re-asked
-            await ctx.ig_guard.inspect(res.stderr)  # stdout lists file paths
-            out = gallerydl.result_to_output(res, outdir)
+            # 1. like a stranger visiting: no cookies, so her account isn't used at all
+            res = await self._run(ctx, url, workdir / "a", None)
+            try:
+                out = gallerydl.result_to_output(res, workdir / "a")
+            except UserFacingError:
+                if detect_rate_limit(res.stderr) or cookies is None:
+                    await guard.inspect(res.stderr, account=False)   # rests; or asks the boss for cookies
+                    raise
+                # 2. only if it has to: with her account (stops here if ⏸️ paused, logged out or out of today's budget)
+                await guard.use_account()
+                res = await self._run(ctx, url, workdir / "b", cookies)
+                await guard.inspect(res.stderr)   # a warning pauses the account on the spot
+                out = gallerydl.result_to_output(res, workdir / "b")
         finally:
-            await ctx.ig_guard.end_request()
+            await guard.end_request()
         info = first_info(out)
         who = info.get("username") or info.get("owner_username")
         caption = instagram_caption(who, info.get("description"), story="/stories/" in url)

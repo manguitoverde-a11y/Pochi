@@ -111,6 +111,7 @@ class StatusSnapshot:
     versions: dict[str, str] = field(default_factory=dict)
     tz_offset_s: float | None = None    # None = local time of the Pi
     ig_budget: int = 40
+    ig_paused: str | None = None        # ⏸️ her Instagram account paused ("boss" or "auto")
 
 
 def _clock(ts: float, tz_offset_s: float | None) -> str:
@@ -138,6 +139,8 @@ def format_status(s: StatusSnapshot, is_admin: bool) -> str:
     else:
         lines.append(M.STATUS_MINE_NONE)
     lines += _ig_lines(s.ig, s.tz_offset_s, s.ig_budget)
+    if s.ig_paused:
+        lines.append(M.STATUS_IG_PAUSED)
     if is_admin:
         h, rem = divmod(int(s.uptime_s), 3600)
         lines.append(M.STATUS_UPTIME.format(h=h, m=rem // 60))

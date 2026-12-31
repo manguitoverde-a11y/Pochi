@@ -49,7 +49,7 @@ async def _boss_view(app: AppState):
                      ai_summary=await app.ai.dashboard() if app.ai else "",
                      ai_model=app.ai.engine.model if app.ai else "",
                      torrents_everyone=await app.torrents.everyone() if app.torrents else False,
-                     language=M.language)
+                     language=M.language, ig_paused=await app.ig_guard.paused())
 
 
 @router.message(Command("settings"))
@@ -68,6 +68,25 @@ async def ig_budget(cb: CallbackQuery, app: AppState) -> None:
     text, rows = await _boss_view(app)
     await cb.message.edit_text(text, reply_markup=keyboard(rows))
     await cb.answer(f"Instagram: {n} downloads a day")
+
+
+@router.callback_query(F.data == "igp:toggle")
+async def ig_pause(cb: CallbackQuery, app: AppState) -> None:
+    """⏸️ / ▶️ Her Instagram account: paused, public posts still come without it (boss only)."""
+    if not is_admin(cb.from_user.id, app.settings):
+        await cb.answer()
+        return
+    now = not await app.ig_guard.paused()
+    await app.ig_guard.set_paused(now)
+    text, rows = await _boss_view(app)
+    await cb.message.edit_text(text, reply_markup=keyboard(rows))
+    if now:
+        note = "⏸️ IG account paused. Public posts still work without it."
+    elif (await app.ig_guard.status()).state == "needs_cookies":
+        note = "▶️ IG account back on. She's logged out though: send fresh cookies with /cookies."
+    else:
+        note = "▶️ IG account back on."
+    await cb.answer(note, show_alert=True)
 
 
 @router.callback_query(F.data == "tor:toggle")

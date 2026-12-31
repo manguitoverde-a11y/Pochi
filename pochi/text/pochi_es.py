@@ -985,3 +985,19 @@ ZAF_FAILED = "⚠️ no pude actualizar zafarrancho. {why}"
 ZAF_UNSURE = ("⚠️ no sé si zafarrancho se actualizó. abre el juego para revisar, "
               "y si no carga, en la Pi:\n{command}")
 ZAF_BUSY = "🃏 ya lo estoy actualizando, patrón, un momento"
+
+
+IG_RESTING = (
+    'instagram quiere que inicie sesión para esta, pero mi cuenta está en un día de spa 🧖\u200d♀️ ¿lo intentas mañana?',
+    'esta publicación necesita mi cuenta de insta y está durmiendo 😴 mándala de nuevo mañana, lindura',
+    'insta dice que solo con sesión iniciada 🔒 mi cuenta está descansando, así que prueba más tarde 💕',
+    'la bajaría, pero insta quiere mi cuenta y la estoy dejando descansar (╥﹏╥) ¿mañana, tesorito?',
+    'insta se puso exigente y quiere mi cuenta 😮‍💨 está de vacaciones, así que prueba luego, bestie',
+    'esta está detrás del inicio de sesión de insta y mi cuenta descansa hoy 🍵 ¿la reenvías mañana?',
+    'no puedo verla sin iniciar sesión, y mi cuenta necesita un respiro 🥺 inténtalo más tarde',
+    'insta pide mi cuenta para esta, pero está en su siesta de belleza 💤 ¿más tarde, cielito?',
+    'muro de inicio de sesión 🧱 y mi cuenta de insta está descansando, así que esta espera. prueba mañana 💕',
+    'mi cuenta de insta está libre por un rato 🏖️ y esta publicación la necesita. mándala más tarde, corazón',
+)
+
+STATUS_IG_PAUSED = "⏸️ mi cuenta de insta descansa\n  (lo público sí funciona)"

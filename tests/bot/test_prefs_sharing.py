@@ -129,6 +129,7 @@ def test_boss_page_has_the_instagram_limit_and_todays_use():
     text, rows = boss_view(budget=40, used=12)
     assert "Boss settings" in text and "12 / 40" in text
     assert rows == [[("➖ 5", "igb:-5"), ("📸 40/day", "noop"), ("➕ 5", "igb:+5")],
+                    [("⏸️ Pause IG account", "igp:toggle")],
                     [("🚀 Big files  ⚪", "big:ask")],
                     [("🧠 AI (experimental)  ⚪", "ai:toggle")],
                     [("🏴‍☠️ Torrents  👑 Boss only", "tor:toggle")],

@@ -85,6 +85,12 @@ class SessionExpired(UserFacingError):
         super().__init__(M.SITE_PAUSED.format(site=short(site)))
 
 
+class InstagramResting(UserFacingError):
+    """⏸️ The link needs her Instagram account, and the account is paused: the friend hears why, sweetly."""
+    def __init__(self):
+        super().__init__(M.IG_RESTING)
+
+
 class ToolFailed(UserFacingError):
     def __init__(self, tool: str, stderr_tail: str = "", network: bool = False):
         self.tool, self.stderr_tail, self.network = tool, stderr_tail, network
