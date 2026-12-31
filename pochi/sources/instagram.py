@@ -69,14 +69,19 @@ class Instagram(BaseSource):
         await guard.begin_job(account=False)
         try:
             await ctx.report("downloading")
-            # 1. like a stranger visiting: no cookies, so her account isn't used at all
-            res = await self._run(ctx, url, workdir / "a", None)
-            try:
-                out = gallerydl.result_to_output(res, workdir / "a")
-            except UserFacingError:
-                if detect_rate_limit(res.stderr) or cookies is None:
-                    await guard.inspect(res.stderr, account=False)   # rests; or asks the boss for cookies
-                    raise
+            out = None
+            if cookies is None or await guard.stranger_ok():
+                # 1. like a stranger visiting: no cookies, so her account isn't used at all
+                res = await self._run(ctx, url, workdir / "a", None)
+                try:
+                    out = gallerydl.result_to_output(res, workdir / "a")
+                except UserFacingError:
+                    if cookies is None:
+                        await guard.inspect(res.stderr, account=False)   # rests; or asks the boss for cookies
+                        raise
+                    if detect_rate_limit(res.stderr):   # Instagram tells strangers to wait a lot: not a rest
+                        await guard.stranger_told_to_wait()
+            if out is None:
                 # 2. only if it has to: with her account (stops here if ⏸️ paused, logged out or out of today's budget)
                 await guard.use_account()
                 res = await self._run(ctx, url, workdir / "b", cookies)

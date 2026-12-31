@@ -274,3 +274,17 @@ def test_the_boss_hears_she_paused_the_account_herself():
     text = session_alert("instagram", "auto")
     assert "paused" in text and "/settings" in text and "/cookies" in text and "public posts" in text.lower()
     assert "/cookies" in session_alert("x", None) and "paused" not in session_alert("x", None)
+
+
+async def test_the_rest_caused_by_stranger_tries_is_lifted_once(db, clock):
+    """The update clears the rest the cookie-less tries caused, once; a later real rest stays."""
+    g = guard(db, clock)
+    st = await db.site_state_get("instagram")
+    st.cooldown_until = clock() + 12 * 3600
+    await db.site_state_put(st)
+    await g.lift_stranger_rest_once()
+    assert (await g.status()).state != "cooling"
+    st.cooldown_until = clock() + 3600
+    await db.site_state_put(st)
+    await g.lift_stranger_rest_once()
+    assert (await g.status()).state == "cooling"

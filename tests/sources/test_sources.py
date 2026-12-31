@@ -199,14 +199,50 @@ async def test_a_login_wall_without_the_account_doesnt_pause_anything(tmp_path, 
     assert await ctx.ig_guard.paused() is None and len(runner.calls) == 1
 
 
+STRANGER_WAIT = RunResult(1, "", "[instagram][error] 429 Too Many Requests: Please wait a few minutes")
+
+
 @pytest.mark.anyio
-async def test_a_rate_limit_without_the_account_rests_without_using_it(tmp_path, db):
-    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "[instagram][error] HTTP 429 Too Many Requests"))
+async def test_a_wait_for_the_stranger_doesnt_rest_instagram(tmp_path, db):
+    """Instagram tells cookie-less visitors to wait all the time: that's no reason to rest all of Instagram.
+    (It did, doubling up to 12 hours, so every link said 'cooldown' before even trying.)"""
+    runner = FakeRunner().add(tool("gallery-dl"), [STRANGER_WAIT, writes({"a_1_01.mp4": "x"})])
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert res.items and str(ctx.settings.ig_cookies) in runner.calls[1]
+    assert (await ctx.ig_guard.status()).state != "cooling"
+
+
+@pytest.mark.anyio
+async def test_after_a_wait_the_next_links_skip_the_stranger_try(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), [STRANGER_WAIT, writes({"a_1_01.mp4": "x"}),
+                                                   writes({"b_1_01.mp4": "x"})])
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    await Instagram().fetch("https://www.instagram.com/p/DEF/", ctx.workdir / "2", ctx)
+    assert len(runner.calls) == 3 and str(ctx.settings.ig_cookies) in runner.calls[2]
+
+
+@pytest.mark.anyio
+async def test_a_wait_for_the_stranger_while_paused_tells_the_friend_why(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), STRANGER_WAIT)
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    await ctx.ig_guard.set_paused(True)
+    with pytest.raises(InstagramResting):
+        await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert (await ctx.ig_guard.status()).state != "cooling"
+
+
+@pytest.mark.anyio
+async def test_a_rate_limit_on_her_account_still_rests_instagram(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), [LOGIN, RunResult(1, "", "[instagram][error] HTTP 429 Too Many Requests")])
     ctx = make_ctx(tmp_path, db, runner)
     with_cookies(ctx)
     with pytest.raises(SiteCoolingDown):
         await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert len(runner.calls) == 1
 
 
 class ShareHttp:

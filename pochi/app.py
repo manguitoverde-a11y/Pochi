@@ -203,6 +203,7 @@ async def amain() -> None:
     api = AiogramApi(bot, local=start.local)
     sessions = SessionState(db)
     ig_guard = InstagramGuard(db, sessions, settings)
+    await ig_guard.lift_stranger_rest_once()   # the rest cookie-less tries wrongly caused (Dec 2026)
     from .guards.reddit import RedditLine
     reddit_line = RedditLine(sessions, db)   # 🟧 Reddit links wait out a pause instead of failing
     queue = JobQueue(db)

@@ -25,6 +25,9 @@ DAY = 24 * 3600
 BUDGET_KEY = "ig_daily_budget"
 CR = dt.timezone(dt.timedelta(hours=-6))   # Costa Rica: no daylight saving
 NIGHT_FROM, NIGHT_TO = 2, 6                # 🌙 no Instagram from 2 to 6 am: real people sleep
+STRANGER_KEY = "ig_stranger_rest_until"   # cookie-less tries are off until then (Instagram told a stranger to wait)
+STRANGER_REST_S = 6 * 3600
+LIFT_KEY = "ig_stranger_rest_lifted"      # the one-time clean-up of the rest those tries caused (Dec 2026)
 PAUSE_KEY = "ig_paused"             # ⏸️ "boss" or "auto" (a session warning): her account isn't used
 STREAK_KEY = "ig_streak"            # ☕ links since the last break, the streak's length, when the last one ran
 STREAK_MIN, STREAK_MAX = 8, 12      # links in a row before a coffee break
@@ -91,6 +94,30 @@ class InstagramGuard:
             raise SessionExpired(SITE)
         if s.state in ("cooling", "budget"):
             raise SiteCoolingDown(SITE, s.until or self.clock(), self.clock())
+
+    async def stranger_ok(self) -> bool:
+        """Cookie-less tries are on (Instagram hasn't told a stranger to wait in the last few hours)."""
+        try:
+            return float(await self.db.kv_get(STRANGER_KEY) or 0) <= self.clock()
+        except ValueError:
+            return True
+
+    async def stranger_told_to_wait(self) -> None:
+        """Instagram told the cookie-less try to wait: no rest for Instagram (her account wasn't used), just
+        no stranger tries for a few hours."""
+        await self.db.kv_set(STRANGER_KEY, str(self.clock() + STRANGER_REST_S))
+        log.info("instagram: cookie-less tries off for a while")
+
+    async def lift_stranger_rest_once(self) -> None:
+        """Once, at startup: lift the rest that cookie-less tries wrongly caused (it grew to 12 hours)."""
+        if await self.db.kv_get(LIFT_KEY):
+            return
+        st = await self.db.site_state_get(SITE)
+        if st.cooldown_until > self.clock():
+            st.cooldown_until = 0.0
+            await self.db.site_state_put(st)
+            log.info("instagram: lifted the rest caused by cookie-less tries")
+        await self.db.kv_set(LIFT_KEY, "1")
 
     async def paused(self) -> str | None:
         """⏸️ Why her account is paused ("boss" or "auto"), or None."""

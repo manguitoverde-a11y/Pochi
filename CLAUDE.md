@@ -175,6 +175,9 @@ Every user-facing line lives in **four files with the same keys and the same `{p
   if that fails (`guard.use_account()`). ⏸️ **Pause** (kv `ig_paused`: "boss" from /settings, or "auto": the first
   session warning on an account run pauses it on the spot and tells the boss): public posts still work, posts that
   need a login give friends the sweet `IG_RESTING` line (`InstagramResting`). Resuming is the boss's ▶️ button.
+- Instagram tells cookie-less visitors to wait a lot: that is **not** a rest for Instagram (it once grew to 12 h and
+  blocked every link). It only turns cookie-less tries off for 6 h (kv `ig_stranger_rest_until`); links go straight
+  to the account meanwhile.
 - 🕵️ Any site that turns yt-dlp away for not being a browser (403, Cloudflare: `ytdlp.looks_blocked`) gets one more
   try as Chrome (`--impersonate chrome`, curl_cffi from `yt-dlp[curl-cffi]`).
 - Reddit blocks logged-out access and rate-limits the boss's account and home IP. Don't promise fixes that
