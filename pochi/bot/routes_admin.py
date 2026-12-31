@@ -553,6 +553,9 @@ async def aitest_star(cb: CallbackQuery, app: AppState) -> None:
                      None: "That one can't be used (it would break the message)"}[got])
 
 
+TABLE_STAYS_S = 10 * 60   # 🃏 the table's link stays this long, then vanishes
+
+
 @router.message(Command("zafarrancho"))
 async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppState) -> None:
     """🃏 The boss: a new Zafarrancho table and its link. `/zafarrancho update` updates the game,
@@ -568,10 +571,10 @@ async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppStat
         return
     if arg:
         if not re.fullmatch(r"https://[\w.-]+/?", arg):
-            await message.answer("🃏 That doesn't look like an address. Example: /zafarrancho https://your-pi.ts.net")
+            await message.answer(M.ZAF_BAD_ADDRESS)
             return
         await app.db.kv_set(zafarrancho.ADDRESS_KV, arg.rstrip("/"))
-        await message.answer("🃏 Saved. Send /zafarrancho for a table.")
+        await message.answer(M.ZAF_SAVED)
         return
     try:
         table = await zafarrancho.new_table(runner=app.runner,
@@ -581,6 +584,7 @@ async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppStat
         return
     log.info("zafarrancho: new table for the boss")
     from aiogram.types import LinkPreviewOptions
+    tidy(after=TABLE_STAYS_S)   # 🧹 vanishes like her other replies, but gives the boss time to share the link
     await message.answer(M.ZAF_TABLE.format(code=table.code, link=table.link),
                          link_preview_options=LinkPreviewOptions(is_disabled=True))
 

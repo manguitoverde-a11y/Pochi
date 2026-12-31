@@ -383,22 +383,22 @@ WRAPPED_CAPTION = (
 WRAPPED_OPT_OUT = "🙈 No me envíe esto"
 WRAPPED_OPTED_OUT = "Entendido. No se lo enviaré el próximo año."
 
-ZAF_TABLE = ("🃏 Su mesa está lista.\nCódigo: {code}\n{link}\n"
+ZAF_TABLE = ("🃏 Su mesa está lista.\n\nCódigo: {code}\n{link}\n\n"
              "Ábrala usted primero para que la mesa sea suya, y luego comparta el enlace.")
-ZAF_UPDATING = "🃏 Actualizando Zafarrancho. Un minuto, por favor."
-ZAF_UPDATED = "🃏 Zafarrancho está actualizado y funcionando.\n{changes}"
+ZAF_UPDATING = "🃏 Actualizando Zafarrancho. Un momento, por favor."
+ZAF_UPDATED = "🃏 Zafarrancho está actualizado y funcionando.\n\n{changes}"
 ZAF_SAME = "🃏 Zafarrancho ya tiene la última versión."
-ZAF_LOSES = ("🃏 Esta versión cambia las cartas o las reglas.\n"
-             "Partidas a medias que se perderían: {n}\n¿Desea actualizar de todos modos?")
+ZAF_LOSES = ("🃏 Esta versión cambia las cartas o las reglas.\n\n"
+             "Partidas que se perderían: {n}\n¿Desea actualizar de todos modos?")
 ZAF_YES = "✅ Sí, actualizar"
 ZAF_NO = "✋ Más tarde"
 ZAF_KEPT = "🃏 Muy bien. No se cambió nada."
-ZAF_BY_HAND = "🃏 Esta actualización se hace en la Pi. {why}\nEjecute: {command}"
-ZAF_FIRST_BY_HAND = ("🃏 El juego todavía no puede actualizarse desde aquí. Solo por esta vez, en la Pi:\n"
-                     "{command}\nDespués de eso, yo me encargo.")
+ZAF_BY_HAND = "🃏 Esta actualización se hace en la Pi. {why}\n\nEjecute:\n{command}"
+ZAF_FIRST_BY_HAND = ("🃏 El juego todavía no puede actualizarse desde aquí. Solo por esta vez, en la Pi:\n\n"
+                     "{command}\n\nDespués podrá actualizarse desde aquí.")
 ZAF_FAILED = "⚠️ No fue posible actualizar Zafarrancho. {why}"
 ZAF_UNSURE = ("⚠️ No es seguro que Zafarrancho se haya actualizado. Abra el juego para revisar. "
-              "Si no carga, en la Pi:\n{command}")
+              "Si no abre, en la Pi:\n\n{command}")
 ZAF_BUSY = "🃏 La actualización ya está en curso."
 
 
@@ -408,3 +408,12 @@ IG_RESTING = (
 )
 
 STATUS_IG_PAUSED = "⏸️ Cuenta de Instagram en pausa\n  (lo público sí funciona)"
+ZAF_NOT_INSTALLED = "🃏 Zafarrancho no está instalado en esta Pi. Instálelo primero con su instalar.sh, por favor."
+ZAF_NOT_RUNNING = "🃏 El juego no está funcionando. En la Pi:\n\n{command}"
+ZAF_OLD_GAME = "🃏 El juego todavía no puede crear mesas. Actualícelo primero: /zafarrancho update"
+ZAF_BAD_KEY = "🃏 El juego no aceptó la clave para crear mesas. Revise datos/clave.txt en la Pi, por favor."
+ZAF_SAID_NO = "🃏 El juego no lo permitió {why}. Inténtelo de nuevo en un minuto, por favor."
+ZAF_NO_ADDRESS = ("🃏 La mesa {code} está lista, pero no se encontró la dirección ts.net de la Pi. "
+                  "Envíela una vez, así:\n/zafarrancho https://pi.tailnet.ts.net")
+ZAF_BAD_ADDRESS = "🃏 Eso no parece una dirección. Por ejemplo: /zafarrancho https://pi.tailnet.ts.net"
+ZAF_SAVED = "🃏 Guardado. Envíe /zafarrancho cuando desee una mesa."

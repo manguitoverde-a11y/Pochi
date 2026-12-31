@@ -968,23 +968,23 @@ WRAPPED_CAPTION = (
 WRAPPED_OPT_OUT = "🙈 No me mandes esto"
 WRAPPED_OPTED_OUT = "vale, el otro año no te mando wrapped 🙈 igual te quiero"
 
-ZAF_TABLE = ("🃏 tu mesa está lista, patrón\ncódigo: {code}\n👉 {link}\n"
+ZAF_TABLE = ("🃏 mesa lista, patrón\n\ncódigo: {code}\n👉 {link}\n\n"
              "entra tú primero para que la mesa sea tuya, y luego pásales el link 💕")
-ZAF_UPDATING = "🃏 actualizando zafarrancho, dame un minuto…"
-ZAF_UPDATED = "🃏 zafarrancho ya está actualizado y funcionando, patrón 💕\n{changes}"
-ZAF_SAME = "🃏 zafarrancho ya tiene la última versión ✨"
-ZAF_LOSES = ("🃏 ¡espera, patrón! esta versión cambia las cartas o las reglas.\n"
-             "partidas a medias que se perderían: {n}\n¿la actualizo de todos modos?")
+ZAF_UPDATING = "🃏 actualizando zafarrancho… barajando las cartas, un momento ⏳"
+ZAF_UPDATED = "🃏 zafarrancho está al día y funcionando, patrón 💕\n\n{changes}"
+ZAF_SAME = "🃏 zafarrancho ya tiene lo más nuevo ✨ no hay nada que hacer"
+ZAF_LOSES = ("🃏 ¡espera, patrón! esta versión cambia las cartas o las reglas 🥺\n\n"
+             "partidas que se perderían: {n}\n¿actualizo de todos modos?")
 ZAF_YES = "✅ sí, actualizar"
 ZAF_NO = "✋ mejor después"
 ZAF_KEPT = "🃏 okay, no toqué nada 💕"
-ZAF_BY_HAND = "🃏 esta vez hay que hacerlo en la Pi. {why}\ncorre: {command}"
-ZAF_FIRST_BY_HAND = ("🃏 el juego todavía no sabe actualizarse desde aquí. solo por esta vez, en la Pi:\n"
-                     "{command}\ndespués de eso, yo me encargo 💕")
-ZAF_FAILED = "⚠️ no pude actualizar zafarrancho. {why}"
-ZAF_UNSURE = ("⚠️ no sé si zafarrancho se actualizó. abre el juego para revisar, "
-              "y si no carga, en la Pi:\n{command}")
-ZAF_BUSY = "🃏 ya lo estoy actualizando, patrón, un momento"
+ZAF_BY_HAND = "🃏 esta vez hay que hacerlo en la Pi, patrón. {why}\n\ncorre:\n{command}"
+ZAF_FIRST_BY_HAND = ("🃏 el juego todavía no sabe actualizarse desde aquí 🥺 solo por esta vez, en la Pi:\n\n"
+                     "{command}\n\ndespués de eso, yo me encargo 💕")
+ZAF_FAILED = "⚠️ zafarrancho no se quiso actualizar 😭 {why}"
+ZAF_UNSURE = ("⚠️ no sé si zafarrancho se actualizó 🤔 abre el juego para revisar, "
+              "y si no abre, en la Pi:\n\n{command}")
+ZAF_BUSY = "🃏 ya estoy en eso, patrón, un momento ⏳"
 
 
 IG_RESTING = (
@@ -1001,3 +1001,12 @@ IG_RESTING = (
 )
 
 STATUS_IG_PAUSED = "⏸️ mi cuenta de insta descansa\n  (lo público sí funciona)"
+ZAF_NOT_INSTALLED = "🃏 no encuentro zafarrancho en esta Pi 🥺 instálalo primero con su instalar.sh"
+ZAF_NOT_RUNNING = "🃏 el juego está dormido 😴 despiértalo en la Pi:\n\n{command}"
+ZAF_OLD_GAME = "🃏 el juego todavía no sabe hacerme mesas. actualízalo primero: /zafarrancho update"
+ZAF_BAD_KEY = "🃏 al juego no le gustó mi clave para crear mesas 🥺 revisa datos/clave.txt en la Pi"
+ZAF_SAID_NO = "🃏 el juego dijo que no {why}😭 ¿lo intentamos en un minuto?"
+ZAF_NO_ADDRESS = ("🃏 la mesa {code} está lista, pero no encuentro la dirección ts.net de la Pi 🥺 "
+                  "mándamela una vez, así:\n/zafarrancho https://pi.tailnet.ts.net")
+ZAF_BAD_ADDRESS = "🃏 mmm, eso no parece una dirección 🤔 así: /zafarrancho https://pi.tailnet.ts.net"
+ZAF_SAVED = "🃏 guardado 💕 manda /zafarrancho cuando quieras una mesa"

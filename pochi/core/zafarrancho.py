@@ -31,6 +31,7 @@ UPDATE_TIMEOUT = 300
 YES_LASTS = 600      # seconds a "yes, update anyway" button is good for
 SHOWN = 10           # changes listed after an update
 BY_HAND = "bash ~/zafarrancho/actualizar.sh"
+RESTART = "sudo systemctl restart zafarrancho"
 _updating = asyncio.Lock()
 
 
@@ -79,24 +80,21 @@ async def new_table(*, runner, folder: Path = FOLDER, unit: Path = UNIT, post=po
     try:
         key = (folder / "datos" / "clave.txt").read_text().strip()
     except OSError:
-        raise GameTrouble("🃏 Zafarrancho isn't installed on this Pi (no ~/zafarrancho). "
-                          "Install it first with its instalar.sh.") from None
+        raise GameTrouble(M.ZAF_NOT_INSTALLED) from None
     try:
         status, answer = await post(f"http://127.0.0.1:{_port(unit)}/api/mesa", {"clave": key})
     except (OSError, asyncio.TimeoutError):
-        raise GameTrouble("🃏 The game isn't running. On the Pi: sudo systemctl restart zafarrancho") from None
+        raise GameTrouble(M.ZAF_NOT_RUNNING.format(command=RESTART)) from None
     if status == 404:
-        raise GameTrouble("🃏 The game can't make tables for me yet: update the game "
-                          "(bash ~/zafarrancho/actualizar.sh).")
+        raise GameTrouble(M.ZAF_OLD_GAME)
     if status == 403:
-        raise GameTrouble("🃏 The game didn't accept the code for creating tables (datos/clave.txt).")
+        raise GameTrouble(M.ZAF_BAD_KEY)
     if status != 200 or not re.fullmatch(r"[A-Z]+-\d{4}", str(answer.get("codigo", ""))):
-        raise GameTrouble("🃏 The game said no" + (f": {answer['error']}" if answer.get("error") else "") +
-                          ". Try again in a minute.")
+        why = f"({answer['error']}) " if answer.get("error") else ""
+        raise GameTrouble(M.ZAF_SAID_NO.format(why=why).replace(" .", "."))
     base = (address or await public_address(runner) or "").rstrip("/")
     if not base:
-        raise GameTrouble("🃏 I made table " + answer["codigo"] + ", but I can't find the Pi's ts.net address. "
-                          "Send it once like this: /zafarrancho https://your-pi.your-tailnet.ts.net")
+        raise GameTrouble(M.ZAF_NO_ADDRESS.format(code=answer["codigo"]))
     return Table(answer["codigo"], f"{base}/?mesa={answer['codigo']}")
 
 
@@ -143,8 +141,7 @@ async def update(runner, *, confirmed: bool = False, folder: Path = FOLDER) -> R
     try:
         ready = "--bot" in script.read_text()
     except OSError:
-        raise GameTrouble("🃏 Zafarrancho isn't installed on this Pi (no ~/zafarrancho). "
-                          "Install it first with its instalar.sh.") from None
+        raise GameTrouble(M.ZAF_NOT_INSTALLED) from None
     if not ready:   # the old updater ignores --bot and would ask for a password
         return Reply(M.ZAF_FIRST_BY_HAND.format(command=BY_HAND))
     if _updating.locked():

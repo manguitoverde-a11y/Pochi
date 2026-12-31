@@ -71,3 +71,22 @@ async def test_yes_updates_no_leaves_it_and_an_old_yes_asks_again(ran):
     assert yes.message.said[-1] == ("done", None) and no.message.edits == [(M.ZAF_KEPT, None)]
     # a new message: an edited one keeps its old date, so its button would never count
     assert old.message.said[-1][0] == "lost?" and old.message.said[-1][1]
+
+
+async def test_the_table_message_vanishes_after_ten_minutes(monkeypatch):
+    """🧹 Like her other replies, but with time to tap the link and share it."""
+    from pochi.bot import autodelete
+
+    async def new_table(**_):
+        return Z.Table("RANA-1000", "https://pi.example.ts.net/?mesa=RANA-1000")
+    monkeypatch.setattr(Z, "new_table", new_table)
+    app = NS(settings=NS(admin_id=BOSS), runner=None, db=NS(kv_get=lambda k: _none()))
+    m = Msg()
+    with autodelete.tidying(1, 1, tidy=True) as t:
+        await R.zafarrancho_cmd(m, NS(args=""), app)
+    assert t.after == 600 and m.said[0][0] == M.ZAF_TABLE.format(code="RANA-1000",
+                                                                 link="https://pi.example.ts.net/?mesa=RANA-1000")
+
+
+async def _none():
+    return None

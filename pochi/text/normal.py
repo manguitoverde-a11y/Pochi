@@ -383,22 +383,22 @@ WRAPPED_CAPTION = (
 WRAPPED_OPT_OUT = "🙈 Don't send me this"
 WRAPPED_OPTED_OUT = "Understood. I won't send it next year."
 
-ZAF_TABLE = ("🃏 Your table is ready.\nCode: {code}\n{link}\n"
+ZAF_TABLE = ("🃏 Your table is ready.\n\nCode: {code}\n{link}\n\n"
              "Open it first so the table is yours, then share the link.")
-ZAF_UPDATING = "🃏 Updating Zafarrancho. One minute, please."
-ZAF_UPDATED = "🃏 Zafarrancho is updated and running.\n{changes}"
+ZAF_UPDATING = "🃏 Updating Zafarrancho. One moment, please."
+ZAF_UPDATED = "🃏 Zafarrancho is updated and running.\n\n{changes}"
 ZAF_SAME = "🃏 Zafarrancho already has the newest version."
-ZAF_LOSES = ("🃏 This version changes the cards or the rules.\n"
-             "Games in progress that would be lost: {n}\nUpdate anyway?")
+ZAF_LOSES = ("🃏 This version changes the cards or the rules.\n\n"
+             "Games that would be lost: {n}\nUpdate anyway?")
 ZAF_YES = "✅ Update anyway"
 ZAF_NO = "✋ Not now"
 ZAF_KEPT = "🃏 Very well. Nothing was changed."
-ZAF_BY_HAND = "🃏 This update must be done on the Pi. {why}\nRun: {command}"
-ZAF_FIRST_BY_HAND = ("🃏 The game cannot be updated from here yet. Just this once, on the Pi:\n"
-                     "{command}\nAfter that, I will take care of it.")
+ZAF_BY_HAND = "🃏 This update must be done on the Pi. {why}\n\nRun:\n{command}"
+ZAF_FIRST_BY_HAND = ("🃏 The game cannot be updated from here yet. Just this once, on the Pi:\n\n"
+                     "{command}\n\nAfter that, it can be updated from here.")
 ZAF_FAILED = "⚠️ Zafarrancho could not be updated. {why}"
 ZAF_UNSURE = ("⚠️ I cannot tell whether Zafarrancho was updated. Please open the game to check. "
-              "If it is down, on the Pi:\n{command}")
+              "If it does not open, on the Pi:\n\n{command}")
 ZAF_BUSY = "🃏 The update is already in progress."
 
 
@@ -408,3 +408,12 @@ IG_RESTING = (
 )
 
 STATUS_IG_PAUSED = "⏸️ Instagram account paused\n  (public posts still work)"
+ZAF_NOT_INSTALLED = "🃏 Zafarrancho is not installed on this Pi. Please install it first with its instalar.sh."
+ZAF_NOT_RUNNING = "🃏 The game is not running. On the Pi:\n\n{command}"
+ZAF_OLD_GAME = "🃏 The game cannot create tables yet. Please update it first: /zafarrancho update"
+ZAF_BAD_KEY = "🃏 The game did not accept the code for creating tables. Please check datos/clave.txt on the Pi."
+ZAF_SAID_NO = "🃏 The game declined {why}. Please try again in a minute."
+ZAF_NO_ADDRESS = ("🃏 Table {code} is ready, but the Pi's ts.net address could not be found. "
+                  "Please send it once, like this:\n/zafarrancho https://pi.tailnet.ts.net")
+ZAF_BAD_ADDRESS = "🃏 That does not look like an address. For example: /zafarrancho https://pi.tailnet.ts.net"
+ZAF_SAVED = "🃏 Saved. Send /zafarrancho whenever you would like a table."

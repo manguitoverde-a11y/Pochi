@@ -73,10 +73,10 @@ async def test_a_saved_address_wins_over_tailscale(tmp_path):
 
 
 @pytest.mark.parametrize("trouble, says", [
-    ("no game", "isn't installed"),
-    ("off", "isn't running"),
-    ("old game", "update the game"),
-    ("bad key", "code for creating tables"),
+    ("no game", lambda: M.ZAF_NOT_INSTALLED),
+    ("off", lambda: M.ZAF_NOT_RUNNING.format(command=Z.RESTART)),
+    ("old game", lambda: M.ZAF_OLD_GAME),
+    ("bad key", lambda: M.ZAF_BAD_KEY),
 ])
 async def test_trouble_says_what_to_do(tmp_path, trouble, says):
     folder, unit = game(tmp_path)
@@ -88,8 +88,9 @@ async def test_trouble_says_what_to_do(tmp_path, trouble, says):
             raise ConnectionRefusedError
         return {"old game": 404, "bad key": 403}.get(trouble, 200), {}
 
-    with pytest.raises(Z.GameTrouble, match=says):
+    with pytest.raises(Z.GameTrouble) as e:
         await Z.new_table(folder=folder, unit=unit, post=post, runner=Runner(RunResult(0, STATUS, "")))
+    assert str(e.value) == says()   # 💬 in her voice and language, like everything she says
 
 
 async def test_without_a_public_address_she_says_how_to_add_one(tmp_path):
@@ -98,8 +99,20 @@ async def test_without_a_public_address_she_says_how_to_add_one(tmp_path):
     async def post(url, body):
         return 200, {"codigo": "RANA-1000"}
 
-    with pytest.raises(Z.GameTrouble, match="/zafarrancho https://"):
+    with pytest.raises(Z.GameTrouble) as e:
         await Z.new_table(folder=folder, unit=unit, post=post, runner=Runner(RunResult(1, "", "")))
+    assert str(e.value) == M.ZAF_NO_ADDRESS.format(code="RANA-1000") and "/zafarrancho https://" in str(e.value)
+
+
+async def test_the_game_saying_no_passes_on_its_reason(tmp_path):
+    folder, unit = game(tmp_path)
+
+    async def post(url, body):
+        return 503, {"error": "Hay demasiadas mesas abiertas."}
+
+    with pytest.raises(Z.GameTrouble) as e:
+        await Z.new_table(folder=folder, unit=unit, post=post, runner=Runner(RunResult(0, STATUS, "")))
+    assert "Hay demasiadas mesas abiertas." in str(e.value)
 
 
 # ---- /zafarrancho update: the game's own actualizar.sh does the work and answers with one line of JSON ------
@@ -179,8 +192,9 @@ async def test_an_old_updater_is_never_run(tmp_path):
 
 
 async def test_no_game_on_this_pi(tmp_path):
-    with pytest.raises(Z.GameTrouble, match="isn't installed"):
+    with pytest.raises(Z.GameTrouble) as e:
         await Z.update(Script(), folder=tmp_path)
+    assert str(e.value) == M.ZAF_NOT_INSTALLED
 
 
 async def test_two_updates_never_run_at_once(tmp_path):
