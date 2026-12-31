@@ -154,7 +154,8 @@ HELP_PAGES = {
               "/adduser · /removeuser — dar o quitar acceso\n"
               "/info nombre — las estadísticas de alguien (envíe su antiguo stats.json para sumar lo de v1)\n"
               "/channel — dónde publica el botón 📢 Compartir\n"
-              "/zafarrancho — una mesa nueva de Zafarrancho, con su enlace",
+              "/zafarrancho — una mesa nueva de Zafarrancho, con su enlace\n"
+              "/zafarrancho update — la versión más nueva del juego",
     "upkeep": "🔧 Mantenimiento\n"
               "/update — la versión más nueva (las descargas en curso terminan primero)\n"
               "/cookies — las sesiones de las páginas\n"
@@ -384,3 +385,18 @@ WRAPPED_OPTED_OUT = "Entendido. No se lo enviaré el próximo año."
 
 ZAF_TABLE = ("🃏 Su mesa está lista.\nCódigo: {code}\n{link}\n"
              "Ábrala usted primero para que la mesa sea suya, y luego comparta el enlace.")
+ZAF_UPDATING = "🃏 Actualizando Zafarrancho. Un minuto, por favor."
+ZAF_UPDATED = "🃏 Zafarrancho está actualizado y funcionando.\n{changes}"
+ZAF_SAME = "🃏 Zafarrancho ya tiene la última versión."
+ZAF_LOSES = ("🃏 Esta versión cambia las cartas o las reglas.\n"
+             "Partidas a medias que se perderían: {n}\n¿Desea actualizar de todos modos?")
+ZAF_YES = "✅ Sí, actualizar"
+ZAF_NO = "✋ Más tarde"
+ZAF_KEPT = "🃏 Muy bien. No se cambió nada."
+ZAF_BY_HAND = "🃏 Esta actualización se hace en la Pi. {why}\nEjecute: {command}"
+ZAF_FIRST_BY_HAND = ("🃏 El juego todavía no puede actualizarse desde aquí. Solo por esta vez, en la Pi:\n"
+                     "{command}\nDespués de eso, yo me encargo.")
+ZAF_FAILED = "⚠️ No fue posible actualizar Zafarrancho. {why}"
+ZAF_UNSURE = ("⚠️ No es seguro que Zafarrancho se haya actualizado. Abra el juego para revisar. "
+              "Si no carga, en la Pi:\n{command}")
+ZAF_BUSY = "🃏 La actualización ya está en curso."

@@ -1,10 +1,13 @@
 """🃏 /zafarrancho: Pochi asks the boss's card game (on the same Pi) for an empty table and sends him the link."""
+import asyncio
 import json
 
 import pytest
 
 from pochi.core import zafarrancho as Z
+from pochi.core.errors import TimedOut
 from pochi.engines.runner import RunResult
+from pochi.text import messages as M
 
 pytestmark = pytest.mark.anyio
 
@@ -97,3 +100,108 @@ async def test_without_a_public_address_she_says_how_to_add_one(tmp_path):
 
     with pytest.raises(Z.GameTrouble, match="/zafarrancho https://"):
         await Z.new_table(folder=folder, unit=unit, post=post, runner=Runner(RunResult(1, "", "")))
+
+
+# ---- /zafarrancho update: the game's own actualizar.sh does the work and answers with one line of JSON ------
+
+class Script:
+    """The game's updater: remembers how it was called, answers with these results in turn."""
+    def __init__(self, *results):
+        self.results, self.calls = list(results), []
+
+    async def run(self, argv, *, timeout, stage, cwd=None, on_output=None):
+        self.calls.append(argv)
+        r = self.results.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+
+def says(code=0, noise="", **answer):
+    return RunResult(code, noise + json.dumps(answer, ensure_ascii=False) + "\n", "")
+
+
+def updatable(tmp_path):
+    (tmp_path / "actualizar.sh").write_text('#!/usr/bin/env bash\n[ "$1" = --bot ] && echo hi\n')
+    return tmp_path
+
+
+async def test_update_tells_what_changed(tmp_path):
+    folder = updatable(tmp_path)
+    s = Script(says(noise="bajando...\n", estado="listo", cambios=["Dados {nuevos}", "Sonidos"]))
+    reply = await Z.update(s, folder=folder)
+    assert s.calls == [["bash", str(folder / "actualizar.sh"), "--bot"]]   # never --si on its own
+    assert "• Dados {nuevos}\n• Sonidos" in reply.text and not reply.ask
+
+
+async def test_a_long_list_of_changes_is_cut(tmp_path):
+    reply = await Z.update(Script(says(estado="listo", cambios=[f"cambio {i}" for i in range(14)])),
+                           folder=updatable(tmp_path))
+    assert "cambio 9" in reply.text and "cambio 10" not in reply.text and "+4" in reply.text
+
+
+async def test_nothing_new(tmp_path):
+    reply = await Z.update(Script(says(estado="igual")), folder=updatable(tmp_path))
+    assert reply.text == M.ZAF_SAME and not reply.ask
+
+
+async def test_a_game_that_would_be_lost_is_asked_about_first(tmp_path):
+    folder = updatable(tmp_path)
+    s = Script(says(estado="partida", partidas=2), says(estado="listo", cambios=["Reglas"]))
+    first = await Z.update(s, folder=folder)
+    assert first.ask and "2" in first.text
+    second = await Z.update(s, confirmed=True, folder=folder)
+    assert s.calls[1][-2:] == ["--bot", "--si"] and not second.ask
+
+
+async def test_by_hand_and_failed_say_why(tmp_path):
+    folder = updatable(tmp_path)
+    hand = await Z.update(Script(says(estado="mano", mensaje="El juego está apagado.")), folder=folder)
+    assert "El juego está apagado." in hand.text and "actualizar.sh" in hand.text
+    failed = await Z.update(Script(says(1, estado="falla", mensaje="No hay internet.")), folder=folder)
+    assert "No hay internet." in failed.text
+
+
+@pytest.mark.parametrize("result", [
+    RunResult(1, "", "bash: oops /home/secret"), RunResult(0, "hola\n", ""), RunResult(0, "[1]\n", ""),
+    says(estado="otra cosa"), says(1, estado="listo"), TimedOut("zafarrancho", minutes=5)])
+async def test_an_answer_she_cant_read_is_never_called_a_success(tmp_path, result):
+    reply = await Z.update(Script(result), folder=updatable(tmp_path))
+    assert reply.text == M.ZAF_UNSURE.format(command=Z.BY_HAND) and not reply.ask
+
+
+async def test_an_old_updater_is_never_run(tmp_path):
+    """The old actualizar.sh ignores --bot and would end up asking for a password."""
+    (tmp_path / "actualizar.sh").write_text("git merge\n")
+    s = Script()
+    reply = await Z.update(s, folder=tmp_path)
+    assert s.calls == [] and reply.text == M.ZAF_FIRST_BY_HAND.format(command=Z.BY_HAND)
+
+
+async def test_no_game_on_this_pi(tmp_path):
+    with pytest.raises(Z.GameTrouble, match="isn't installed"):
+        await Z.update(Script(), folder=tmp_path)
+
+
+async def test_two_updates_never_run_at_once(tmp_path):
+    folder, go = updatable(tmp_path), asyncio.Event()
+
+    class Slow(Script):
+        async def run(self, *a, **k):
+            await go.wait()
+            return await super().run(*a, **k)
+
+    s = Slow(says(estado="igual"), says(estado="igual"))
+    first = asyncio.create_task(Z.update(s, folder=folder))
+    await asyncio.sleep(0)
+    assert (await Z.update(s, folder=folder)).text == M.ZAF_BUSY
+    go.set()
+    await first
+    assert len(s.calls) == 1
+    assert (await Z.update(s, folder=folder)).text == M.ZAF_SAME   # free again
+
+
+def test_an_old_yes_doesnt_count():
+    """The button said yes to losing THAT game: hours later there may be another one, so she checks again."""
+    assert Z.still_valid(asked=1000, now=1000 + 9 * 60)
+    assert not Z.still_valid(asked=1000, now=1000 + 11 * 60)

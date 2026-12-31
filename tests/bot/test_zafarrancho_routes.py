@@ -1,0 +1,73 @@
+"""🃏 /zafarrancho update obeys only the boss, and asks before a game is lost."""
+import datetime as dt
+from types import SimpleNamespace as NS
+
+import pytest
+
+pytest.importorskip("aiogram")
+from pochi.bot import routes_admin as R  # noqa: E402
+from pochi.core import zafarrancho as Z  # noqa: E402
+from pochi.text import messages as M  # noqa: E402
+
+pytestmark = pytest.mark.anyio
+BOSS, FRIEND = 1, 2
+
+
+class Msg:
+    def __init__(self, who=BOSS, age=0):
+        self.from_user, self.said, self.edits = NS(id=who), [], []
+        self.date = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=age)
+
+    async def answer(self, text, reply_markup=None, **_):
+        self.said.append((text, reply_markup))
+        return self
+
+    async def edit_text(self, text, reply_markup=None, **_):
+        self.edits.append((text, reply_markup))
+
+
+class Tap:
+    def __init__(self, data, who=BOSS, age=0):
+        self.data, self.from_user, self.message = data, NS(id=who), Msg(age=age)
+
+    async def answer(self, *a, **k):
+        pass
+
+
+APP = NS(settings=NS(admin_id=BOSS), runner=None)
+
+
+@pytest.fixture
+def ran(monkeypatch):
+    calls = []
+
+    async def update(runner, *, confirmed=False):
+        calls.append(confirmed)
+        return Z.Reply("lost?", ask=True) if not confirmed else Z.Reply("done")
+    monkeypatch.setattr(Z, "update", update)
+    return calls
+
+
+async def test_a_friend_cant_update_the_game(ran):
+    m, tap = Msg(FRIEND), Tap("zaf:yes", FRIEND)
+    await R.zafarrancho_cmd(m, NS(args="update"), APP)
+    await R.zafarrancho_answer(tap, APP)
+    assert ran == [] and m.said == [(M.NO_LINK, None)] and tap.message.said == tap.message.edits == []
+
+
+async def test_the_boss_is_asked_with_buttons(ran):
+    m = Msg()
+    await R.zafarrancho_cmd(m, NS(args=" Update "), APP)
+    text, buttons = m.said[-1]
+    assert ran == [False] and text == "lost?"
+    assert [b.callback_data for row in buttons.inline_keyboard for b in row] == ["zaf:yes", "zaf:no"]
+
+
+async def test_yes_updates_no_leaves_it_and_an_old_yes_asks_again(ran):
+    yes, no, old = Tap("zaf:yes"), Tap("zaf:no"), Tap("zaf:yes", age=3600)
+    for tap in (yes, no, old):
+        await R.zafarrancho_answer(tap, APP)
+    assert ran == [True, False]
+    assert yes.message.said[-1] == ("done", None) and no.message.edits == [(M.ZAF_KEPT, None)]
+    # a new message: an edited one keeps its old date, so its button would never count
+    assert old.message.said[-1][0] == "lost?" and old.message.said[-1][1]

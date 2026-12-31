@@ -555,12 +555,17 @@ async def aitest_star(cb: CallbackQuery, app: AppState) -> None:
 
 @router.message(Command("zafarrancho"))
 async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppState) -> None:
-    """🃏 The boss: a new Zafarrancho table and its link. `/zafarrancho https://…` saves the game's address."""
+    """🃏 The boss: a new Zafarrancho table and its link. `/zafarrancho update` updates the game,
+    `/zafarrancho https://…` saves its address."""
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
     from ..core import zafarrancho
     arg = (command.args or "").strip()
+    if arg.lower() in ("update", "actualizar"):
+        await message.answer(M.ZAF_UPDATING)
+        await _update_game(message, app)
+        return
     if arg:
         if not re.fullmatch(r"https://[\w.-]+/?", arg):
             await message.answer("🃏 That doesn't look like an address. Example: /zafarrancho https://your-pi.ts.net")
@@ -578,6 +583,30 @@ async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppStat
     from aiogram.types import LinkPreviewOptions
     await message.answer(M.ZAF_TABLE.format(code=table.code, link=table.link),
                          link_preview_options=LinkPreviewOptions(is_disabled=True))
+
+
+async def _update_game(message: Message, app: AppState, confirmed: bool = False) -> None:
+    from ..core import zafarrancho
+    try:
+        reply = await zafarrancho.update(app.runner, confirmed=confirmed)
+    except zafarrancho.GameTrouble as e:
+        reply = zafarrancho.Reply(str(e))
+    rows = [[(M.ZAF_YES, "zaf:yes")], [(M.ZAF_NO, "zaf:no")]]
+    await message.answer(reply.text, reply_markup=keyboard(rows) if reply.ask else None)
+
+
+@router.callback_query(F.data.in_({"zaf:yes", "zaf:no"}))
+async def zafarrancho_answer(cb: CallbackQuery, app: AppState) -> None:
+    """The boss answers "a game would be lost, update anyway?"."""
+    await cb.answer()
+    if not is_admin(cb.from_user.id, app.settings):
+        return
+    if cb.data == "zaf:no":
+        await cb.message.edit_text(M.ZAF_KEPT)
+        return
+    from ..core import zafarrancho
+    await cb.message.edit_text(M.ZAF_UPDATING)
+    await _update_game(cb.message, app, zafarrancho.still_valid(cb.message.date.timestamp(), time.time()))
 
 
 @router.message(Command("phrases"))

@@ -578,7 +578,8 @@ HELP_PAGES = {
               "/adduser · /removeuser — let someone in or out\n"
               "/info name — someone's stats (send their old stats.json to add v1 numbers)\n"
               "/channel — where the 📢 Share button posts\n"
-              "/zafarrancho — a new Zafarrancho table, with its link 🃏",
+              "/zafarrancho — a new Zafarrancho table, with its link 🃏\n"
+              "/zafarrancho update — get the newest version of the game",
     "upkeep": "🔧 upkeep\n"
               "/update — get the newest me (running downloads finish first)\n"
               "/cookies — site logins\n"
@@ -950,3 +951,18 @@ WRAPPED_OPTED_OUT = "okiii, no wrapped for u next year 🙈 still love u tho"
 
 ZAF_TABLE = ("🃏 your table's ready, boss\ncode: {code}\n👉 {link}\n"
              "tap it first so the table's yours, then send the link to your friends 💕")
+ZAF_UPDATING = "🃏 updating zafarrancho, gimme a minute…"
+ZAF_UPDATED = "🃏 zafarrancho's updated and running, boss 💕\n{changes}"
+ZAF_SAME = "🃏 zafarrancho already has the newest version ✨"
+ZAF_LOSES = ("🃏 wait, boss! this version changes the cards or the rules.\n"
+             "games in progress that would be lost: {n}\nupdate anyway?")
+ZAF_YES = "✅ update anyway"
+ZAF_NO = "✋ not now"
+ZAF_KEPT = "🃏 okay, i didn't touch anything 💕"
+ZAF_BY_HAND = "🃏 this one needs you on the Pi. {why}\nrun: {command}"
+ZAF_FIRST_BY_HAND = ("🃏 the game doesn't know how to update from here yet. just this once, on the Pi:\n"
+                     "{command}\nafter that, i've got it 💕")
+ZAF_FAILED = "⚠️ couldn't update zafarrancho. {why}"
+ZAF_UNSURE = ("⚠️ i can't tell if zafarrancho updated. open the game to check, "
+              "and if it's down, on the Pi:\n{command}")
+ZAF_BUSY = "🃏 already updating it, boss, one sec"
