@@ -85,6 +85,8 @@ This page records what has been built, what has been fixed along the way, and wh
   translated to the person's language with the official DeepL API (it takes .srt files directly; free plan),
   then burned in. Needs the boss's free DeepL key, sent once like the other secrets (never logged). Not the
   subtitlestranslator.com website: no API, so automating it would break with any change to the page.
+  The free key is a **one-time 1 million characters** (no monthly refill): send DeepL only the spoken words, never
+  the timing lines, and show the boss how many characters are left before each translation (~10–15 movies).
 - [ ] 🦝 **Code names in the logs.** An option to show a funny, fixed code name (adjective + animal: "Special Raccoon", "Sleepy Axolotl") instead of a friend's name in `pochi-logs`. Always the same name per friend; only the boss can see who's who (a boss-only list). Plain ASCII in the log.
 - [ ] 🧹 **Retire `vid_down`.** Remove the old start-up shim now that every Pi runs the new service.
 - [ ] 📝 **Releases with notes.** Tagged versions, and `/update` showing what's new before it restarts.
