@@ -222,17 +222,31 @@ class InstagramGuard:
         total = rest + ahead * gap
         return total or None
 
-    async def resolve_share(self, url: str, http) -> str:
+    async def resolve_share(self, url: str, http, cookies=None) -> str:
+        """A share link (what the Instagram app copies) → the post it points to. Opened like a stranger first;
+        with her account only if Instagram wants a login and the account can be used."""
         s = await self.status()
-        self._raise_for(s)
+        if s.state in ("cooling", "budget"):
+            self._raise_for(s)
         if s.state == "waiting" and s.until:
             await asyncio.sleep(max(0.0, s.until - self.clock()))
         try:
-            final = await http.final_url(url, headers={"User-Agent": ua_for_cookies(self.settings.ig_cookies) or self.settings.ig_user_agent},
-                                         cookie_file=self.settings.ig_cookies, timeout=20)
+            log.info("instagram: opening a share link without the account")
+            final = await http.final_url(url, headers={"User-Agent": self.settings.ig_user_agent}, timeout=20)
+            if detect_session_death(SITE, final) and cookies is not None:
+                if await self.paused():
+                    raise InstagramResting()
+                if await self.sessions.needs_cookies(SITE):
+                    raise SessionExpired(SITE)
+                log.info("instagram: opening a share link with the account")
+                final = await http.final_url(url, headers={"User-Agent": ua_for_cookies(cookies)
+                                                           or self.settings.ig_user_agent},
+                                             cookie_file=cookies, timeout=20)
+                if detect_session_death(SITE, final):   # even her account got the login page: a warning
+                    await self.inspect("redirect to login", account=True)
         finally:
             await self.end_request()
-        if detect_session_death(SITE, final):  # redirected to the login page: session is dead
+        if detect_session_death(SITE, final):   # no cookies at all: only the boss can help
             changed = await self.sessions.mark_needs_cookies(SITE)
             raise SessionExpired(SITE, first_detection=changed)
         p = urlsplit(final)

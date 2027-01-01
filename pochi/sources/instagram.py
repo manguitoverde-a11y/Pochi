@@ -3,6 +3,8 @@
 First without cookies (her account isn't used), then with her account only if the post needs it."""
 from __future__ import annotations
 
+import logging
+
 from pathlib import Path
 
 from ..browsers import ua_for_cookies
@@ -15,6 +17,8 @@ from .base import BaseSource, existing, first_info, host_in, items_from, path_pa
 
 _KINDS = {"p": "p", "reel": "reel", "reels": "reel", "tv": "tv"}
 
+
+log = logging.getLogger(__name__)
 
 def instagram_caption(user: str | None, description: str | None, story: bool) -> str:
     """Posts: 📸 Post • @user + the description. Stories: 📸 Story • @user."""
@@ -61,7 +65,8 @@ class Instagram(BaseSource):
             raise Unsupported("instagram url is not a post, reel or story")
         keys = []
         if path_parts(url)[0] == "share":
-            url = self.normalize(await ctx.ig_guard.resolve_share(url, ctx.http))
+            url = self.normalize(await ctx.ig_guard.resolve_share(url, ctx.http,
+                                                                  cookies=existing(ctx.settings.ig_cookies)))
             if not self.is_downloadable(url):
                 raise Unsupported("share link did not resolve to a post")
             keys.append(url)
@@ -72,6 +77,7 @@ class Instagram(BaseSource):
             out = None
             if cookies is None or await guard.stranger_ok() or not await guard.account_ready():
                 # 1. like a stranger visiting: no cookies, so her account isn't used at all
+                log.info("instagram: trying without the account")
                 res = await self._run(ctx, url, workdir / "a", None)
                 try:
                     out = gallerydl.result_to_output(res, workdir / "a")
@@ -84,6 +90,7 @@ class Instagram(BaseSource):
             if out is None:
                 # 2. only if it has to: with her account (stops here if ⏸️ paused, logged out or out of today's budget)
                 await guard.use_account()
+                log.info("instagram: trying with the account")
                 res = await self._run(ctx, url, workdir / "b", cookies)
                 await guard.inspect(res.stderr)   # a warning pauses the account on the spot
                 out = gallerydl.result_to_output(res, workdir / "b")

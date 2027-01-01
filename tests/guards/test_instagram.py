@@ -3,7 +3,7 @@ import random
 import pytest
 
 from pochi.config import load_settings
-from pochi.core.errors import SessionExpired, SiteCoolingDown
+from pochi.core.errors import InstagramResting, SessionExpired, SiteCoolingDown
 from pochi.guards.instagram import InstagramGuard
 from pochi.guards.session import SessionState, detect_rate_limit, detect_session_death
 from pochi.storage.db import Database
@@ -136,11 +136,40 @@ async def test_share_resolution_counts_pacing_not_budget(db, clock):
     assert st.state == "waiting" and st.used_today == 0
 
 
-async def test_share_blocked_when_needs_cookies(db, clock):
+class LoginWallHttp(FakeHttp):
+    """Without cookies Instagram sends the stranger to the login page; with them, to the reel."""
+    async def final_url(self, url, *, headers=None, cookie_file=None, timeout=20):
+        self.calls.append((url, dict(headers or {}), cookie_file))
+        return "https://www.instagram.com/reel/ABC/" if cookie_file else "https://www.instagram.com/accounts/login/?next=x"
+
+
+async def test_a_share_link_opens_without_the_account_first(db, clock):
+    """Share links (what the Instagram app copies) gave up on the spot when her account was logged out, and
+    always used the account: the 1-second failure the boss saw."""
     g = guard(db, clock)
     await SessionState(db, clock).mark_needs_cookies("instagram")
+    http = FakeHttp()
+    assert await g.resolve_share("https://www.instagram.com/share/xyz", http) == "https://www.instagram.com/reel/ABC/"
+    assert len(http.calls) == 1 and http.calls[0][2] is None       # no cookies: her account wasn't used
+
+
+async def test_a_share_link_uses_the_account_only_if_it_has_to(db, clock, tmp_path):
+    g = guard(db, clock)
+    http = LoginWallHttp()
+    out = await g.resolve_share("https://www.instagram.com/share/xyz", http, cookies=tmp_path / "c.txt")
+    assert out == "https://www.instagram.com/reel/ABC/" and [c[2] for c in http.calls] == [None, tmp_path / "c.txt"]
+
+
+async def test_a_share_link_behind_a_login_with_no_usable_account(db, clock, tmp_path):
+    g = guard(db, clock)
+    await g.set_paused(True)
+    with pytest.raises(InstagramResting):
+        await g.resolve_share("https://www.instagram.com/share/xyz", LoginWallHttp(), cookies=tmp_path / "c.txt")
+    await g.set_paused(False)
+    await SessionState(db, clock).mark_needs_cookies("instagram")
     with pytest.raises(SessionExpired):
-        await g.resolve_share("https://www.instagram.com/share/xyz", FakeHttp())
+        await g.resolve_share("https://www.instagram.com/share/xyz", LoginWallHttp(), cookies=tmp_path / "c.txt")
+    assert await g.paused() is None                              # a stranger's login wall pauses nothing
 
 
 def test_detectors():
@@ -288,3 +317,9 @@ async def test_the_rest_caused_by_stranger_tries_is_lifted_once(db, clock):
     await db.site_state_put(st)
     await g.lift_stranger_rest_once()
     assert (await g.status()).state == "cooling"
+
+
+def test_no_broken_site_alert_for_a_session_the_boss_already_heard_about():
+    from pochi.core.metrics import broken_alert
+    rs = [{"ok": 0, "error": "Instagram session expired (send new cookies with /cookies)", "domain": "instagram.com"}] * 5
+    assert broken_alert("instagram", rs) is None

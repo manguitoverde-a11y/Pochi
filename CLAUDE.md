@@ -178,6 +178,9 @@ Every user-facing line lives in **four files with the same keys and the same `{p
 - Instagram tells cookie-less visitors to wait a lot: that is **not** a rest for Instagram (it once grew to 12 h and
   blocked every link). It only turns cookie-less tries off for 6 h (kv `ig_stranger_rest_until`); links go straight
   to the account meanwhile.
+- Share links (`instagram.com/share/…`, what the app copies) are opened without the account first too
+  (`guard.resolve_share(..., cookies=)`); when the account can't be used, cookie-less tries always happen. Log lines
+  say which way she tried ("trying without/with the account").
 - 🕵️ Any site that turns yt-dlp away for not being a browser (403, Cloudflare: `ytdlp.looks_blocked`) gets one more
   try as Chrome (`--impersonate chrome`, curl_cffi from `yt-dlp[curl-cffi]`).
 - Reddit blocks logged-out access and rate-limits the boss's account and home IP. Don't promise fixes that
