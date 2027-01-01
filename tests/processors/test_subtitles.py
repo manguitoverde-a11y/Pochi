@@ -147,3 +147,18 @@ def test_the_log_shows_a_bar_and_time_left():
     assert S.burn_line(95, elapsed_s=3800) == "Subtitles: burning in [##########] 95%, about 3 min left"
     assert S.burn_line(1, elapsed_s=0) == "Subtitles: burning in [----------] 1%"
     assert all(ord(c) < 128 for c in S.burn_line(50, 100))
+
+
+def test_a_burn_aims_under_the_size_limit_in_one_go():
+    """A 2-hour movie with big files on (2 GB): never more than ~1.95 Mbps of picture, so it fits without
+    a second re-make afterwards."""
+    args = S.size_cap(7200, 2_000_000_000)
+    assert args[0] == "-maxrate" and args[2] == "-bufsize"
+    v = int(args[1].rstrip("k"))
+    assert 1800 <= v <= 2000 and args[3] == f"{2 * v}k"
+    assert (v + 160) * 1000 / 8 * 7200 <= 2_000_000_000                  # picture + sound fit
+    assert S.size_cap(None, 2_000_000_000) == [] and S.size_cap(0, 2_000_000_000) == []
+
+
+def test_short_clips_are_not_held_back():
+    assert S.size_cap(60, 2_000_000_000) == []                           # a minute could never reach 2 GB

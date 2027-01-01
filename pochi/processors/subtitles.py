@@ -135,6 +135,27 @@ def burn_line(pct: float, elapsed_s: float) -> str:
     return line
 
 
+AUDIO_KBPS = 160
+
+
+def _limit(settings) -> int:
+    """What the burned video must fit in: her upload limit with big files on, else the ~40 MB squeeze."""
+    return settings.max_upload_bytes if settings.big_files else settings.squeeze_to_bytes
+NO_CAP_KBPS = 8000   # 720p at CRF 23 never needs more than this: a cap above it changes nothing
+
+
+def size_cap(duration: float | None, limit_bytes: int) -> list[str]:
+    """📏 Burning re-makes the whole video anyway, so it aims under the size limit in the same go (no second,
+    hours-long re-make to shrink it afterwards): the most picture per second that still fits, with room to spare."""
+    if not duration:
+        return []
+    kbps = int(limit_bytes * 0.95 * 8 / duration / 1000) - AUDIO_KBPS
+    if kbps >= NO_CAP_KBPS:
+        return []
+    kbps = max(kbps, 150)
+    return ["-maxrate", f"{kbps}k", "-bufsize", f"{2 * kbps}k"]
+
+
 async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) -> MediaItem:
     work = video.parent
     if fonts_missing():
@@ -166,8 +187,8 @@ async def burn(ctx: JobContext, video: Path, subs: Path, offset: float = 0.0) ->
           f"subtitles=filename={clean.name}:charenc=UTF-8:force_style='Fontsize=22,Outline=2'")
     cmd = ["nice", "-n", "15", "ffmpeg", "-y", "-v", "error", "-nostats", "-progress", "pipe:1",
            "-i", str(video), "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf,
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-           "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart", str(out)]
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", *size_cap(duration, _limit(ctx.settings)),
+           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", f"{AUDIO_KBPS}k", "-ac", "2", "-movflags", "+faststart", str(out)]
     res = await ctx.runner.run(cmd, timeout=max(1800, 900 + duration * 5) if duration else 3 * 3600,
                                stage="subtitles", cwd=work, on_output=on_line)
     if res.returncode != 0 or not out.exists():
