@@ -198,6 +198,9 @@ Every user-facing line lives in **four files with the same keys and the same `{p
 - `/zafarrancho update` (boss only) runs the game's own `~/zafarrancho/actualizar.sh --bot`: no sudo, no questions,
   last line is JSON (`listo`, `igual`, `partida`, `mano`, `falla`; see `core/zafarrancho.py`). `partida` means a game
   would be lost: she asks with buttons, and only a fresh yes (10 min) adds `--si`. The game repo owns that script.
+- `/zafarrancho partidas` (boss only, private chat only) sends him the saved games as one `.json.gz` file
+  (`POST /api/estudio`, same key; 204 = none yet, 404 = the game is too old). No names or chat inside, and nothing is
+  ever sent without him asking.
 
 ## 🎁 Seasonal
 

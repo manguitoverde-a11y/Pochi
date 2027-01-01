@@ -90,3 +90,27 @@ async def test_the_table_message_vanishes_after_ten_minutes(monkeypatch):
 
 async def _none():
     return None
+
+
+async def test_only_the_boss_gets_the_saved_games_and_only_in_private(monkeypatch):
+    asked = []
+
+    async def saved_games():
+        asked.append(1)
+        return Z.Games(b"\x1f\x8bgames", 3)
+    monkeypatch.setattr(Z, "saved_games", saved_games)
+
+    class Files(Msg):
+        def __init__(self, who=BOSS, chat="private"):
+            super().__init__(who)
+            self.chat, self.files = NS(type=chat), []
+
+        async def answer_document(self, document, caption=None, **_):
+            self.files.append((document.data, document.filename, caption))
+
+    friend, boss, group = Files(FRIEND), Files(), Files(chat="group")
+    for m in (friend, boss, group):
+        await R.zafarrancho_cmd(m, NS(args="partidas"), APP)
+    assert friend.files == group.files == [] and asked == [1]
+    assert friend.said == [(M.NO_LINK, None)] and group.said == [(M.ZAF_GAMES_PRIVATE, None)]
+    assert boss.files == [(b"\x1f\x8bgames", Z.GAMES_FILE, M.ZAF_GAMES.format(n=3))]

@@ -7,6 +7,9 @@ The key is read from the game's own folder, never typed or logged. Whoever opens
 /zafarrancho update runs the game's own updater, `actualizar.sh --bot [--si]`: no questions, no sudo. Its last line
 is JSON: {"estado": "listo" (+ cambios) | "igual" | "partida" (+ partidas) | "mano" (+ mensaje) | "falla" (+ mensaje)}.
 --si (a game may be lost) is only sent after the boss taps yes.
+
+/zafarrancho partidas: POST /api/estudio with the same key -> every saved game in one .json.gz (no names, no chat;
+header x-partidas = how many), 204 if there are none yet. It goes to the boss only, when he asks.
 """
 from __future__ import annotations
 
@@ -31,6 +34,8 @@ UPDATE_TIMEOUT = 300
 YES_LASTS = 600      # seconds a "yes, update anyway" button is good for
 SHOWN = 10           # changes listed after an update
 BY_HAND = "bash ~/zafarrancho/actualizar.sh"
+GAMES_FILE = "partidas-zafarrancho.json.gz"
+TELEGRAM_MAX = 49 * 1024 * 1024   # what a bot may send
 RESTART = "sudo systemctl restart zafarrancho"
 _updating = asyncio.Lock()
 
@@ -75,12 +80,49 @@ async def post_json(url: str, body: dict) -> tuple[int, dict]:
     return await asyncio.to_thread(go)
 
 
-async def new_table(*, runner, folder: Path = FOLDER, unit: Path = UNIT, post=post_json,
-                    address: str | None = None) -> Table:
+async def post_file(url: str, body: dict) -> tuple[int, bytes, str]:
+    def go():
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                     headers={"content-type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, r.read(TELEGRAM_MAX + 1), r.headers.get("x-partidas", "")
+        except urllib.error.HTTPError as e:
+            return e.code, b"", ""
+    return await asyncio.to_thread(go)
+
+
+def _key(folder: Path) -> str:
     try:
-        key = (folder / "datos" / "clave.txt").read_text().strip()
+        return (folder / "datos" / "clave.txt").read_text().strip()
     except OSError:
         raise GameTrouble(M.ZAF_NOT_INSTALLED) from None
+
+
+@dataclass
+class Games:
+    data: bytes
+    count: int
+
+
+async def saved_games(*, folder: Path = FOLDER, unit: Path = UNIT, post=post_file) -> Games:
+    """Every game with people in it, as the game's own .json.gz."""
+    key = _key(folder)
+    try:
+        status, data, count = await post(f"http://127.0.0.1:{_port(unit)}/api/estudio", {"clave": key})
+    except (OSError, asyncio.TimeoutError):
+        raise GameTrouble(M.ZAF_NOT_RUNNING.format(command=RESTART)) from None
+    trouble = {204: M.ZAF_NO_GAMES, 404: M.ZAF_OLD_FOR_GAMES, 403: M.ZAF_BAD_KEY}.get(status)
+    if trouble or status != 200:
+        raise GameTrouble(trouble or M.ZAF_SAID_NO.format(why="").replace(" .", "."))
+    if len(data) > TELEGRAM_MAX:
+        raise GameTrouble(M.ZAF_GAMES_TOO_BIG)
+    return Games(data, int(count) if count.isdigit() else 0)
+
+
+async def new_table(*, runner, folder: Path = FOLDER, unit: Path = UNIT, post=post_json,
+                    address: str | None = None) -> Table:
+    key = _key(folder)
     try:
         status, answer = await post(f"http://127.0.0.1:{_port(unit)}/api/mesa", {"clave": key})
     except (OSError, asyncio.TimeoutError):

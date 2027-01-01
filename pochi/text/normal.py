@@ -154,7 +154,8 @@ HELP_PAGES = {
               "/info name — someone's stats (send their old stats.json to add v1 numbers)\n"
               "/channel — where the 📢 Share button posts\n"
               "/zafarrancho — a new Zafarrancho table, with its link\n"
-              "/zafarrancho update — get the newest version of the game",
+              "/zafarrancho update — get the newest version of the game\n"
+              "/zafarrancho partidas — your saved games, in a file",
     "upkeep": "🔧 Upkeep\n"
               "/update — get the newest version (running downloads finish first)\n"
               "/cookies — site logins\n"
@@ -417,6 +418,13 @@ ZAF_NO_ADDRESS = ("🃏 Table {code} is ready, but the Pi's ts.net address could
                   "Please send it once, like this:\n/zafarrancho https://pi.tailnet.ts.net")
 ZAF_BAD_ADDRESS = "🃏 That does not look like an address. For example: /zafarrancho https://pi.tailnet.ts.net"
 ZAF_SAVED = "🃏 Saved. Send /zafarrancho whenever you would like a table."
+ZAF_GAMES = ("🃏 Your saved games: {n}.\n\nThey carry no names and no chat, only the plays. Please "
+             "give this file to Claude so the bots can learn.")
+ZAF_NO_GAMES = "🃏 There are no saved games yet. They appear once people have played."
+ZAF_OLD_FOR_GAMES = "🃏 The game cannot share its saved games yet. Please update it first: /zafarrancho update"
+ZAF_GAMES_TOO_BIG = ("🃏 The saved games are too large for Telegram. Please download them from the game's "
+                     "Partidas page.")
+ZAF_GAMES_PRIVATE = "🃏 Please ask for that in our private chat."
 
 STATUS_IG_STRANGER_ON = "🔓 Without the account: trying"
 STATUS_IG_STRANGER_REST = "🔓 Without the account: paused\n  until {time} (account only)"

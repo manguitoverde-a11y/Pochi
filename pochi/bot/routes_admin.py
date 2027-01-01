@@ -559,7 +559,7 @@ TABLE_STAYS_S = 10 * 60   # 🃏 the table's link stays this long, then vanishes
 @router.message(Command("zafarrancho"))
 async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppState) -> None:
     """🃏 The boss: a new Zafarrancho table and its link. `/zafarrancho update` updates the game,
-    `/zafarrancho https://…` saves its address."""
+    `/zafarrancho partidas` sends the saved games as a file, `/zafarrancho https://…` saves its address."""
     if not is_admin(message.from_user.id, app.settings):
         await message.answer(M.NO_LINK)
         return
@@ -568,6 +568,9 @@ async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppStat
     if arg.lower() in ("update", "actualizar"):
         await message.answer(M.ZAF_UPDATING)
         await _update_game(message, app)
+        return
+    if arg.lower() in ("partidas", "games"):
+        await _send_games(message)
         return
     if arg:
         if not re.fullmatch(r"https://[\w.-]+/?", arg):
@@ -587,6 +590,21 @@ async def zafarrancho_cmd(message: Message, command: CommandObject, app: AppStat
     tidy(after=TABLE_STAYS_S)   # 🧹 vanishes like her other replies, but gives the boss time to share the link
     await message.answer(M.ZAF_TABLE.format(code=table.code, link=table.link),
                          link_preview_options=LinkPreviewOptions(is_disabled=True))
+
+
+async def _send_games(message: Message) -> None:
+    from ..core import zafarrancho
+    if message.chat.type != "private":
+        await message.answer(M.ZAF_GAMES_PRIVATE)
+        return
+    try:
+        games = await zafarrancho.saved_games()
+    except zafarrancho.GameTrouble as e:
+        await message.answer(str(e))
+        return
+    log.info("zafarrancho: sent the saved games to the boss (%d)", games.count)
+    await message.answer_document(BufferedInputFile(games.data, zafarrancho.GAMES_FILE),
+                                  caption=M.ZAF_GAMES.format(n=games.count))
 
 
 async def _update_game(message: Message, app: AppState, confirmed: bool = False) -> None:

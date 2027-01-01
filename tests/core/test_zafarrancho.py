@@ -219,3 +219,66 @@ def test_an_old_yes_doesnt_count():
     """The button said yes to losing THAT game: hours later there may be another one, so she checks again."""
     assert Z.still_valid(asked=1000, now=1000 + 9 * 60)
     assert not Z.still_valid(asked=1000, now=1000 + 11 * 60)
+
+
+# ---- /zafarrancho partidas: the games people played, as one file for the boss ------------------------------
+
+async def test_the_saved_games_come_as_one_file(tmp_path):
+    folder, unit = game(tmp_path, port=80)
+    asked = []
+
+    async def post(url, body):
+        asked.append((url, body))
+        return 200, b"\x1f\x8bgames", "3"
+
+    games = await Z.saved_games(folder=folder, unit=unit, post=post)
+    assert games.data == b"\x1f\x8bgames" and games.count == 3
+    assert asked == [("http://127.0.0.1:80/api/estudio", {"clave": "abc123"})]   # on the Pi itself
+
+
+@pytest.mark.parametrize("status, says", [
+    (204, lambda: M.ZAF_NO_GAMES),
+    (404, lambda: M.ZAF_OLD_FOR_GAMES),
+    (403, lambda: M.ZAF_BAD_KEY),
+    (500, lambda: M.ZAF_SAID_NO.format(why="").replace(" .", ".")),
+    (200, lambda: M.ZAF_GAMES_TOO_BIG),
+    (None, lambda: M.ZAF_NOT_RUNNING.format(command=Z.RESTART)),
+])
+async def test_no_saved_games_says_why(tmp_path, monkeypatch, status, says):
+    folder, unit = game(tmp_path)
+    monkeypatch.setattr(Z, "TELEGRAM_MAX", 4)
+
+    async def post(url, body):
+        if status is None:
+            raise ConnectionRefusedError
+        return status, b"12345", "1"
+
+    with pytest.raises(Z.GameTrouble) as e:
+        await Z.saved_games(folder=folder, unit=unit, post=post)
+    assert str(e.value) == says()
+
+
+async def test_the_real_request_reads_the_file_and_its_count():
+    import http.server
+    import threading
+
+    class Game(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            ok = json.loads(self.rfile.read(int(self.headers["content-length"]))) == {"clave": "abc123"}
+            self.send_response(200 if ok else 403)
+            self.send_header("x-partidas", "2")
+            self.end_headers()
+            self.wfile.write(b"\x1f\x8b")
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Game)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/api/estudio"
+        assert await Z.post_file(url, {"clave": "abc123"}) == (200, b"\x1f\x8b", "2")
+        assert (await Z.post_file(url, {"clave": "no"}))[0] == 403
+    finally:
+        server.shutdown()
+        server.server_close()
