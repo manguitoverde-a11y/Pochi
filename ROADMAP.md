@@ -75,17 +75,17 @@ This page records what has been built, what has been fixed along the way, and wh
 
 ## 🔜 Next
 
-### Subtitles
+### Up first
 - [ ] 💬 **/subs with buttons** (boss approved, Jan 2027; to build later). Reply `/subs` to a video and she asks
   **📜 sacar los que trae** (pull out the subtitles inside, in the person's language, as a .srt, via `inner_subs`)
   or **🔥 quemar un archivo** (she waits 10 min for their next .srt, then burns it). Replying with a .srt already
   attached asks **📎 como archivo** / **🔥 quemarlos** instead of reading the subtitle-style setting, and that
   setting goes away (option A).
+- [ ] 🦝 **Code names in the logs.** An option to show a funny, fixed code name (adjective + animal: "Special Raccoon", "Sleepy Axolotl") instead of a friend's name in `pochi-logs`. Always the same name per friend; only the boss can see who's who (a boss-only list). Plain ASCII in the log.
 
 ### Privacy
 - [ ] **`/forgetme`.** Anyone can erase their own statistics, streak, settings and name from Pochi, with one confirmation.
 - [ ] **Encrypted backups.** Backups carry friends' names and numbers; protect them with a passphrase only the boss knows.
-- [ ] **Code names in the logs.** An option to show a funny, fixed code name (adjective + animal: "Special Raccoon", "Sleepy Axolotl") instead of a friend's name in `pochi-logs`. Always the same name per friend; only the boss can see who's who (a boss-only list). Plain ASCII in the log.
 - [ ] **Retention limits.** Statistics older than a chosen period are summarised and the details discarded.
 - [ ] **A privacy check in the tests.** A test that scans every log message for links, IDs and names, so nothing new can leak by accident.
 
