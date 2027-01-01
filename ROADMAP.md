@@ -75,6 +75,11 @@ This page records what has been built, what has been fixed along the way, and wh
 
 ## 🔜 Next
 
+- 💬 **/subs with buttons** (boss approved, Jan 2027; to build later). Reply `/subs` to a video and she asks
+  **📜 sacar los que trae** (pull out the subtitles inside, in the person's language, as a .srt, via `inner_subs`)
+  or **🔥 quemar un archivo** (she waits 10 min for their next .srt, then burns it). Replying with a .srt already
+  attached asks **📎 como archivo** / **🔥 quemarlos** instead of reading the subtitle-style setting, and that
+  setting goes away (option A).
 ### Privacy
 - [ ] **`/forgetme`.** Anyone can erase their own statistics, streak, settings and name from Pochi, with one confirmation.
 - [ ] **Encrypted backups.** Backups carry friends' names and numbers; protect them with a passphrase only the boss knows.
