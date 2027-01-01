@@ -81,6 +81,10 @@ This page records what has been built, what has been fixed along the way, and wh
   or **🔥 quemar un archivo** (she waits 10 min for their next .srt, then burns it). Replying with a .srt already
   attached asks **📎 como archivo** / **🔥 quemarlos** instead of reading the subtitle-style setting, and that
   setting goes away (option A).
+  Third button: **🌐 traducir y quemar**: the English subtitles inside the movie (or the .srt they send) are
+  translated to the person's language with the official DeepL API (it takes .srt files directly; free plan),
+  then burned in. Needs the boss's free DeepL key, sent once like the other secrets (never logged). Not the
+  subtitlestranslator.com website: no API, so automating it would break with any change to the page.
 - [ ] 🦝 **Code names in the logs.** An option to show a funny, fixed code name (adjective + animal: "Special Raccoon", "Sleepy Axolotl") instead of a friend's name in `pochi-logs`. Always the same name per friend; only the boss can see who's who (a boss-only list). Plain ASCII in the log.
 - [ ] 🧹 **Retire `vid_down`.** Remove the old start-up shim now that every Pi runs the new service.
 - [ ] 📝 **Releases with notes.** Tagged versions, and `/update` showing what's new before it restarts.
