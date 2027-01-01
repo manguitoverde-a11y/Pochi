@@ -82,6 +82,7 @@ This page records what has been built, what has been fixed along the way, and wh
   attached asks **📎 como archivo** / **🔥 quemarlos** instead of reading the subtitle-style setting, and that
   setting goes away (option A).
 - [ ] 🦝 **Code names in the logs.** An option to show a funny, fixed code name (adjective + animal: "Special Raccoon", "Sleepy Axolotl") instead of a friend's name in `pochi-logs`. Always the same name per friend; only the boss can see who's who (a boss-only list). Plain ASCII in the log.
+- [ ] 🧹 **Retire `vid_down`.** Remove the old start-up shim now that every Pi runs the new service.
 
 ### Privacy
 - [ ] **`/forgetme`.** Anyone can erase their own statistics, streak, settings and name from Pochi, with one confirmation.
@@ -94,7 +95,6 @@ This page records what has been built, what has been fixed along the way, and wh
 - [ ] **A watchdog.** systemd restarts Pochi if she ever stops answering, not only if she crashes.
 - [ ] **Storage guard.** A warning, and new torrents paused, when the SD card runs low.
 - [ ] **Fair queue.** A per-friend limit for everyday links, as torrents already have.
-- [ ] **Retire `vid_down`.** Remove the old start-up shim now that every Pi runs the new service.
 - [ ] **A sample-video test matrix.** Real clips in every codec and container, checked on GitHub.
 
 ### Features
