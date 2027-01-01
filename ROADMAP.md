@@ -83,6 +83,8 @@ This page records what has been built, what has been fixed along the way, and wh
   setting goes away (option A).
 - [ ] 🦝 **Code names in the logs.** An option to show a funny, fixed code name (adjective + animal: "Special Raccoon", "Sleepy Axolotl") instead of a friend's name in `pochi-logs`. Always the same name per friend; only the boss can see who's who (a boss-only list). Plain ASCII in the log.
 - [ ] 🧹 **Retire `vid_down`.** Remove the old start-up shim now that every Pi runs the new service.
+- [ ] 📝 **Releases with notes.** Tagged versions, and `/update` showing what's new before it restarts.
+- [ ] 🔊 **Audio track choice.** Keep the dub in your language when a video carries several, and say which languages were inside when yours isn't.
 
 ### Privacy
 - [ ] **`/forgetme`.** Anyone can erase their own statistics, streak, settings and name from Pochi, with one confirmation.
@@ -91,14 +93,12 @@ This page records what has been built, what has been fixed along the way, and wh
 - [ ] **A privacy check in the tests.** A test that scans every log message for links, IDs and names, so nothing new can leak by accident.
 
 ### Reliability
-- [ ] **Releases with notes.** Tagged versions, and `/update` showing what's new before it restarts.
 - [ ] **A watchdog.** systemd restarts Pochi if she ever stops answering, not only if she crashes.
 - [ ] **Storage guard.** A warning, and new torrents paused, when the SD card runs low.
 - [ ] **Fair queue.** A per-friend limit for everyday links, as torrents already have.
 - [ ] **A sample-video test matrix.** Real clips in every codec and container, checked on GitHub.
 
 ### Features
-- [ ] **🔊 Audio track choice.** Keep the dub in your language when a video carries several, and say which languages were inside when yours isn't.
 - [ ] **Debrid services.** Optional Real-Debrid or TorBox support: true file selection and instant cached torrents, as an alternative to Seedr.
 - [ ] **Twitch clip names.** The channel name from the link, as live recordings already do.
 - [ ] **Watch a streamer.** "Record when they go live", for a chosen channel and length.
