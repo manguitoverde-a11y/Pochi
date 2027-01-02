@@ -11,7 +11,7 @@ from ..browsers import ua_for_cookies
 from ..core.errors import Unsupported, UserFacingError
 from ..guards.session import detect_rate_limit
 from ..core.models import FetchResult, JobContext
-from ..engines import gallerydl
+from ..engines import gallerydl, ytdlp
 from ..text.captions import caption
 from .base import BaseSource, existing, first_info, host_in, items_from, path_parts
 
@@ -77,16 +77,26 @@ class Instagram(BaseSource):
             out = None
             if cookies is None or await guard.stranger_ok() or not await guard.account_ready():
                 # 1. like a stranger visiting: no cookies, so her account isn't used at all
-                log.info("instagram: trying without the account")
-                res = await self._run(ctx, url, workdir / "a", None)
-                try:
-                    out = gallerydl.result_to_output(res, workdir / "a")
-                except UserFacingError:
-                    if cookies is None:
-                        await guard.inspect(res.stderr, account=False)   # rests; or asks the boss for cookies
-                        raise
-                    if detect_rate_limit(res.stderr):   # Instagram tells strangers to wait a lot: not a rest
-                        await guard.stranger_told_to_wait()
+                if "/stories/" not in url:   # 1a. yt-dlp gets public reels and posts logged out far more often (v1 did this)
+                    log.info("instagram: trying without the account (yt-dlp)")
+                    try:
+                        out = await ytdlp.download(ctx.runner, url, workdir / "y", cookies=None,
+                                                   timeout=ctx.settings.timeout_engine_s)
+                    except UserFacingError as e:
+                        log.info("instagram: yt-dlp without the account didn't get it")
+                        if detect_rate_limit(str(e)) and cookies is not None:
+                            await guard.stranger_told_to_wait()
+                if out is None:   # 1b. gallery-dl, also without the account
+                    log.info("instagram: trying without the account")
+                    res = await self._run(ctx, url, workdir / "a", None)
+                    try:
+                        out = gallerydl.result_to_output(res, workdir / "a")
+                    except UserFacingError:
+                        if cookies is None:
+                            await guard.inspect(res.stderr, account=False)   # rests; or asks the boss for cookies
+                            raise
+                        if detect_rate_limit(res.stderr):   # Instagram tells strangers to wait a lot: not a rest
+                            await guard.stranger_told_to_wait()
             if out is None:
                 # 2. only if it has to: with her account (stops here if ⏸️ paused, logged out or out of today's budget)
                 await guard.use_account()
@@ -97,6 +107,7 @@ class Instagram(BaseSource):
         finally:
             await guard.end_request()
         info = first_info(out)
-        who = info.get("username") or info.get("owner_username")
+        who = (info.get("username") or info.get("owner_username") or info.get("channel")
+               or info.get("uploader_id"))   # gallery-dl / yt-dlp
         caption = instagram_caption(who, info.get("description"), story="/stories/" in url)
         return FetchResult(items_from(out), caption, self.name, keys)

@@ -96,11 +96,11 @@ async def test_x_profile_and_youtube_playlist_unsupported(tmp_path, db):
 @pytest.mark.anyio
 async def test_instagram_success_caption_and_pacing(tmp_path, db):
     meta = json.dumps({"username": "cat.lover", "description": "my cat"})
-    runner = FakeRunner().add(tool("gallery-dl"), writes({"instagram_1_01.jpg": "x", "instagram_1_01.jpg.json": meta}))
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), writes({"instagram_1_01.jpg": "x", "instagram_1_01.jpg.json": meta}))
     ctx = make_ctx(tmp_path, db, runner)
     res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
     assert [i.kind for i in res.items] == ["photo"] and "@cat.lover" in res.caption and res.source == "instagram"
-    argv = runner.calls[0]
+    argv = gdl_calls(runner)[0]
     assert "extractor.user-agent=UA/1" in argv and "--sleep-request" in argv
     i = argv.index("--retries")
     assert argv[i + 1] == "0"   # 🔁 a refusal isn't asked again on the spot: Pochi reads it and rests instead
@@ -109,21 +109,29 @@ async def test_instagram_success_caption_and_pacing(tmp_path, db):
 
 @pytest.mark.anyio
 async def test_instagram_no_fallback_and_inspects_first(tmp_path, db):
-    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "[instagram][error] HTTP 429 Too Many Requests"))
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), RunResult(1, "", "[instagram][error] HTTP 429 Too Many Requests"))
     ctx = make_ctx(tmp_path, db, runner)
     with pytest.raises(SiteCoolingDown):
         await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert len(runner.calls) == 1
+    assert len(gdl_calls(runner)) == 1
     assert (await ctx.ig_guard.status()).state == "cooling"
 
 
 @pytest.mark.anyio
 async def test_instagram_end_request_called_on_failure(tmp_path, db):
-    runner = FakeRunner().add(tool("gallery-dl"), RunResult(1, "", "weird failure"))
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), RunResult(1, "", "weird failure"))
     ctx = make_ctx(tmp_path, db, runner)
     with pytest.raises(ToolFailed):
         await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert (await ctx.ig_guard.status()).state == "waiting" and len(runner.calls) == 1
+    assert (await ctx.ig_guard.status()).state == "waiting" and len(gdl_calls(runner)) == 1
+
+
+NO_YTDLP = RunResult(1, "", "ERROR: [Instagram] ABC: Requested content is not available, login required")
+
+
+def gdl_calls(runner):
+    """The gallery-dl runs (yt-dlp's logged-out try comes first for posts and reels)."""
+    return [c for c in runner.calls if c[0] == "gallery-dl"]
 
 
 def with_cookies(ctx):
@@ -137,34 +145,34 @@ LOGIN = RunResult(1, "", "[instagram][error] HTTP redirect to login page (https:
 @pytest.mark.anyio
 async def test_instagram_tries_without_the_account_first(tmp_path, db):
     """A public post comes without cookies: her account is never used, and it doesn't count for the day."""
-    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
     ctx = make_ctx(tmp_path, db, runner)
     with_cookies(ctx)
     await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert len(runner.calls) == 1 and str(ctx.settings.ig_cookies) not in runner.calls[0]
+    assert len(gdl_calls(runner)) == 1 and str(ctx.settings.ig_cookies) not in gdl_calls(runner)[0]
     assert (await ctx.ig_guard.status()).used_today == 0
 
 
 @pytest.mark.anyio
 async def test_instagram_uses_the_account_only_when_it_has_to(tmp_path, db):
-    runner = FakeRunner().add(tool("gallery-dl"), [LOGIN, writes({"a_1_01.mp4": "x"})])
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), [LOGIN, writes({"a_1_01.mp4": "x"})])
     ctx = make_ctx(tmp_path, db, runner)
     with_cookies(ctx)
     await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert len(runner.calls) == 2 and str(ctx.settings.ig_cookies) in runner.calls[1]
+    assert len(gdl_calls(runner)) == 2 and str(ctx.settings.ig_cookies) in gdl_calls(runner)[1]
     assert (await ctx.ig_guard.status()).used_today == 1
 
 
 @pytest.mark.anyio
 async def test_instagram_paused_never_touches_the_account(tmp_path, db):
     """⏸️ Paused: the link is tried without cookies only; if it needs a login, the friend hears why."""
-    runner = FakeRunner().add(tool("gallery-dl"), LOGIN)
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), LOGIN)
     ctx = make_ctx(tmp_path, db, runner)
     with_cookies(ctx)
     await ctx.ig_guard.set_paused(True)
     with pytest.raises(InstagramResting):
         await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert len(runner.calls) == 1 and (await ctx.ig_guard.status()).used_today == 0
+    assert len(gdl_calls(runner)) == 1 and (await ctx.ig_guard.status()).used_today == 0
 
 
 @pytest.mark.anyio
@@ -192,11 +200,11 @@ async def test_a_session_warning_pauses_the_account_on_the_spot(tmp_path, db):
 
 @pytest.mark.anyio
 async def test_a_login_wall_without_the_account_doesnt_pause_anything(tmp_path, db):
-    runner = FakeRunner().add(tool("gallery-dl"), LOGIN)
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), LOGIN)
     ctx = make_ctx(tmp_path, db, runner)                      # no cookies at all
     with pytest.raises(SessionExpired):
         await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert await ctx.ig_guard.paused() is None and len(runner.calls) == 1
+    assert await ctx.ig_guard.paused() is None and len(gdl_calls(runner)) == 1
 
 
 STRANGER_WAIT = RunResult(1, "", "[instagram][error] 429 Too Many Requests: Please wait a few minutes")
@@ -206,23 +214,23 @@ STRANGER_WAIT = RunResult(1, "", "[instagram][error] 429 Too Many Requests: Plea
 async def test_a_wait_for_the_stranger_doesnt_rest_instagram(tmp_path, db):
     """Instagram tells cookie-less visitors to wait all the time: that's no reason to rest all of Instagram.
     (It did, doubling up to 12 hours, so every link said 'cooldown' before even trying.)"""
-    runner = FakeRunner().add(tool("gallery-dl"), [STRANGER_WAIT, writes({"a_1_01.mp4": "x"})])
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), [STRANGER_WAIT, writes({"a_1_01.mp4": "x"})])
     ctx = make_ctx(tmp_path, db, runner)
     with_cookies(ctx)
     res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
-    assert res.items and str(ctx.settings.ig_cookies) in runner.calls[1]
+    assert res.items and str(ctx.settings.ig_cookies) in gdl_calls(runner)[1]
     assert (await ctx.ig_guard.status()).state != "cooling"
 
 
 @pytest.mark.anyio
 async def test_after_a_wait_the_next_links_skip_the_stranger_try(tmp_path, db):
-    runner = FakeRunner().add(tool("gallery-dl"), [STRANGER_WAIT, writes({"a_1_01.mp4": "x"}),
+    runner = FakeRunner().add(tool("yt-dlp"), NO_YTDLP).add(tool("gallery-dl"), [STRANGER_WAIT, writes({"a_1_01.mp4": "x"}),
                                                    writes({"b_1_01.mp4": "x"})])
     ctx = make_ctx(tmp_path, db, runner)
     with_cookies(ctx)
     await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
     await Instagram().fetch("https://www.instagram.com/p/DEF/", ctx.workdir / "2", ctx)
-    assert len(runner.calls) == 3 and str(ctx.settings.ig_cookies) in runner.calls[2]
+    assert len(gdl_calls(runner)) == 3 and str(ctx.settings.ig_cookies) in gdl_calls(runner)[2]
 
 
 @pytest.mark.anyio
@@ -410,3 +418,37 @@ async def test_when_the_account_cant_be_used_she_always_tries_without_it(tmp_pat
     await ctx.ig_guard.sessions.mark_needs_cookies("instagram")
     res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
     assert res.items and str(ctx.settings.ig_cookies) not in runner.calls[0]
+
+
+@pytest.mark.anyio
+async def test_a_public_reel_comes_through_yt_dlp_without_the_account(tmp_path, db):
+    """Like v1: yt-dlp gets public reels logged out far more often than gallery-dl does (Instagram turns
+    logged-out gallery-dl away almost every time, so links fell through to 'needs the account')."""
+    info = json.dumps({"channel": "cutecat", "description": "hi", "title": "Video by cutecat"})
+    runner = FakeRunner().add(tool("yt-dlp"), writes({"r.mp4": "v", "r.info.json": info}))
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    res = await Instagram().fetch("https://www.instagram.com/reel/ABC/", ctx.workdir, ctx)
+    assert [c[0] for c in runner.calls] == ["yt-dlp"] and res.items[0].kind == "video"
+    assert str(ctx.settings.ig_cookies) not in runner.calls[0] and "--cookies" not in runner.calls[0]
+    assert "cutecat" in res.caption and (await ctx.ig_guard.status()).used_today == 0
+
+
+@pytest.mark.anyio
+async def test_when_yt_dlp_cant_gallery_dl_tries_without_the_account_next(tmp_path, db):
+    runner = (FakeRunner().add(tool("yt-dlp"), RunResult(1, "", "ERROR: [Instagram] ABC: login required"))
+              .add(tool("gallery-dl"), writes({"a_1_01.jpg": "x"})))
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    res = await Instagram().fetch("https://www.instagram.com/p/ABC/", ctx.workdir, ctx)
+    assert [c[0] for c in runner.calls] == ["yt-dlp", "gallery-dl"] and res.items
+    assert str(ctx.settings.ig_cookies) not in runner.calls[1]
+
+
+@pytest.mark.anyio
+async def test_stories_skip_yt_dlp(tmp_path, db):
+    runner = FakeRunner().add(tool("gallery-dl"), writes({"a_1_01.mp4": "x"}))
+    ctx = make_ctx(tmp_path, db, runner)
+    with_cookies(ctx)
+    await Instagram().fetch("https://www.instagram.com/stories/someone/123/", ctx.workdir, ctx)
+    assert [c[0] for c in runner.calls] == ["gallery-dl"]

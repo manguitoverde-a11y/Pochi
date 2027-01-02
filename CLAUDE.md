@@ -171,7 +171,8 @@ Every user-facing line lives in **four files with the same keys and the same `{p
   per friend (the boss has no cap), and the same link resent is not queued twice (`guards/reddit.py`).
 - Instagram (`guards/instagram.py`): 🌙 night rest 2–6 am Costa Rica time, 1–3 min between links, a ☕ 10–20 min break after every 8–12 links, a daily
   budget, and gallery-dl `--retries 0` (a refusal is read by `inspect()` and rested on, never re-asked).
-- Every Instagram link is tried **without cookies first** (doesn't count for the day); her account is used only
+- Every Instagram link is tried **without cookies first** (doesn't count for the day): yt-dlp first for posts and reels
+  (it gets public ones logged out far more often; v1 did this), then gallery-dl; her account is used only
   if that fails (`guard.use_account()`). ⏸️ **Pause** (kv `ig_paused`: "boss" from /settings, or "auto": the first
   session warning on an account run pauses it on the spot and tells the boss): public posts still work, posts that
   need a login give friends the sweet `IG_RESTING` line (`InstagramResting`). Resuming is the boss's ▶️ button.
